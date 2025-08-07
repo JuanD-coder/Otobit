@@ -32,7 +32,6 @@ class AllSongsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AllSongsScreenUiState())
     val uiState: StateFlow<AllSongsScreenUiState> = _uiState.asStateFlow()
 
-
     init {
         loadSongData()
     }
@@ -168,6 +167,7 @@ class AllSongsViewModel @Inject constructor(
                         .setAlbumArtist(songData.artist)
                         .setDisplayTitle(songData.title)
                         .setSubtitle(songData.displayName)
+                        .setArtworkUri(songData.artworkUri)
                         .build()
                 )
                 .build()
@@ -179,7 +179,7 @@ class AllSongsViewModel @Inject constructor(
 }
 
 private val EMPTY_SONG_DATA = SongData(
-    "".toUri(), "", "", "", "", 0, 0L
+    "".toUri(), "", "", "", "", 0, 0L, "".toUri()
 )
 
 data class AllSongsScreenUiState(

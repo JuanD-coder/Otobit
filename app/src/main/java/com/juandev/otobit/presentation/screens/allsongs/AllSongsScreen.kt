@@ -1,6 +1,9 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.rememberAsyncImagePainter
 import com.juandev.otobit.R
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
@@ -52,8 +59,8 @@ fun HomeScreenPrev() {
             onProgress = {},
             isSongPlaying = false,
             songList = listOf(
-                SongData("".toUri(), "Title One", "Said", "Title One", "", 0, 0L),
-                SongData("".toUri(), "Title two", "Unknown", "Title two", "", 0, 0L),
+                SongData("".toUri(), "Title One", "Said", "Title One", "", 0, 0L, "".toUri()),
+                SongData("".toUri(), "Title two", "Unknown", "Title two", "", 0, 0L, "".toUri()),
             ),
             currentPlayingSong = SongData(
                 "".toUri(),
@@ -63,6 +70,7 @@ fun HomeScreenPrev() {
                 "",
                 0,
                 0L,
+                "".toUri()
             ),
             onStart = {},
             onItemClick = {},
@@ -98,7 +106,7 @@ fun AllSongsScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AllSongsScreenContent(
     progress: Float,
@@ -121,7 +129,7 @@ fun AllSongsScreenContent(
                 onNext = onNext
             )
         }
-    ) {
+    ) { paddingValues ->
         /*Box(
             Modifier
                 .fillMaxSize()
@@ -131,16 +139,20 @@ fun AllSongsScreenContent(
         }*/
 
         LazyColumn(
-            contentPadding = it
+            contentPadding = paddingValues,
+            verticalArrangement = Arrangement.spacedBy((-20).dp)
         ) {
-            itemsIndexed(songList) { index, song ->
+            itemsIndexed(
+                items = songList,
+                //key = { _, song -> song.id }
+            ) { index, song ->
                 SongItem(
                     song = song,
-                    onItemClick = { onItemClick(index) }
+                    onItemClick = { onItemClick(index) },
+                    isSelected = (song.id == currentPlayingSong.id)
                 )
             }
         }
-
     }
 }
 
@@ -148,19 +160,38 @@ fun AllSongsScreenContent(
 fun SongItem(
     song: SongData,
     onItemClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isSelected: Boolean = false
 ) {
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(12.dp)
             .clickable {
                 onItemClick()
             },
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+        )
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(8.dp)
         ) {
+            Image(
+                painter = rememberAsyncImagePainter(
+                    model = song.artworkUri,
+                    error = painterResource(id = R.drawable.ic_music_note)
+                ),
+                contentDescription = "Album Art",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(CardDefaults.shape)
+                    .background(colorResource(R.color.colorBackground))
+
+            )
+            Spacer(modifier = Modifier.size(8.dp))
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -169,23 +200,29 @@ fun SongItem(
             ) {
                 Spacer(modifier = Modifier.size(4.dp))
                 Text(
-                    text = song.displayName,
-                    style = MaterialTheme.typography.titleLarge,
+                    text = song.title,
+                    style = MaterialTheme.typography.titleMedium,
                     overflow = TextOverflow.Clip,
                     maxLines = 1
                 )
                 Spacer(modifier = Modifier.size(4.dp))
-                Text(
-                    text = song.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip
-                )
-
+                Row {
+                    Text(
+                        text = song.artist + " -",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip
+                    )
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text(
+                        text = timeStampToDuration(song.duration.toLong()),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip
+                    )
+                }
             }
-            Text(
-                text = timeStampToDuration(song.duration.toLong())
-            )
+            Icon(painter = painterResource(id = R.drawable.more_options), contentDescription = "More options")
             Spacer(modifier = Modifier.size(8.dp))
         }
 
@@ -213,6 +250,19 @@ fun BottomBarPlayer(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Image(
+                        painter = rememberAsyncImagePainter(
+                            model = song.artworkUri,
+                            error = painterResource(id = R.drawable.ic_music_note)
+                        ),
+                        contentDescription = "Album Art",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CardDefaults.shape)
+                            .background(colorResource(R.color.colorBackground))
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
                     ArtistInfo(
                         song = song,
                         modifier = Modifier.weight(1f),
@@ -240,14 +290,6 @@ fun ArtistInfo(song: SongData, modifier: Modifier = Modifier) {
         modifier = modifier.padding(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PlayerIconItem(
-            icon = painterResource(R.drawable.ic_music_note),
-            borderStroke = BorderStroke(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        ) {}
-        Spacer(modifier = Modifier.size(4.dp))
         Column {
             Text(
                 text = song.title,
@@ -323,7 +365,7 @@ fun MediaPlayerController(
         }
         Spacer(modifier = Modifier.size(8.dp))
         Icon(
-            painter = painterResource(id = R.drawable.ic_skip_next),
+            painter = painterResource(id = R.drawable.skip_next),
             modifier = Modifier.clickable {
                 onNext()
             },

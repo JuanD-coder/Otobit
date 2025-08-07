@@ -13,4 +13,5 @@ data class SongData (
     val data: String,
     val duration: Int,
     val id: Long,
+    val artworkUri: Uri?
 ): Parcelable

@@ -3,6 +3,7 @@ package com.juandev.otobit.data.local
 import android.content.ContentUris
 import android.content.Context
 import android.database.Cursor
+import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.WorkerThread
@@ -24,6 +25,7 @@ constructor(@ApplicationContext val context: Context) {
         MediaStore.Audio.AudioColumns.DATA,
         MediaStore.Audio.AudioColumns.DURATION,
         MediaStore.Audio.AudioColumns.TITLE,
+        MediaStore.Audio.Media.ALBUM_ID
     )
 
     // Cláusula de selección para filtrar los resultados de la consulta.
@@ -33,7 +35,7 @@ constructor(@ApplicationContext val context: Context) {
         "${MediaStore.Audio.AudioColumns.IS_MUSIC} = ? AND ${MediaStore.Audio.Media.MIME_TYPE} NOT IN (?, ?, ?)"
 
     private var selectionArg = arrayOf("1", "audio/amr", "audio/3gpp", "audio/aac")
-    private val sortOrder = "${MediaStore.Audio.AudioColumns.DISPLAY_NAME} ASC"
+    private val sortOrder = "${MediaStore.Audio.AudioColumns.TITLE} ASC"
 
 
     /**
@@ -74,6 +76,9 @@ constructor(@ApplicationContext val context: Context) {
                 cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.DURATION)
             val titleColumn =
                 cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.TITLE)
+            val albumIdColumn =
+                cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+
 
             cursor.apply {
                 if (count == 0) {
@@ -86,13 +91,25 @@ constructor(@ApplicationContext val context: Context) {
                         val data = getString(dataColumn)
                         val duration = getInt(durationColumn)
                         val title = getString(titleColumn)
-                        val uri = ContentUris.withAppendedId(
+                        val songUri = ContentUris.withAppendedId(
                             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, // URI base para archivos de audio externos.
                             id
                         )
+                        val albumId = cursor.getLong(albumIdColumn)
+                        val artworkUri = ContentUris.withAppendedId(
+                            Uri.parse("content://media/external/audio/albumart"),
+                            albumId
+                        )
 
-                        songList += SongData(
-                            uri, title, displayName, artist, data, duration, id
+                        songList +=  SongData(
+                            uri = songUri,
+                            title = title,
+                            displayName = displayName,
+                            artist = artist,
+                            data = data,
+                            duration = duration,
+                            id = id,
+                            artworkUri = artworkUri
                         )
 
                     }
