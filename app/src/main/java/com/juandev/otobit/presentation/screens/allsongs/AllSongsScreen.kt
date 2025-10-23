@@ -59,17 +59,17 @@ fun HomeScreenPrev() {
             onProgress = {},
             isSongPlaying = false,
             songList = listOf(
-                SongData("".toUri(), "Title One", "Said", "Title One", "", 0, 0L, "".toUri()),
-                SongData("".toUri(), "Title two", "Unknown", "Title two", "", 0, 0L, "".toUri()),
+                SongData(0L, "Title One", "Said", "Title One", "", 0, "".toUri(), "".toUri()),
+                SongData(0L, "Title two", "Unknown", "Title two", "", 0, "".toUri(), "".toUri()),
             ),
             currentPlayingSong = SongData(
-                "".toUri(),
+                0L,
                 "Title One",
                 "Unknown",
                 "Title two",
                 "",
                 0,
-                0L,
+                "".toUri(),
                 "".toUri()
             ),
             onStart = {},
@@ -82,6 +82,7 @@ fun HomeScreenPrev() {
 @Composable
 fun AllSongsScreen(
     viewModel: AllSongsViewModel = hiltViewModel(),
+    onSongClicked: (songId: Long) -> Unit,
     isServiceRunning: Unit
 ) {
 
@@ -89,19 +90,26 @@ fun AllSongsScreen(
 
     AllSongsScreenContent(
         progress = uiState.progress,
-        onProgress = { viewModel.onUIEvents(UIEvents.SeekTo(it)) },
+        onProgress = { viewModel.onUIEvents(UIEventsListSongs.SeekToProgress(it)) },
         isSongPlaying = uiState.isPlaying,
         currentPlayingSong = uiState.currentSelectedSong,
         songList = uiState.songsList,
         onStart = {
-            viewModel.onUIEvents(UIEvents.PlayPause)
+            viewModel.onUIEvents(UIEventsListSongs.PlayPause)
         },
-        onItemClick = {
-            viewModel.onUIEvents(UIEvents.SelectedAudioChange(it))
+        onItemClick = { songId ->
+            viewModel.onUIEvents(UIEventsListSongs.SongSelected(songId))
             isServiceRunning
+
+//            if (index >= 0 && index < uiState.songsList.size) {
+//                val selectedSong = uiState.songsList[index]
+//
+//            }
+
+            onSongClicked(songId)
         },
         onNext = {
-            viewModel.onUIEvents(UIEvents.SeekToNext)
+            viewModel.onUIEvents(UIEventsListSongs.SeekToPrevious)
         }
     )
 }
@@ -115,7 +123,7 @@ fun AllSongsScreenContent(
     currentPlayingSong: SongData,
     songList: List<SongData>,
     onStart: () -> Unit,
-    onItemClick: (Int) -> Unit,
+    onItemClick: (Long) -> Unit,
     onNext: () -> Unit
 ) {
     Scaffold(
@@ -130,14 +138,6 @@ fun AllSongsScreenContent(
             )
         }
     ) { paddingValues ->
-        /*Box(
-            Modifier
-                .fillMaxSize()
-                .padding(16.dp)
-        ) {
-            AllSongs()
-        }*/
-
         LazyColumn(
             contentPadding = paddingValues,
             verticalArrangement = Arrangement.spacedBy((-20).dp)
@@ -145,10 +145,10 @@ fun AllSongsScreenContent(
             itemsIndexed(
                 items = songList,
                 //key = { _, song -> song.id }
-            ) { index, song ->
+            ) { _, song ->
                 SongItem(
                     song = song,
-                    onItemClick = { onItemClick(index) },
+                    onItemClick = { onItemClick(song.id) },
                     isSelected = (song.id == currentPlayingSong.id)
                 )
             }
@@ -180,7 +180,7 @@ fun SongItem(
         ) {
             Image(
                 painter = rememberAsyncImagePainter(
-                    model = song.artworkUri,
+                    model = song.artworkImgUri,
                     error = painterResource(id = R.drawable.ic_music_note)
                 ),
                 contentDescription = "Album Art",
@@ -252,7 +252,7 @@ fun BottomBarPlayer(
                 ) {
                     Image(
                         painter = rememberAsyncImagePainter(
-                            model = song.artworkUri,
+                            model = song.artworkImgUri,
                             error = painterResource(id = R.drawable.ic_music_note)
                         ),
                         contentDescription = "Album Art",

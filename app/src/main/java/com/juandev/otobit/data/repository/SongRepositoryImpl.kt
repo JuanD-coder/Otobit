@@ -11,8 +11,12 @@ class SongRepositoryImpl @Inject constructor(
     private val contentResolverHelper: ContentResolverHelper
 ): SongRepository {
 
-    override suspend fun getSongData(): List<SongData> = withContext(Dispatchers.IO) {
+    override suspend fun getAllSongs(): List<SongData> = withContext(Dispatchers.IO) {
         contentResolverHelper.getAudioData()
+    }
+
+    override suspend fun getSongDataById(songId: Long): SongData? = withContext(Dispatchers.IO) {
+        contentResolverHelper.getAudioDataById(songId)
     }
 
 }

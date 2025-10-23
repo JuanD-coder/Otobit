@@ -2,25 +2,26 @@ package com.juandev.otobit.core.navigation
 
 import kotlinx.serialization.Serializable
 
-interface RouteDestination
+@Serializable
+sealed interface RouteDestination
 
 @Serializable
-object Home: RouteDestination
+data object Home: RouteDestination
 
 @Serializable
-object Artists: RouteDestination
+data object Artists: RouteDestination
 
 @Serializable
-object AllSongs: RouteDestination
+data object AllSongs: RouteDestination
 
 @Serializable
-object PlayList: RouteDestination
+data object PlayList: RouteDestination
 
 @Serializable
-object Splash: RouteDestination
+data object Splash: RouteDestination
 
 @Serializable
-object PlayerNow
+data class PlayerNow(val songId: Long): RouteDestination
 
 @Serializable
-object Settings
+data object Settings

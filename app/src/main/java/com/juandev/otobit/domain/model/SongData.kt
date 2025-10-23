@@ -6,12 +6,12 @@ import kotlinx.parcelize.Parcelize
 
 @Parcelize
 data class SongData (
-    val uri: Uri,
+    val id: Long,
     val title: String,
-    val displayName: String,
     val artist: String,
+    val displayName: String,
     val data: String,
     val duration: Int,
-    val id: Long,
-    val artworkUri: Uri?
+    val uri: Uri,
+    val artworkImgUri: Uri?
 ): Parcelable
