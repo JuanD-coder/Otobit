@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import kotlinx.coroutines.launch
 import com.juandev.otobit.domain.model.ThemeMode
 import com.juandev.otobit.presentation.screens.settings.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
@@ -69,5 +70,23 @@ class SettingsViewModelTest {
         assertEquals("fake-secret", spotify.stored.value!!.clientSecret)
         vm.disconnectSpotify()
         assertEquals(null, spotify.stored.value)
+    }
+
+    @Test fun spotifyConnect_storeFailureIsShownInTheSheet() = runTest {
+        val vm = vm()
+        spotify.result = com.juandev.otobit.domain.repository.SpotifyConnectResult.STORE_FAILED
+        vm.connectSpotify("fake-id", "fake-secret")
+        assertEquals(SettingsViewModel.SpotifyAttempt.STORE_FAILED, vm.spotifyAttempt.value)
+        assertEquals(null, spotify.stored.value)
+    }
+
+    @Test fun spotifyStatus_followsTheRepository() = runTest {
+        val vm = vm()
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch { vm.spotifyStatus.collect { } }
+        assertEquals(com.juandev.otobit.domain.repository.SpotifyStatus.NOT_CONNECTED, vm.spotifyStatus.value)
+        spotify.stored.value = com.juandev.otobit.domain.repository.SpotifyCredentials("a", "b")
+        spotify.invalid.value = true
+        assertEquals(com.juandev.otobit.domain.repository.SpotifyStatus.NEEDS_RECONNECT, vm.spotifyStatus.value)
+        job.cancel()
     }
 }

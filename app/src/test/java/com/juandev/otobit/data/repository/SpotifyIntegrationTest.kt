@@ -31,6 +31,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 private class SpDao : ArtistProfileDao {
     val rows = MutableStateFlow<Map<String, ArtistProfileEntity>>(emptyMap())
@@ -86,6 +88,42 @@ class SpotifyIntegrationTest {
         assertEquals(found.sortedByDescending { it.score }, found)
         assertTrue(found.any { it.source == "spotify" && it.title.endsWith("(Cover)") })
         assertTrue(web.requests.none { it.url.host == "api.deezer.com" })
+    }
+
+    @Test fun anInteractive429MeansNoSpotifyResultsAndNoWait() = runTest {
+        val (repo, web) = search(true, token, "api.spotify.com" to (429 to "{}"), mbAnswer, dzTracks, dzAlbum)
+        val before = testScheduler.currentTime
+        val found = repo.search("Yume Utsutsu", "Lamp", null, 315_000)
+        assertEquals(0L, testScheduler.currentTime - before)
+        assertEquals(1, web.requests.count { it.url.host == "api.spotify.com" })
+        assertTrue(found.isNotEmpty())
+        assertTrue(found.none { it.source == "spotify" })
+    }
+
+    @Test fun spotifyRunsWhileMusicBrainzIsStillAnsweringAndDecryptsOnce() = runTest {
+        val spotifySeen = java.util.concurrent.CountDownLatch(1)
+        var spotifyStartedDuringMb = false
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            val r = chain.request()
+            val (code, body) = when {
+                r.url.host == "accounts.spotify.com" -> 200 to """{"access_token":"fake-token","expires_in":3600}"""
+                r.url.host == "api.spotify.com" -> { spotifySeen.countDown(); 200 to resource("spotify_track_search.json") }
+                r.url.host == "musicbrainz.org" -> {
+                    spotifyStartedDuringMb = spotifySeen.await(3, java.util.concurrent.TimeUnit.SECONDS)
+                    200 to resource("musicbrainz_recordings.json")
+                }
+                r.url.host == "api.deezer.com" -> 200 to resource("deezer_track_search.json")
+                else -> throw java.io.IOException("offline")
+            }
+            okhttp3.Response.Builder().request(r).protocol(okhttp3.Protocol.HTTP_1_1).code(code).message("x")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val store = FakeSpotifyCredentials(creds)
+        val repo = MetadataSearchRepositoryImpl(MusicBrainzClient(http, { 0L }, {}), DeezerClient(http), CoverArtChecker(http), SpotifyClient(SpotifyAuth(http), http, store))
+        val found = repo.search("Yume Utsutsu", "Lamp", null, 315_000)
+        assertTrue(spotifyStartedDuringMb)
+        assertEquals("spotify", found.first().source)
+        assertEquals(1, store.currentCalls)
     }
 
     @Test fun aFailingSpotifyKeepsTheOtherSourcesAndAllDownIsAnError() = runTest {

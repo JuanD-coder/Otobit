@@ -17,6 +17,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.Credentials
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -101,15 +102,19 @@ class SpotifyClient internal constructor(
 
     suspend fun isConnected(): Boolean = credentials.current() != null
 
-    suspend fun searchTracks(title: String, artist: String?): List<SpTrack> {
+    /** The stored credentials, decrypted once; pass them to the calls below to avoid decrypting per request. */
+    suspend fun credentials(): SpotifyCredentials? = credentials.current()
+
+    /** [interactive] searches never wait out a 429: it is an [IOException] at once. */
+    suspend fun searchTracks(title: String, artist: String?, creds: SpotifyCredentials? = null, interactive: Boolean = false): List<SpTrack> {
         fun phrase(s: String) = "\"" + s.replace("\"", " ") + "\""
         val q = listOfNotNull("track:${phrase(title)}", artist?.takeIf { it.isNotBlank() }?.let { "artist:${phrase(it)}" }).joinToString(" ")
-        return decode(get(search("track", q)), TrackPage.serializer()).tracks.items.map { it.toModel() }
+        return decode(get(search("track", q), creds, interactive), TrackPage.serializer()).tracks.items.map { it.toModel() }
     }
 
     /** The artist whose name equals [name] after normalization; a partial match is never accepted. */
-    suspend fun findArtist(name: String): SpArtist? =
-        decode(get(search("artist", "artist:\"" + name.replace("\"", " ") + "\"")), ArtistPage.serializer()).artists.items
+    suspend fun findArtist(name: String, creds: SpotifyCredentials? = null): SpArtist? =
+        decode(get(search("artist", "artist:\"" + name.replace("\"", " ") + "\""), creds), ArtistPage.serializer()).artists.items
             .firstOrNull { artistKey(it.name) == artistKey(name) }?.toModel()
 
     suspend fun artist(id: String): SpArtist =
@@ -118,13 +123,19 @@ class SpotifyClient internal constructor(
     private fun search(type: String, q: String) = BASE.toHttpUrl().newBuilder().addPathSegment("search")
         .addQueryParameter("type", type).addQueryParameter("limit", "10").addQueryParameter("q", q).build().toString()
 
-    private suspend fun get(url: String): String {
-        val creds = credentials.current() ?: throw IOException("Spotify is not connected")
+    private suspend fun get(url: String, given: SpotifyCredentials? = null, interactive: Boolean = false): String {
+        val creds = given ?: credentials.current() ?: throw IOException("Spotify is not connected")
         var refreshed = false
         var waited = false
         while (true) {
             val response = withContext(Dispatchers.IO) {
-                val request = Request.Builder().url(url).header("Authorization", "Bearer ${auth.bearer(creds)}")
+                val bearer = try {
+                    auth.bearer(creds)
+                } catch (e: InvalidSpotifyCredentialsException) {
+                    credentials.markInvalid()
+                    throw e
+                }
+                val request = Request.Builder().url(url).header("Authorization", "Bearer $bearer")
                     .header("User-Agent", MusicBrainzClient.USER_AGENT).build()
                 http.newCall(request).execute().use { Triple(it.code, it.header("Retry-After"), it.body?.string()) }
             }
@@ -132,7 +143,7 @@ class SpotifyClient internal constructor(
             when {
                 code in 200..299 -> return body ?: throw IOException("Empty response")
                 code == 401 && !refreshed -> { refreshed = true; auth.forget() }
-                code == 429 && !waited -> {
+                code == 429 && !waited && !interactive -> {
                     waited = true
                     delay(((retryAfter?.trim()?.toLongOrNull() ?: 1L) * 1000).coerceIn(0, maxWaitMs))
                 }
@@ -150,9 +161,12 @@ class SpotifyClient internal constructor(
     internal companion object {
         const val BASE = "https://api.spotify.com/v1"
 
-        /** Images on Spotify's own https hosts only; [wanted] is the width to be closest to (null = the largest). */
+        /** Images on Spotify's image CDN (https, host `*.scdn.co`) only; [wanted] is the width to be closest to (null = the largest). */
         internal fun pickImage(images: List<ImageDto>, wanted: Int? = null): String? {
-            val ok = images.filter { it.url.startsWith("https://") }
+            val ok = images.filter {
+                val url = it.url.toHttpUrlOrNull()
+                url != null && url.isHttps && url.host.endsWith(".scdn.co")
+            }
             return if (wanted == null) ok.maxByOrNull { it.width ?: 0 }?.url
             else ok.minByOrNull { kotlin.math.abs((it.width ?: 0) - wanted) }?.url
         }

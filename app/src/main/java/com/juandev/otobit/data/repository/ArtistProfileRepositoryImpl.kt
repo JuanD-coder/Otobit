@@ -91,7 +91,7 @@ class ArtistProfileRepositoryImpl internal constructor(
             }
 
             // Only when the user connected Spotify; otherwise no Spotify request is made.
-            val sp = if (spotify.isConnected()) attempt { spotify.findArtist(artistName) } else null
+            val sp = spotify.credentials()?.let { c -> attempt { spotify.findArtist(artistName, c) } }
             val dz = attempt { deezer.findArtist(artistName) }
             val mbId = old?.mbArtistId ?: overlays.observeAll().first().firstOrNull {
                 it.mbArtistId != null && it.artist?.let(::artistKey) == key

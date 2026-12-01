@@ -11,6 +11,7 @@ import com.juandev.otobit.domain.repository.AppSettingsRepository
 import com.juandev.otobit.domain.repository.SpotifyConnectResult
 import com.juandev.otobit.domain.repository.SpotifyCredentials
 import com.juandev.otobit.domain.repository.SpotifyCredentialsRepository
+import com.juandev.otobit.domain.repository.SpotifyStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -77,10 +78,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Last "Test & save" outcome; the status line reads Invalid credentials after a rejection. */
-    enum class SpotifyAttempt { IDLE, TESTING, INVALID, UNREACHABLE }
+    enum class SpotifyAttempt { IDLE, TESTING, INVALID, UNREACHABLE, STORE_FAILED }
 
-    val spotifyConnected: StateFlow<Boolean> = spotify.connected
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val spotifyStatus: StateFlow<SpotifyStatus> = spotify.status
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpotifyStatus.NOT_CONNECTED)
 
     private val _spotifyAttempt = MutableStateFlow(SpotifyAttempt.IDLE)
     val spotifyAttempt: StateFlow<SpotifyAttempt> = _spotifyAttempt
@@ -96,6 +97,7 @@ class SettingsViewModel @Inject constructor(
                 SpotifyConnectResult.CONNECTED -> SpotifyAttempt.IDLE
                 SpotifyConnectResult.INVALID -> SpotifyAttempt.INVALID
                 SpotifyConnectResult.UNREACHABLE -> SpotifyAttempt.UNREACHABLE
+                SpotifyConnectResult.STORE_FAILED -> SpotifyAttempt.STORE_FAILED
             }
         }
     }

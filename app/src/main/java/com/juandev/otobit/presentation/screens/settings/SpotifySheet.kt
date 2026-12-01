@@ -29,13 +29,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.juandev.otobit.domain.repository.SpotifyStatus
 import com.juandev.otobit.presentation.ui.components.OtobitSheet
 
 private const val DASHBOARD_URL = "https://developer.spotify.com/dashboard"
 
 /** Statuses of the Spotify link, as shown in Settings and in the sheet. */
-internal fun spotifyStatus(connected: Boolean, attempt: SettingsViewModel.SpotifyAttempt) = when {
-    connected -> "Connected"
+internal fun spotifyStatus(status: SpotifyStatus, attempt: SettingsViewModel.SpotifyAttempt) = when {
+    status == SpotifyStatus.CONNECTED -> "Connected"
+    status == SpotifyStatus.NEEDS_RECONNECT -> "Reconnect needed"
     attempt == SettingsViewModel.SpotifyAttempt.INVALID -> "Invalid credentials"
     else -> "Not connected"
 }
@@ -81,6 +83,7 @@ internal fun SpotifySheet(
             when (attempt) {
                 SettingsViewModel.SpotifyAttempt.INVALID -> Text("Invalid credentials", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 SettingsViewModel.SpotifyAttempt.UNREACHABLE -> Text("Couldn't reach Spotify. Check your connection.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                SettingsViewModel.SpotifyAttempt.STORE_FAILED -> Text("Couldn't store the credentials securely", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 else -> Unit
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

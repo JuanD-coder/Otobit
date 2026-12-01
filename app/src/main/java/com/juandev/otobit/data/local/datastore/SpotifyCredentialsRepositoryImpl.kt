@@ -13,11 +13,17 @@ import com.juandev.otobit.domain.repository.SpotifyConnectResult
 import com.juandev.otobit.domain.repository.SpotifyCredentials
 import com.juandev.otobit.domain.repository.SpotifyCredentialsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import androidx.datastore.preferences.core.emptyPreferences
+import com.juandev.otobit.domain.repository.SpotifyStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import java.io.IOException
-import java.security.GeneralSecurityException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,19 +43,30 @@ class SpotifyCredentialsRepositoryImpl internal constructor(
     @Inject constructor(@ApplicationContext context: Context, cipher: SecretCipher, auth: SpotifyAuth) :
         this(context.spotifyStore, cipher, auth)
 
-    override val connected: Flow<Boolean> = store.data.map { it[ID] != null && it[SECRET] != null }
+    private val rejected = MutableStateFlow(false)
+
+    override val status: Flow<SpotifyStatus> = combine(store.data.catch { emit(emptyPreferences()) }, rejected) { prefs, bad ->
+        val id = prefs[ID]
+        val secret = prefs[SECRET]
+        when {
+            id == null || secret == null -> SpotifyStatus.NOT_CONNECTED
+            bad || decryptOrNull(id, secret) == null -> SpotifyStatus.NEEDS_RECONNECT
+            else -> SpotifyStatus.CONNECTED
+        }
+    }.flowOn(Dispatchers.IO)
 
     override suspend fun current(): SpotifyCredentials? {
         val prefs = try { store.data.first() } catch (e: IOException) { return null }
-        val id = prefs[ID] ?: return null
-        val secret = prefs[SECRET] ?: return null
-        return try {
-            SpotifyCredentials(cipher.decrypt(id), cipher.decrypt(secret))
-        } catch (e: GeneralSecurityException) {
-            null // key lost (reinstall, restore): same as not connected
-        } catch (e: IllegalArgumentException) {
-            null
-        }
+        return decryptOrNull(prefs[ID] ?: return null, prefs[SECRET] ?: return null)
+    }
+
+    /** Any Keystore failure (wrong or lost key, provider errors) is the same as not connected. */
+    private fun decryptOrNull(id: String, secret: String): SpotifyCredentials? = try {
+        SpotifyCredentials(cipher.decrypt(id), cipher.decrypt(secret))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     override suspend fun connect(credentials: SpotifyCredentials): SpotifyConnectResult {
@@ -60,14 +77,25 @@ class SpotifyCredentialsRepositoryImpl internal constructor(
         } catch (e: IOException) {
             return SpotifyConnectResult.UNREACHABLE
         }
-        val encryptedId = cipher.encrypt(credentials.clientId)
-        val encryptedSecret = cipher.encrypt(credentials.clientSecret)
-        store.edit { it[ID] = encryptedId; it[SECRET] = encryptedSecret }
+        try {
+            // Both values are encrypted before the single atomic edit, so a failure stores nothing.
+            val encryptedId = cipher.encrypt(credentials.clientId)
+            val encryptedSecret = cipher.encrypt(credentials.clientSecret)
+            store.edit { it[ID] = encryptedId; it[SECRET] = encryptedSecret }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return SpotifyConnectResult.STORE_FAILED
+        }
+        rejected.value = false
         return SpotifyConnectResult.CONNECTED
     }
 
+    override suspend fun markInvalid() { rejected.value = true }
+
     override suspend fun disconnect() {
         store.edit { it.clear() }
+        rejected.value = false
         auth.forget()
     }
 

@@ -169,4 +169,35 @@ class SpotifyClientTest {
     @Test fun credentialsNeverPrintTheirValues() {
         assertFalse(creds.toString().contains("fake-client"))
     }
+
+    @Test fun anInteractiveSearchNeverSleepsOnA429() = runTest {
+        val web = SpotifyWeb(Triple(429, "{}", "5"), ok("""{"tracks":{"items":[]}}"""))
+        val c = SpotifyClient(SpotifyAuth(web.http, { 0L }), web.http, FakeSpotifyCredentials(creds), 5_000L)
+        val before = testScheduler.currentTime
+        try { c.searchTracks("a", null, interactive = true); fail() } catch (e: IOException) { assertTrue(e.message!!.contains("429")) }
+        assertEquals(0L, testScheduler.currentTime - before)
+        assertEquals(1, web.apiRequests.size)
+    }
+
+    @Test fun givenCredentialsAreNotDecryptedAgain() = runTest {
+        val store = FakeSpotifyCredentials(creds)
+        val web = SpotifyWeb(ok("""{"tracks":{"items":[]}}"""))
+        val c = client(web, store = store)
+        c.searchTracks("a", null, creds)
+        assertEquals(0, store.currentCalls)
+    }
+
+    @Test fun credentialsSpotifyRejectsMarkTheLinkInvalid() = runTest {
+        val store = FakeSpotifyCredentials(creds)
+        val web = SpotifyWeb(ok("{}"), tokenCode = 401)
+        try { client(web, store = store).searchTracks("a", null); fail() } catch (e: InvalidSpotifyCredentialsException) { }
+        assertTrue(store.invalid.value)
+    }
+
+    @Test fun onlySpotifyImageHostsAreAccepted() {
+        fun pick(vararg urls: String) = SpotifyClient.pickImage(urls.mapIndexed { i, u -> SpotifyClient.ImageDto(u, 100 + i) })
+        assertEquals("https://i.scdn.co/a", pick("https://i.scdn.co/a"))
+        assertEquals("https://mosaic.scdn.co/a", pick("https://mosaic.scdn.co/a"))
+        assertNull(pick("https://evil.example/i.scdn.co/a", "https://i.scdn.co.evil.example/a", "https://evilscdn.co/a", "http://i.scdn.co/a", "https://user@evil.example#.scdn.co/a"))
+    }
 }

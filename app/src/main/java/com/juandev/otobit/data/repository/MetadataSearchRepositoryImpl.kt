@@ -61,23 +61,31 @@ class MetadataSearchRepositoryImpl @Inject constructor(
         val query = queryFrom(title, artist, album, durationMs)
         var failure: IOException? = null
         var answered = false
-        val mb = try {
-            val found = musicBrainz.searchRecordings(query.title, query.artist, query.durationMs)
-            MatchScorer.rank(query, found.flatMap { it.toCandidates() }).also { answered = true }
-        } catch (e: IOException) {
-            failure = e
-            emptyList()
-        }
-        val sp = if (spotify.isConnected()) {
-            try {
-                spotify.searchTracks(query.title, query.artist)
-                    .map { it.toCandidate().let { c -> c.copy(score = MatchScorer.score(query, c)) } }
-                    .also { answered = true }
+        // Spotify runs alongside the throttled MusicBrainz call. Its credentials are decrypted once, and a 429
+        // is not waited out here: the user is watching, so Spotify just contributes nothing this time.
+        val (mb, spotifyResult) = coroutineScope {
+            val spotifyHits = async {
+                val creds = spotify.credentials() ?: return@async null // not connected: no request, not "answered"
+                try {
+                    spotify.searchTracks(query.title, query.artist, creds, interactive = true)
+                        .map { it.toCandidate().let { c -> c.copy(score = MatchScorer.score(query, c)) } } to null
+                } catch (e: IOException) {
+                    emptyList<MetadataCandidate>() to e
+                }
+            }
+            val mb = try {
+                val found = musicBrainz.searchRecordings(query.title, query.artist, query.durationMs)
+                MatchScorer.rank(query, found.flatMap { it.toCandidates() }).also { answered = true }
             } catch (e: IOException) {
-                failure = failure ?: e
+                failure = e
                 emptyList()
             }
-        } else emptyList()
+            mb to spotifyHits.await()
+        }
+        val sp = spotifyResult?.first ?: emptyList()
+        if (spotifyResult != null) {
+            if (spotifyResult.second == null) answered = true else failure = failure ?: spotifyResult.second
+        }
         // Best score first; MusicBrainz ahead of Spotify ahead of Deezer on a tie.
         val primary = mergeFallback(mb, sp)
         if (!needsFallback(primary)) return withCovers(primary)

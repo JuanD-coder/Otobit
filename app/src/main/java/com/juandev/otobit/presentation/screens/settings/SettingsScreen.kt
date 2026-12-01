@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juandev.otobit.R
 import com.juandev.otobit.core.permissions.AppPermission
 import com.juandev.otobit.core.permissions.rememberPermissionsState
+import com.juandev.otobit.domain.repository.SpotifyStatus
 import com.juandev.otobit.presentation.screens.metadata.TagWriteEffects
 import com.juandev.otobit.presentation.screens.metadata.TagWriteViewModel
 import com.juandev.otobit.presentation.screens.splash.PermissionChip
@@ -75,7 +76,7 @@ fun SettingsScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val readingMode by viewModel.readingMode.collectAsStateWithLifecycle()
     val lyricsAnimation by viewModel.lyricsAnimation.collectAsStateWithLifecycle()
-    val spotifyConnected by viewModel.spotifyConnected.collectAsStateWithLifecycle()
+    val spotifyStatus by viewModel.spotifyStatus.collectAsStateWithLifecycle()
     val spotifyAttempt by viewModel.spotifyAttempt.collectAsStateWithLifecycle()
     var spotifySheet by rememberSaveable { mutableStateOf(false) }
     val colorSources = ColorSource.entries.filter {
@@ -156,13 +157,18 @@ fun SettingsScreen(
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconBubble(R.drawable.ic_chunky_globe)
                         Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                            Text(spotifyStatus(spotifyConnected, spotifyAttempt), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(spotifyStatus(spotifyStatus, spotifyAttempt), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("Use your own Spotify app for extra matches and artist links", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                        if (spotifyConnected) Pill("Disconnect", Modifier.weight(1f), selected = false, onClick = viewModel::disconnectSpotify)
-                        else Pill("Connect", Modifier.weight(1f), selected = true) { viewModel.resetSpotifyAttempt(); spotifySheet = true }
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (spotifyStatus != SpotifyStatus.CONNECTED) {
+                            val label = if (spotifyStatus == SpotifyStatus.NEEDS_RECONNECT) "Reconnect" else "Connect"
+                            Pill(label, Modifier.weight(1f), selected = true) { viewModel.resetSpotifyAttempt(); spotifySheet = true }
+                        }
+                        if (spotifyStatus != SpotifyStatus.NOT_CONNECTED) {
+                            Pill("Disconnect", Modifier.weight(1f), selected = false, onClick = viewModel::disconnectSpotify)
+                        }
                     }
                 }
                 Section("Song files") {
@@ -173,7 +179,7 @@ fun SettingsScreen(
                             Text("Saves every edited title, artist, album, year, genre and cover into its music file", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill("Write to files", Modifier.weight(1f), selected = true, onClick = tagWriter::saveAllEdited)
                     }
                 }
@@ -194,7 +200,7 @@ fun SettingsScreen(
         OtobitMessageHost(tagWriter.messages, Modifier.align(Alignment.BottomCenter))
     }
 
-    LaunchedEffect(spotifyConnected) { if (spotifyConnected) spotifySheet = false }
+    LaunchedEffect(spotifyStatus) { if (spotifyStatus == SpotifyStatus.CONNECTED) spotifySheet = false }
     if (spotifySheet) SpotifySheet(spotifyAttempt, viewModel::connectSpotify) { spotifySheet = false }
     if (editingName) NameDialog(profile.name, onSave = { viewModel.setName(it); editingName = false }, onDismiss = { editingName = false })
 }

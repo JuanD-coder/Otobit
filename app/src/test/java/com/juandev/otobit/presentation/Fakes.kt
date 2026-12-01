@@ -254,11 +254,20 @@ class FakeSpotifyCredentials(
 ) : com.juandev.otobit.domain.repository.SpotifyCredentialsRepository {
     val stored = kotlinx.coroutines.flow.MutableStateFlow(initial)
     val connectCalls = mutableListOf<com.juandev.otobit.domain.repository.SpotifyCredentials>()
-    override val connected = stored.map { it != null }
-    override suspend fun current() = stored.value
+    var invalid = kotlinx.coroutines.flow.MutableStateFlow(false)
+    var currentCalls = 0
+    override val status = kotlinx.coroutines.flow.combine(stored, invalid) { c, bad ->
+        when {
+            c == null -> com.juandev.otobit.domain.repository.SpotifyStatus.NOT_CONNECTED
+            bad -> com.juandev.otobit.domain.repository.SpotifyStatus.NEEDS_RECONNECT
+            else -> com.juandev.otobit.domain.repository.SpotifyStatus.CONNECTED
+        }
+    }
+    override suspend fun markInvalid() { invalid.value = true }
+    override suspend fun current(): com.juandev.otobit.domain.repository.SpotifyCredentials? { currentCalls++; return stored.value }
     override suspend fun connect(credentials: com.juandev.otobit.domain.repository.SpotifyCredentials): com.juandev.otobit.domain.repository.SpotifyConnectResult {
         connectCalls += credentials
-        if (result == com.juandev.otobit.domain.repository.SpotifyConnectResult.CONNECTED) stored.value = credentials
+        if (result == com.juandev.otobit.domain.repository.SpotifyConnectResult.CONNECTED) stored.value = credentials; invalid.value = false
         return result
     }
     override suspend fun disconnect() { stored.value = null }
