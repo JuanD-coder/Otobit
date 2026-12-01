@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 
 class PlaylistRepositoryImpl @Inject constructor(
@@ -54,7 +55,14 @@ class PlaylistRepositoryImpl @Inject constructor(
             val target = coverFile(playlistId).also { it.parentFile?.mkdirs() }
             val input = context.contentResolver.openInputStream(android.net.Uri.parse(sourceUri))
                 ?: error("Cannot open $sourceUri")
-            input.use { src -> target.outputStream().use { src.copyTo(it) } }
+            // Copy to a temp file first so a failed replace keeps the previous cover intact.
+            val temp = File(target.path + ".tmp")
+            try {
+                input.use { src -> temp.outputStream().use { src.copyTo(it) } }
+                if (!temp.renameTo(target)) throw IOException("Cannot replace $target")
+            } finally {
+                temp.delete()
+            }
             target
         }
         playlistDao.setCover(playlistId, file.absolutePath, null)
