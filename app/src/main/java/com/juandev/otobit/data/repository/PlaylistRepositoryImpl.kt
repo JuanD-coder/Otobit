@@ -4,7 +4,7 @@ import android.content.Context
 import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.db.PlaylistDao
 import com.juandev.otobit.data.local.db.PlaylistEntity
-import com.juandev.otobit.data.local.db.toSongData
+import com.juandev.otobit.data.local.db.SongMetadataDao
 import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.model.collageArtworks
@@ -20,6 +20,7 @@ import javax.inject.Inject
 
 class PlaylistRepositoryImpl @Inject constructor(
     private val playlistDao: PlaylistDao,
+    private val metadataDao: SongMetadataDao,
     @ApplicationContext private val context: Context,
 ) : PlaylistRepository {
 
@@ -32,7 +33,7 @@ class PlaylistRepositoryImpl @Inject constructor(
         }
 
     override fun observeSongs(playlistId: Long): Flow<List<SongData>> =
-        playlistDao.observeSongs(playlistId).map { songs -> songs.map { it.toSongData() } }
+        playlistDao.observeSongs(playlistId).withOverlays(metadataDao)
 
     override suspend fun create(name: String): Long =
         playlistDao.insertPlaylist(PlaylistEntity(name = name.trim(), createdAt = System.currentTimeMillis()))

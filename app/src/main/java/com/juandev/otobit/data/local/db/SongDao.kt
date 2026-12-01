@@ -25,6 +25,8 @@ data class SongEntity(
     @ColumnInfo(defaultValue = "0") val albumId: Long = 0L,
     /** MediaStore DATE_ADDED, epoch seconds; 0 when unknown. */
     @ColumnInfo(defaultValue = "0") val dateAddedSec: Long = 0L,
+    val year: Int? = null,
+    val trackNumber: Int? = null,
 )
 
 /** One row per artist of the stored library. */
@@ -89,6 +91,8 @@ fun SongData.toEntity() = SongEntity(
     album = album,
     albumId = albumId,
     dateAddedSec = dateAddedSec,
+    year = year,
+    trackNumber = trackNumber,
 )
 
 fun SongEntity.toSongData() = SongData(
@@ -103,4 +107,6 @@ fun SongEntity.toSongData() = SongData(
     album = album,
     albumId = albumId,
     dateAddedSec = dateAddedSec,
+    year = year,
+    trackNumber = trackNumber,
 )

@@ -8,6 +8,8 @@ import com.juandev.otobit.data.local.db.ListeningDao
 import com.juandev.otobit.data.local.db.LyricsDao
 import com.juandev.otobit.data.local.db.PlaylistDao
 import com.juandev.otobit.data.local.db.SongDao
+import com.juandev.otobit.data.local.db.SongMetadataDao
+import com.juandev.otobit.data.local.db.ArtistProfileDao
 import dagger.Module
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -43,6 +45,12 @@ object DataStorageModule {
 
     @Provides
     fun provideListeningDao(database: OtobitDatabase): ListeningDao = database.listeningDao()
+
+    @Provides
+    fun provideSongMetadataDao(database: OtobitDatabase): SongMetadataDao = database.songMetadataDao()
+
+    @Provides
+    fun provideArtistProfileDao(database: OtobitDatabase): ArtistProfileDao = database.artistProfileDao()
 
     @Provides
     @Singleton

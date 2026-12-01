@@ -105,6 +105,36 @@ class MigrationAndGroupsTest {
     }
 
     @Test
+    fun migrate6To7_keepsUserData_addsNullableSongColumns_andEmptyMetadataTables() {
+        helper.createDatabase(DB, 6).apply {
+            execSQL("INSERT INTO songs (id, title, artist, displayName, data, durationMs, uri, artworkUri, album, albumId) VALUES (1, 'kept', 'a', 'kept.mp3', '/m/kept.mp3', 1000, 'content://x/1', NULL, 'Al', 5)")
+            execSQL("INSERT INTO playlists (id, name, createdAt) VALUES (1, 'Night drive', 7)")
+            execSQL("INSERT INTO playlist_songs (playlistId, songId, position) VALUES (1, 1, 0)")
+            execSQL("INSERT INTO favorites (songId, addedAt) VALUES (1, 9)")
+            execSQL("INSERT INTO play_events (songId, playedAt) VALUES (1, 11)")
+            execSQL("INSERT INTO lyrics (songId, plain, source, notFound, fetchedAt) VALUES (1, 'la', 'lrclib', 0, 0)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 7, true)
+
+        db.query("SELECT title, album, year, trackNumber FROM songs WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("kept", c.getString(0))
+            assertEquals("Al", c.getString(1))
+            assertEquals(true, c.isNull(2))
+            assertEquals(true, c.isNull(3))
+        }
+        db.query("SELECT name FROM playlists WHERE id = 1").use { c -> c.moveToFirst(); assertEquals("Night drive", c.getString(0)) }
+        db.query("SELECT COUNT(*) FROM playlist_songs").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+        db.query("SELECT addedAt FROM favorites WHERE songId = 1").use { c -> c.moveToFirst(); assertEquals(9L, c.getLong(0)) }
+        db.query("SELECT playedAt FROM play_events WHERE songId = 1").use { c -> c.moveToFirst(); assertEquals(11L, c.getLong(0)) }
+        db.query("SELECT plain FROM lyrics WHERE songId = 1").use { c -> c.moveToFirst(); assertEquals("la", c.getString(0)) }
+        db.query("SELECT COUNT(*) FROM song_metadata_overlay").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM artist_profile").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+    }
+
+    @Test
     fun artistAndAlbumQueries_groupAndFilterTheLibrary() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), OtobitDatabase::class.java).build()
         val dao = db.songDao()

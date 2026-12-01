@@ -12,6 +12,7 @@ import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.model.decodeTrack
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +31,8 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
         MediaStore.Audio.Media.ALBUM_ID,
         MediaStore.Audio.Media.ALBUM,
         MediaStore.Audio.Media.DATE_ADDED,
+        MediaStore.Audio.Media.YEAR,
+        MediaStore.Audio.Media.TRACK,
     )
 
     private var defaultSelectionClause: String? =
@@ -130,6 +133,8 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
             album = cursor.getString(albumColumn).orEmpty(),
             albumId = albumId,
             dateAddedSec = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)),
+            year = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)).takeIf { it > 0 },
+            trackNumber = decodeTrack(cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK))).second,
         )
     }
 }

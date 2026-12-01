@@ -4,7 +4,7 @@ import com.juandev.otobit.data.local.db.FavoriteEntity
 import com.juandev.otobit.data.local.db.ListeningDao
 import com.juandev.otobit.data.local.db.PlayEventEntity
 import com.juandev.otobit.data.local.db.SongEntity
-import com.juandev.otobit.data.local.db.toSongData
+import com.juandev.otobit.data.local.db.SongMetadataDao
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.repository.ListeningRepository
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +13,7 @@ import javax.inject.Inject
 
 class ListeningRepositoryImpl @Inject constructor(
     private val dao: ListeningDao,
+    private val metadataDao: SongMetadataDao,
 ) : ListeningRepository {
 
     override fun observeFavoriteIds(): Flow<Set<Long>> = dao.observeFavoriteIds().map { it.toSet() }
@@ -36,5 +37,5 @@ class ListeningRepositoryImpl @Inject constructor(
 
     override fun observeRecentlyAdded(limit: Int) = dao.observeRecentlyAdded(limit).toSongs()
 
-    private fun Flow<List<SongEntity>>.toSongs(): Flow<List<SongData>> = map { rows -> rows.map { it.toSongData() } }
+    private fun Flow<List<SongEntity>>.toSongs(): Flow<List<SongData>> = withOverlays(metadataDao)
 }
