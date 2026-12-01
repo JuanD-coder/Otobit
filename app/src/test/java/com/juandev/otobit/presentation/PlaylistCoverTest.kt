@@ -22,10 +22,16 @@ class PlaylistCoverTest {
 
     @Test
     fun patternSpec_variesAcrossSeeds() {
-        val specs = (0..40).map(::patternSpec)
+        val specs = (0..400).map(::patternSpec)
         assertEquals(PatternShape.entries.toSet(), specs.map { it.shape }.toSet())
         assertTrue(specs.map { it.palette }.toSet().size > 1)
         assertTrue(specs.toSet().size > 20)
+    }
+
+    @Test
+    fun japanesePatterns_areSelectable() {
+        val shapes = (0..400).map { patternSpec(it).shape }.toSet()
+        assertTrue(shapes.containsAll(listOf(PatternShape.SEIGAIHA, PatternShape.ASANOHA, PatternShape.KIKKO, PatternShape.SHIPPO, PatternShape.UROKO)))
     }
 
     @Test

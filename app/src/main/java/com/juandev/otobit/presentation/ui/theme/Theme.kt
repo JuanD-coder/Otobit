@@ -3,18 +3,30 @@ package com.juandev.otobit.presentation.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.juandev.otobit.domain.model.ColorSource
 import com.juandev.otobit.domain.model.ThemeMode
 import com.juandev.otobit.domain.model.ThemeSettings
-import com.materialkolor.rememberDynamicColorScheme
+import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
+import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.hct.Hct
+import androidx.compose.ui.graphics.toArgb
 
 private val DarkColorScheme = darkColorScheme(
     primary = BlueNeon,
@@ -61,10 +73,24 @@ fun resolveAppearance(mode: ThemeMode, systemDark: Boolean) = ThemeAppearance(
     amoled = mode == ThemeMode.BLACK,
 )
 
+private const val MIN_CHROMA = 40.0
+private const val NEUTRAL_CHROMA = 4.0
+
+/**
+ * MaterialKolor's primary follows the seed's own chroma (measured: every PaletteStyle gives chroma 11 for #B0BEC5),
+ * so grey or washed-out artwork would give a dull scheme. Raise such seeds to [MIN_CHROMA], keeping hue and tone.
+ * A truly neutral seed (no hue to speak of) stays neutral instead of turning an arbitrary red.
+ */
+fun vividSeed(seed: Color): Color {
+    val hct = Hct.fromInt(seed.toArgb())
+    return if (hct.chroma in NEUTRAL_CHROMA..MIN_CHROMA) Color(hct.withChroma(MIN_CHROMA).toInt()) else seed
+}
+
 /**
  * The app palette (Tokyo Night) stays the identity of the app: it is used for [ColorSource.APP],
- * and for [ColorSource.ARTWORK] while nothing with artwork is playing.
+ * and for [ColorSource.ARTWORK] until a seed exists (the last one is remembered across launches).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OtobitTheme(
     settings: ThemeSettings = ThemeSettings(),
@@ -73,10 +99,14 @@ fun OtobitTheme(
 ) {
     val appearance = resolveAppearance(settings.themeMode, isSystemInDarkTheme())
     val context = LocalContext.current
-    // ponytail: no color animation between songs; add animateColorAsState per role if the jump bothers.
-    val colorScheme = when {
+    val target = when {
         settings.colorSource == ColorSource.ARTWORK && seedColor != null ->
-            rememberDynamicColorScheme(seedColor = seedColor, isDark = appearance.dark, isAmoled = appearance.amoled)
+            remember(seedColor, appearance) {
+                dynamicColorScheme(
+                    vividSeed(seedColor), isDark = appearance.dark, isAmoled = appearance.amoled,
+                    style = PaletteStyle.Vibrant, specVersion = ColorSpec.SpecVersion.SPEC_2025,
+                )
+            }
 
         settings.colorSource == ColorSource.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             (if (appearance.dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).amoled(appearance.amoled)
@@ -85,10 +115,39 @@ fun OtobitTheme(
         else -> LightColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
+    MaterialExpressiveTheme(
+        colorScheme = animateColorScheme(target, animate = !rememberReducedMotion()),
+        motionScheme = MotionScheme.expressive(),
         typography = Typography,
         content = content
+    )
+}
+
+/** Every color role glides to [target]; with [animate] false (reduced motion) it snaps. */
+@Composable
+private fun animateColorScheme(target: ColorScheme, animate: Boolean): ColorScheme {
+    val spec = if (animate) spring<Color>(stiffness = 120f) else snap()
+    @Composable fun Color.a() = animateColorAsState(this, spec, label = "scheme").value
+    return target.copy(
+        primary = target.primary.a(), onPrimary = target.onPrimary.a(),
+        primaryContainer = target.primaryContainer.a(), onPrimaryContainer = target.onPrimaryContainer.a(),
+        inversePrimary = target.inversePrimary.a(),
+        secondary = target.secondary.a(), onSecondary = target.onSecondary.a(),
+        secondaryContainer = target.secondaryContainer.a(), onSecondaryContainer = target.onSecondaryContainer.a(),
+        tertiary = target.tertiary.a(), onTertiary = target.onTertiary.a(),
+        tertiaryContainer = target.tertiaryContainer.a(), onTertiaryContainer = target.onTertiaryContainer.a(),
+        background = target.background.a(), onBackground = target.onBackground.a(),
+        surface = target.surface.a(), onSurface = target.onSurface.a(),
+        surfaceVariant = target.surfaceVariant.a(), onSurfaceVariant = target.onSurfaceVariant.a(),
+        surfaceTint = target.surfaceTint.a(),
+        inverseSurface = target.inverseSurface.a(), inverseOnSurface = target.inverseOnSurface.a(),
+        error = target.error.a(), onError = target.onError.a(),
+        errorContainer = target.errorContainer.a(), onErrorContainer = target.onErrorContainer.a(),
+        outline = target.outline.a(), outlineVariant = target.outlineVariant.a(),
+        surfaceBright = target.surfaceBright.a(), surfaceDim = target.surfaceDim.a(),
+        surfaceContainer = target.surfaceContainer.a(), surfaceContainerHigh = target.surfaceContainerHigh.a(),
+        surfaceContainerHighest = target.surfaceContainerHighest.a(),
+        surfaceContainerLow = target.surfaceContainerLow.a(), surfaceContainerLowest = target.surfaceContainerLowest.a(),
     )
 }
 

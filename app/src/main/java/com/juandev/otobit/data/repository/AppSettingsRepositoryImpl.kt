@@ -42,6 +42,10 @@ class AppSettingsRepositoryImpl @Inject constructor(
 
     private val avatarFile get() = File(File(context.filesDir, "profile"), "avatar.jpg")
 
+    override fun getLastSeedColor(): Flow<Int?> = localDataSource.lastSeedColor
+
+    override suspend fun setLastSeedColor(argb: Int) = localDataSource.setLastSeedColor(argb)
+
     override fun getProfile(): Flow<UserProfile> = localDataSource.profile
 
     override suspend fun setProfileName(name: String) = localDataSource.updateProfile { it.copy(name = name.trim()) }

@@ -74,6 +74,9 @@ class FakeMusicPlayer : MusicPlayer {
 
 class FakeAppSettingsRepository : AppSettingsRepository {
     val theme = MutableStateFlow(ThemeSettings())
+    val lastSeed = MutableStateFlow<Int?>(null)
+    override fun getLastSeedColor(): Flow<Int?> = lastSeed
+    override suspend fun setLastSeedColor(argb: Int) { lastSeed.value = argb }
     override fun getPermissionStatus(): Flow<PermissionsPreferenceState> = MutableStateFlow(PermissionsPreferenceState())
     override suspend fun savePermissionStatus(state: PermissionsPreferenceState) = Unit
     override fun getThemeSettings(): Flow<ThemeSettings> = theme

@@ -1,6 +1,5 @@
 package com.juandev.otobit.presentation.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -28,7 +29,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class PatternShape { CIRCLES, STRIPES, WAVES }
+enum class PatternShape { CIRCLES, STRIPES, WAVES, SEIGAIHA, ASANOHA, KIKKO, SHIPPO, UROKO }
 
 /** Everything a generated cover needs, derived from one seed. [palette] picks a pair of color roles. */
 data class PatternSpec(
@@ -62,13 +63,23 @@ fun PatternCover(seed: Int, modifier: Modifier = Modifier, shape: Shape = Rounde
         2 -> Triple(c.tertiaryContainer, c.secondaryContainer, c.onTertiaryContainer)
         else -> Triple(c.primary, c.tertiary, c.onPrimary)
     }
-    Canvas(modifier.clip(shape)) {
-        val rad = spec.angle * PI.toFloat() / 180f
-        val center = Offset(size.width / 2, size.height / 2)
-        val reach = Offset(cos(rad), sin(rad)) * (size.maxDimension / 2)
-        drawRect(Brush.linearGradient(listOf(from, to), start = center - reach, end = center + reach))
-        drawShapes(spec, ink.copy(alpha = 0.22f))
-    }
+    Box(
+        modifier.clip(shape).drawWithCache {
+            val rad = spec.angle * PI.toFloat() / 180f
+            val center = Offset(size.width / 2, size.height / 2)
+            val reach = Offset(cos(rad), sin(rad)) * (size.maxDimension / 2)
+            val gradient = Brush.linearGradient(listOf(from, to), start = center - reach, end = center + reach)
+            val japanese = spec.shape.isJapanese
+            val drawJapanese = if (japanese) {
+                // 3 tones from the cover's own colors: ink, a lighter ink, and the gradient midpoint under the scales
+                japaneseDrawer(spec.shape, size.width, size.height, size.minDimension / (spec.count + 2f), lerp(from, to, 0.5f), ink.copy(alpha = 0.32f), ink.copy(alpha = 0.14f))
+            } else null
+            onDrawBehind {
+                drawRect(gradient)
+                if (drawJapanese != null) drawJapanese() else drawShapes(spec, ink.copy(alpha = 0.22f))
+            }
+        },
+    )
 }
 
 private fun DrawScope.drawShapes(spec: PatternSpec, ink: Color) {
@@ -87,6 +98,7 @@ private fun DrawScope.drawShapes(spec: PatternSpec, ink: Color) {
                 drawLine(ink, Offset(x, 0f), Offset(x - h, h), strokeWidth = step * 0.8f)
             }
         }
+        PatternShape.SEIGAIHA, PatternShape.ASANOHA, PatternShape.KIKKO, PatternShape.SHIPPO, PatternShape.UROKO -> Unit // drawn by japaneseDrawer
         PatternShape.WAVES -> repeat(spec.count) { i ->
             val baseline = h * (i + 1) / (spec.count + 1)
             val amplitude = h * 0.06f

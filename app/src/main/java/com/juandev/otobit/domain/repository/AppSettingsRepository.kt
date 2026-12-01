@@ -29,4 +29,9 @@ interface AppSettingsRepository {
 
     suspend fun removeAvatar()
 
+    /** ARGB seed color of the last artwork the theme was built from; null before any song with artwork played. */
+    fun getLastSeedColor(): Flow<Int?>
+
+    suspend fun setLastSeedColor(argb: Int)
+
 }

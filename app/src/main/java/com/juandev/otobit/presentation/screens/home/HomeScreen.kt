@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.home
 
+import com.juandev.otobit.presentation.ui.components.JapanesePatternBackground
+import com.juandev.otobit.presentation.ui.components.PatternShape
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -97,8 +99,8 @@ fun HomeScreen(
                 QuickAction("History", R.drawable.ic_chunky_history, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) {
                     onOpenCollection(SongCollection.RECENT, "History")
                 }
-                QuickAction("Liked", R.drawable.ic_chunky_favorite, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer) {
-                    onOpenCollection(SongCollection.FAVORITES, "Liked songs")
+                QuickAction("Starred", R.drawable.ic_chunky_favorite, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer) {
+                    onOpenCollection(SongCollection.FAVORITES, "Starred songs")
                 }
                 QuickAction("Top played", R.drawable.ic_chunky_top, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer) {
                     onOpenCollection(SongCollection.MOST_PLAYED, "Most played")
@@ -173,6 +175,7 @@ private fun WelcomeBanner(greeting: String, profile: UserProfile, onAvatarClick:
             artworks.forEach { ArtworkImage(it, Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp)) }
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)))))
+        JapanesePatternBackground(PatternShape.SEIGAIHA, Modifier.fillMaxSize(), alpha = 0.10f, base = MaterialTheme.colorScheme.primaryContainer)
         Row(Modifier.fillMaxSize().padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(greeting, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -193,6 +196,8 @@ private fun QuickAction(label: String, @DrawableRes icon: Int, container: Color,
     }
 }
 
+private fun mixPattern(title: String) = listOf(PatternShape.ASANOHA, PatternShape.KIKKO, PatternShape.SHIPPO, PatternShape.UROKO)[title.hashCode().mod(4)]
+
 @Composable
 private fun MixCard(title: String, subtitle: String, artworks: List<String>, container: Color, content: Color, onClick: () -> Unit) {
     Box(
@@ -205,6 +210,7 @@ private fun MixCard(title: String, subtitle: String, artworks: List<String>, con
     ) {
         Row(Modifier.fillMaxSize()) { artworks.forEach { ArtworkImage(it, Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp)) } }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(container.copy(alpha = 0.35f), container))))
+        JapanesePatternBackground(mixPattern(title), Modifier.fillMaxSize(), alpha = 0.08f, base = container)
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
             Text(subtitle, style = MaterialTheme.typography.labelMedium, color = content.copy(alpha = 0.8f))
             Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)

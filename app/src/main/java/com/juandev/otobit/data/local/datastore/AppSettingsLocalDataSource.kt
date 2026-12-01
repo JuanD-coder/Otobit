@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -40,6 +41,7 @@ class AppSettingsLocalDataSource @Inject constructor(
         val LYRICS_READING_MODE = stringPreferencesKey("lyrics_reading_mode")
         val PROFILE_NAME = stringPreferencesKey("profile_name")
         val PROFILE_AVATAR = stringPreferencesKey("profile_avatar")
+        val LAST_SEED_COLOR = intPreferencesKey("last_seed_color")
     }
 
     private val preferences: Flow<Preferences> = context.dataStore.data
@@ -67,6 +69,12 @@ class AppSettingsLocalDataSource @Inject constructor(
             prefs[PreferencesKeys.COLOR_SOURCE] = settings.colorSource.name
             prefs[PreferencesKeys.PLAYER_BACKGROUND] = settings.playerBackground.name
         }
+    }
+
+    val lastSeedColor: Flow<Int?> = preferences.map { it[PreferencesKeys.LAST_SEED_COLOR] }
+
+    suspend fun setLastSeedColor(argb: Int) {
+        context.dataStore.edit { it[PreferencesKeys.LAST_SEED_COLOR] = argb }
     }
 
     val profile: Flow<UserProfile> = preferences.map {

@@ -15,15 +15,20 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Where the app theme gets a seed color for a song's artwork. */
+fun interface ArtworkSeedSource {
+    /** Null when there is no artwork or it has no usable color. */
+    suspend fun seedColor(artworkUri: String?): Color?
+}
+
 /** Picks a Material seed color from a song's artwork (Material Color Utilities quantizer + score). */
 @Singleton
 class ArtworkColorExtractor @Inject constructor(
     @ApplicationContext private val context: Context,
-) {
+) : ArtworkSeedSource {
     private val cache = HashMap<String, Color?>()
 
-    /** Null when there is no artwork or it has no usable color. */
-    suspend fun seedColor(artworkUri: String?): Color? {
+    override suspend fun seedColor(artworkUri: String?): Color? {
         if (artworkUri == null) return null
         if (cache.containsKey(artworkUri)) return cache[artworkUri]
         val request = ImageRequest.Builder(context)
