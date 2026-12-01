@@ -42,4 +42,20 @@ class PlaylistsViewModelTest {
 
         assertEquals(mapOf(1L to ("Night" to listOf(7L, 9L))), repo.playlists.value)
     }
+
+    @Test
+    fun renameAndCover_updateThePlaylist_blankRenameIgnored() {
+        val repo = FakePlaylistRepository()
+        val vm = PlaylistsViewModel(repo)
+        vm.createWithSong("Night", songId = 7)
+
+        vm.rename(1, "  ")
+        vm.rename(1, " Day ")
+        vm.setPattern(1, 9)
+        assertEquals("Day", repo.playlists.value.getValue(1).first)
+        assertEquals(null to 9, repo.covers[1L])
+
+        vm.useCollage(1)
+        assertEquals(null to null, repo.covers[1L])
+    }
 }

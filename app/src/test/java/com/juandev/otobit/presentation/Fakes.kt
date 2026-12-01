@@ -15,6 +15,7 @@ import com.juandev.otobit.domain.repository.PlaylistRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 fun song(id: Long, title: String = "song $id") = SongData(
     id = id,
@@ -81,16 +82,36 @@ class FakeAppSettingsRepository : AppSettingsRepository {
     override suspend fun setReadingMode(mode: ReadingMode) { readingMode.value = mode }
 }
 
-/** In-memory playlists: name -> song ids in order. */
-class FakePlaylistRepository : PlaylistRepository {
+/** In-memory playlists: name -> song ids in order; [library] resolves ids for [observeSongs]. */
+class FakePlaylistRepository(private val library: List<SongData> = emptyList()) : PlaylistRepository {
     val playlists = MutableStateFlow<Map<Long, Pair<String, List<Long>>>>(emptyMap())
+    /** Last cover set per playlist: (image path, pattern seed). */
+    val covers = mutableMapOf<Long, Pair<String?, Int?>>()
     private var nextId = 1L
 
-    override fun observePlaylists(): Flow<List<Playlist>> =
-        MutableStateFlow(playlists.value.map { (id, p) -> Playlist(id, p.first, p.second.size) })
-    override fun observeSongs(playlistId: Long): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override fun observePlaylists(): Flow<List<Playlist>> = playlists.map { all ->
+        all.map { (id, p) ->
+            val cover = covers[id]
+            Playlist(id, p.first, p.second.size, cover?.first, cover?.second)
+        }
+    }
+    override fun observeSongs(playlistId: Long): Flow<List<SongData>> = playlists.map { all ->
+        all[playlistId]?.second.orEmpty().mapNotNull { id -> library.find { it.id == id } }
+    }
     override suspend fun create(name: String): Long = nextId++.also { playlists.value += it to (name to emptyList()) }
     override suspend fun delete(playlistId: Long) { playlists.value -= playlistId }
+    override suspend fun rename(playlistId: Long, name: String) {
+        val (_, songs) = playlists.value.getValue(playlistId)
+        playlists.value += playlistId to (name to songs)
+    }
+    override suspend fun setCover(playlistId: Long, coverUri: String?, coverPattern: Int?) {
+        covers[playlistId] = coverUri to coverPattern
+    }
+    override suspend fun setCoverImage(playlistId: Long, sourceUri: String) = setCover(playlistId, "/covers/$playlistId.jpg", null)
+    override suspend fun reorder(playlistId: Long, songIds: List<Long>) {
+        val (name, _) = playlists.value.getValue(playlistId)
+        playlists.value += playlistId to (name to songIds)
+    }
     override suspend fun addSong(playlistId: Long, songId: Long) {
         val (name, songs) = playlists.value.getValue(playlistId)
         if (songId !in songs) playlists.value += playlistId to (name to songs + songId)

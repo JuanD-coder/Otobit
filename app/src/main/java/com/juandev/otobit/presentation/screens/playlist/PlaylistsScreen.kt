@@ -1,20 +1,28 @@
 package com.juandev.otobit.presentation.screens.playlist
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,63 +44,99 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juandev.otobit.R
+import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.presentation.ui.components.OtobitDialog
+import com.juandev.otobit.presentation.ui.components.OtobitMenu
+import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
+import com.juandev.otobit.presentation.ui.components.PatternCover
+import com.juandev.otobit.presentation.ui.components.PlaylistCover
+import com.juandev.otobit.presentation.ui.components.bounceClickable
 
+/** Playlists that fill themselves: a fixed pattern seed and a chunky icon each. */
+private data class AutoPlaylist(val kind: String, val title: String, val seed: Int, val icon: Int)
+
+private val autoPlaylists = listOf(
+    AutoPlaylist(SongCollection.FAVORITES, "Liked", 14, R.drawable.ic_chunky_favorite),
+    AutoPlaylist(SongCollection.MOST_PLAYED, "Most played", 18, R.drawable.ic_chunky_play),
+    AutoPlaylist(SongCollection.RECENT_ADDED, "Recently added", 24, R.drawable.ic_chunky_songs),
+    AutoPlaylist(SongCollection.RECENT, "History", 10, R.drawable.ic_chunky_queue),
+)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlaylistsScreen(
     onPlaylistClick: (Playlist) -> Unit,
+    onCollectionClick: (kind: String, title: String) -> Unit,
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
+    var coverFor by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    Box(Modifier.fillMaxSize()) {
-        if (playlists.isEmpty()) {
-            Text(
-                "No playlists yet",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.Center),
-            )
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        contentPadding = PaddingValues(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        gridItems(autoPlaylists, key = { it.kind }) { auto ->
+            GridCard(title = auto.title, subtitle = "Auto playlist", onClick = { onCollectionClick(auto.kind, auto.title) }) {
+                PatternCover(auto.seed, Modifier.fillMaxSize())
+                Icon(
+                    painterResource(auto.icon),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).size(40.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f), CircleShape).padding(8.dp),
+                )
+            }
         }
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(playlists, key = { it.id }) { playlist ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onPlaylistClick(playlist) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+        item(key = "new") {
+            GridCard(title = "New playlist", subtitle = "Create one", onClick = { creating = true }) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer), Alignment.Center) {
+                    Icon(
+                        painterResource(R.drawable.ic_chunky_playlists),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(48.dp),
+                    )
+                }
+            }
+        }
+        gridItems(playlists, key = { "p${it.id}" }) { playlist ->
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                GridCard(
+                    title = playlist.name,
+                    subtitle = songCountLabel(playlist.songCount),
+                    onClick = { onPlaylistClick(playlist) },
+                    onLongClick = { menu = true },
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.secondaryContainer),
-                    ) { Icon(painterResource(R.drawable.list_music), contentDescription = null) }
-                    Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                        Text(playlist.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            songCountLabel(playlist.songCount),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = { deleting = playlist.id }) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = "Delete playlist")
+                    PlaylistCover(playlist.coverUri, playlist.coverPattern, playlist.artworks, fallbackSeed = playlist.id.toInt(), modifier = Modifier.fillMaxSize())
+                }
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp)) {
+                    OtobitMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        OtobitMenuItem("Rename", { menu = false; renaming = playlist.id })
+                        OtobitMenuItem("Change cover", { menu = false; coverFor = playlist.id })
+                        OtobitMenuItem("Delete", { menu = false; deleting = playlist.id })
                     }
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { creating = true },
-            icon = { Icon(painterResource(R.drawable.list_music), contentDescription = null) },
-            text = { Text("New playlist") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        if (playlists.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    "No playlists yet. Create one, or add a song from its menu.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        }
     }
 
     if (creating) {
@@ -100,23 +145,72 @@ fun PlaylistsScreen(
             onDismiss = { creating = false },
         )
     }
+    renaming?.let { id ->
+        PlaylistNameDialog(
+            title = "Rename playlist",
+            confirmLabel = "Save",
+            initial = playlists.find { it.id == id }?.name.orEmpty(),
+            onConfirm = { name -> viewModel.rename(id, name); renaming = null },
+            onDismiss = { renaming = null },
+        )
+    }
+    coverFor?.let { id ->
+        ChangeCoverSheet(
+            onDismiss = { coverFor = null },
+            onImage = { viewModel.setImage(id, it) },
+            onPattern = { viewModel.setPattern(id, it) },
+            onCollage = { viewModel.useCollage(id) },
+        )
+    }
     deleting?.let { id ->
-        OtobitDialog(
-            onDismissRequest = { deleting = null },
-            title = "Delete playlist?",
-            confirmButton = { Button(onClick = { viewModel.delete(id); deleting = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
-        ) { Text("The songs stay in your library.") }
+        DeletePlaylistDialog(
+            onConfirm = { viewModel.delete(id); deleting = null },
+            onDismiss = { deleting = null },
+        )
+    }
+}
+
+/** Rounded square cover over a name and a subtitle, with the library's spring press feedback. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GridCard(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    cover: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    val clickable = if (onLongClick == null) Modifier.bounceClickable(onClick) else Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick)
+    Column(Modifier.clip(RoundedCornerShape(24.dp)).then(clickable).padding(8.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)), content = cover)
+        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
 @Composable
-fun PlaylistNameDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
+fun DeletePlaylistDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     OtobitDialog(
         onDismissRequest = onDismiss,
-        title = "New playlist",
-        confirmButton = { Button(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text("Create") } },
+        title = "Delete playlist?",
+        confirmButton = { Button(onClick = onConfirm) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) { Text("The songs stay in your library.") }
+}
+
+@Composable
+fun PlaylistNameDialog(
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    title: String = "New playlist",
+    confirmLabel: String = "Create",
+    initial: String = "",
+) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    OtobitDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        confirmButton = { Button(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") }) }
 }

@@ -85,6 +85,26 @@ class MigrationAndGroupsTest {
     }
 
     @Test
+    fun migrate5To6_keepsPlaylists_withNullCoverFields() {
+        helper.createDatabase(DB, 5).apply {
+            execSQL("INSERT INTO playlists (id, name, createdAt) VALUES (1, 'Night', 7)")
+            execSQL("INSERT INTO playlist_songs (playlistId, songId, position) VALUES (1, 4, 0)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 6, true)
+
+        db.query("SELECT name, createdAt, coverUri, coverPattern FROM playlists WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("Night", c.getString(0))
+            assertEquals(7L, c.getLong(1))
+            assertEquals(true, c.isNull(2))
+            assertEquals(true, c.isNull(3))
+        }
+        db.query("SELECT COUNT(*) FROM playlist_songs").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+    }
+
+    @Test
     fun artistAndAlbumQueries_groupAndFilterTheLibrary() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), OtobitDatabase::class.java).build()
         val dao = db.songDao()

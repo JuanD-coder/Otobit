@@ -74,8 +74,35 @@ class PlaylistDaoTest {
         assertEquals(emptyList<SongEntity>(), playlists.observeSongs(drop).first())
     }
 
-    private fun song(id: Long, title: String) = SongEntity(
+    @Test
+    fun setCover_storesAndClears_andRenameKeepsTheCover() = runBlocking {
+        val id = playlists.insertPlaylist(PlaylistEntity(name = "Night", createdAt = 0))
+
+        playlists.setCover(id, "/files/playlist_covers/$id.jpg", null)
+        playlists.rename(id, "Day")
+        assertEquals(PlaylistRow(id, "Day", 0, "/files/playlist_covers/$id.jpg", null), playlists.observePlaylists().first().single())
+
+        playlists.setCover(id, null, 42)
+        assertEquals(PlaylistRow(id, "Day", 0, null, 42), playlists.observePlaylists().first().single())
+
+        playlists.setCover(id, null, null)
+        assertEquals(PlaylistRow(id, "Day", 0, null, null), playlists.observePlaylists().first().single())
+    }
+
+    @Test
+    fun reorder_rewritesPositions_andArtworksFollowPlaylistOrder() = runBlocking {
+        songs.sync(listOf(song(1, "a", "art://1"), song(2, "b", "art://2"), song(3, "c")))
+        val id = playlists.insertPlaylist(PlaylistEntity(name = "Mix", createdAt = 0))
+        listOf(1L, 2L, 3L).forEach { playlists.addSong(id, it) }
+
+        playlists.reorder(id, listOf(3, 2, 1))
+
+        assertEquals(listOf(3L, 2L, 1L), playlists.observeSongs(id).first().map { it.id })
+        assertEquals(listOf("art://2", "art://1"), playlists.observeArtworks().first().map { it.artworkUri })
+    }
+
+    private fun song(id: Long, title: String, artwork: String? = null) = SongEntity(
         id = id, title = title, artist = "artist", displayName = "$title.mp3", data = "/m/$title.mp3",
-        durationMs = 1_000, uri = "content://x/$id", artworkUri = null,
+        durationMs = 1_000, uri = "content://x/$id", artworkUri = artwork,
     )
 }

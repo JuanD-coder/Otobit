@@ -38,4 +38,22 @@ class PlaylistsViewModel @Inject constructor(
         if (name.isBlank()) return
         viewModelScope.launch { playlistRepository.addSong(playlistRepository.create(name), songId) }
     }
+
+    fun rename(playlistId: Long, name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch { playlistRepository.rename(playlistId, name.trim()) }
+    }
+
+    fun setPattern(playlistId: Long, seed: Int) {
+        viewModelScope.launch { playlistRepository.setCover(playlistId, null, seed) }
+    }
+
+    fun useCollage(playlistId: Long) {
+        viewModelScope.launch { playlistRepository.setCover(playlistId, null, null) }
+    }
+
+    /** Copies the picked image into app storage and uses it as the cover. */
+    fun setImage(playlistId: Long, sourceUri: String) {
+        viewModelScope.launch { runCatching { playlistRepository.setCoverImage(playlistId, sourceUri) } }
+    }
 }

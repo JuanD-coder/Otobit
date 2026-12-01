@@ -13,6 +13,7 @@ import com.juandev.otobit.presentation.screens.artists.ArtistsScreen
 import com.juandev.otobit.presentation.screens.collection.CollectionScreen
 import com.juandev.otobit.presentation.screens.home.HomeScreen
 import com.juandev.otobit.presentation.screens.player.AudioPlayerScreen
+import com.juandev.otobit.presentation.screens.playlist.PlaylistDetailScreen
 import com.juandev.otobit.presentation.screens.playlist.PlaylistsScreen
 import com.juandev.otobit.presentation.screens.settings.SettingsScreen
 import com.juandev.otobit.presentation.screens.splash.SplashScreen
@@ -66,12 +67,20 @@ fun NavigationWrapper(
         composable<Artists> {
             ArtistsScreen(onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) })
         }
-        composable<SongCollection> { CollectionScreen(onBack = { navController.popBackStack() }) }
-        composable<PlayList> {
-            PlaylistsScreen(onPlaylistClick = { playlist ->
-                navController.navigate(SongCollection(SongCollection.PLAYLIST, playlist.id.toString(), playlist.name))
-            })
+        composable<SongCollection> {
+            CollectionScreen(
+                onBack = { navController.popBackStack() },
+                onAlbumClick = openAlbum,
+                onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) },
+            )
         }
+        composable<PlayList> {
+            PlaylistsScreen(
+                onPlaylistClick = { playlist -> navController.navigate(PlaylistDetail(playlist.id)) },
+                onCollectionClick = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
+            )
+        }
+        composable<PlaylistDetail> { PlaylistDetailScreen(onBack = { navController.popBackStack() }) }
         composable<PlayerNow> { AudioPlayerScreen(onCollapse = { navController.popBackStack() }) }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
     }

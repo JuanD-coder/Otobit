@@ -4,17 +4,18 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
-// v2: album columns on songs. v3: playlists. v4: lyrics cache. v5: dateAddedSec, favorites, play history.
+// v2: album columns on songs. v3: playlists. v4: lyrics cache. v5: dateAddedSec, favorites, play history. v6: playlist cover fields.
 @Database(
     entities = [SongEntity::class, PlaylistEntity::class, PlaylistSongEntity::class, LyricsEntity::class,
         FavoriteEntity::class, PlayEventEntity::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class OtobitDatabase : RoomDatabase() {

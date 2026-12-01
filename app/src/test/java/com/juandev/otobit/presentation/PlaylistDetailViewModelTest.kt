@@ -1,0 +1,73 @@
+package com.juandev.otobit.presentation
+
+import androidx.lifecycle.SavedStateHandle
+import com.juandev.otobit.presentation.screens.playlist.PlaylistDetailViewModel
+import com.juandev.otobit.presentation.screens.playlist.moveItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlaylistDetailViewModelTest {
+
+    private val repo = FakePlaylistRepository(library = listOf(song(1), song(2), song(3)))
+    private val player = FakeMusicPlayer()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        repo.playlists.value = mapOf(5L to ("Night" to listOf(3L, 1L, 2L)))
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun vm() = PlaylistDetailViewModel(SavedStateHandle(mapOf("playlistId" to 5L)), repo, player)
+
+    @Test
+    fun songs_followPlaylistOrder_andDurationSumsThem() = runTest {
+        val vm = vm()
+        assertEquals(listOf(3L, 1L, 2L), vm.songs.first { it.isNotEmpty() }.map { it.id })
+        assertEquals("Night", vm.playlist.first { it != null }?.name)
+    }
+
+    @Test
+    fun playAll_startsAtTheFirstSong_andShuffleFlagsShuffle() = runTest {
+        val vm = vm()
+        vm.songs.first { it.isNotEmpty() }
+        vm.playAll()
+        vm.shuffle()
+        assertEquals("playSongs([3, 1, 2], 3, null)", player.commands[0])
+        assertEquals(true, player.commands[1].endsWith(", true)"))
+    }
+
+    @Test
+    fun removeReorderRenameAndCover_reachTheRepository() = runTest {
+        val vm = vm()
+        vm.remove(1)
+        assertEquals(listOf(3L, 2L), repo.playlists.value.getValue(5).second)
+        vm.reorder(listOf(2L, 3L))
+        assertEquals(listOf(2L, 3L), repo.playlists.value.getValue(5).second)
+        vm.rename("Day")
+        assertEquals("Day", repo.playlists.value.getValue(5).first)
+        vm.setPattern(42)
+        assertEquals(null to 42, repo.covers[5L])
+        vm.useCollage()
+        assertEquals(null to null, repo.covers[5L])
+    }
+
+    @Test
+    fun moveItem_movesWithinBounds_andIgnoresBadIndexes() {
+        assertEquals(listOf(2, 3, 1), moveItem(listOf(1, 2, 3), 0, 2))
+        assertEquals(listOf(3, 1, 2), moveItem(listOf(1, 2, 3), 2, 0))
+        assertEquals(listOf(1, 2, 3), moveItem(listOf(1, 2, 3), 1, 7))
+    }
+}

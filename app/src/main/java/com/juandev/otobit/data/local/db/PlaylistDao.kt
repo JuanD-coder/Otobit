@@ -14,6 +14,8 @@ data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val createdAt: Long,
+    val coverUri: String? = null,
+    val coverPattern: Int? = null,
 )
 
 /**
@@ -28,20 +30,37 @@ data class PlaylistSongEntity(
     val position: Int,
 )
 
-data class PlaylistRow(val id: Long, val name: String, val songCount: Int)
+data class PlaylistRow(
+    val id: Long,
+    val name: String,
+    val songCount: Int,
+    val coverUri: String? = null,
+    val coverPattern: Int? = null,
+)
+
+data class PlaylistArtworkRow(val playlistId: Long, val artworkUri: String?)
 
 @Dao
 abstract class PlaylistDao {
 
     @Query(
         """
-        SELECT p.id, p.name, COUNT(s.id) AS songCount FROM playlists p
+        SELECT p.id, p.name, COUNT(s.id) AS songCount, p.coverUri, p.coverPattern FROM playlists p
         LEFT JOIN playlist_songs ps ON ps.playlistId = p.id
         LEFT JOIN songs s ON s.id = ps.songId
         GROUP BY p.id ORDER BY p.name COLLATE NOCASE
         """
     )
     abstract fun observePlaylists(): Flow<List<PlaylistRow>>
+
+    /** Artwork of every visible playlist song, in playlist order; the repository keeps the first distinct four. */
+    @Query(
+        """
+        SELECT ps.playlistId, s.artworkUri FROM playlist_songs ps JOIN songs s ON s.id = ps.songId
+        WHERE s.artworkUri IS NOT NULL ORDER BY ps.playlistId, ps.position
+        """
+    )
+    abstract fun observeArtworks(): Flow<List<PlaylistArtworkRow>>
 
     @Query(
         """
@@ -62,6 +81,20 @@ abstract class PlaylistDao {
 
     @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId AND songId = :songId")
     abstract suspend fun removeSong(playlistId: Long, songId: Long)
+
+    @Query("UPDATE playlists SET name = :name WHERE id = :playlistId")
+    abstract suspend fun rename(playlistId: Long, name: String)
+
+    @Query("UPDATE playlists SET coverUri = :coverUri, coverPattern = :coverPattern WHERE id = :playlistId")
+    abstract suspend fun setCover(playlistId: Long, coverUri: String?, coverPattern: Int?)
+
+    @Transaction
+    open suspend fun reorder(playlistId: Long, songIds: List<Long>) {
+        songIds.forEachIndexed { index, songId -> setPosition(playlistId, songId, index) }
+    }
+
+    @Query("UPDATE playlist_songs SET position = :position WHERE playlistId = :playlistId AND songId = :songId")
+    protected abstract suspend fun setPosition(playlistId: Long, songId: Long, position: Int)
 
     @Transaction
     open suspend fun deletePlaylist(playlistId: Long) {
