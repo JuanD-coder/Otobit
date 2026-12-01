@@ -17,11 +17,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +45,9 @@ import com.juandev.otobit.domain.model.LyricLine
 import com.juandev.otobit.domain.model.Lyrics
 import com.juandev.otobit.domain.model.LyricsCandidate
 import com.juandev.otobit.domain.model.ReadingMode
+import com.juandev.otobit.presentation.ui.components.OtobitDialog
+import com.juandev.otobit.presentation.ui.components.OtobitMenu
+import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
 import java.util.Locale
 
 /** The lyrics area of the player; replaces the artwork while lyrics are shown. */
@@ -95,9 +95,9 @@ fun LyricsPane(
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(painterResource(R.drawable.more_options), contentDescription = "Lyrics options")
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("Search lyrics") }, onClick = { menuOpen = false; searching = true })
-                    DropdownMenuItem(text = { Text("Meaning on letras.com") }, onClick = { menuOpen = false; onOpenMeaning() })
+                OtobitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    OtobitMenuItem(text = "Search lyrics", onClick = { menuOpen = false; searching = true })
+                    OtobitMenuItem(text = "Meaning on letras.com", onClick = { menuOpen = false; onOpenMeaning() })
                 }
             }
         }
@@ -191,38 +191,36 @@ private fun LyricsSearchDialog(
     onDismiss: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf(initialQuery) }
-    AlertDialog(
+    OtobitDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Search lyrics") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Button(onClick = { onSearch(query) }, enabled = query.isNotBlank()) { Text("Search") }
-                when {
-                    failed -> Text("Couldn't reach LRCLIB. Try again.", color = MaterialTheme.colorScheme.error)
-                    results == null -> Unit
-                    results.isEmpty() -> Text("No results", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else -> LazyColumn(Modifier.fillMaxWidth()) {
-                        items(results, key = { it.id }) { result ->
-                            Column(Modifier.fillMaxWidth().clickable { onChoose(result) }.padding(vertical = 8.dp)) {
-                                Text(result.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "${result.artist} · ${formatDuration((result.durationSec * 1000).toLong())} · " +
-                                        if (result.syncedLrc != null) "synced" else "plain",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+        title = "Search lyrics",
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { onSearch(query) }, enabled = query.isNotBlank()) { Text("Search") }
+            when {
+                failed -> Text("Couldn't reach LRCLIB. Try again.", color = MaterialTheme.colorScheme.error)
+                results == null -> Unit
+                results.isEmpty() -> Text("No results", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> LazyColumn(Modifier.fillMaxWidth()) {
+                    items(results, key = { it.id }) { result ->
+                        Column(Modifier.fillMaxWidth().clickable { onChoose(result) }.padding(vertical = 8.dp)) {
+                            Text(result.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${result.artist} · ${formatDuration((result.durationSec * 1000).toLong())} · " +
+                                    if (result.syncedLrc != null) "synced" else "plain",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
+        }
+    }
 }
 
 private const val OFFSET_STEP_MS = 500L

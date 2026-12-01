@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juandev.otobit.R
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.Playlist
+import com.juandev.otobit.presentation.ui.components.OtobitDialog
 
 @Composable
 fun PlaylistsScreen(
@@ -100,26 +101,24 @@ fun PlaylistsScreen(
         )
     }
     deleting?.let { id ->
-        AlertDialog(
+        OtobitDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete playlist?") },
-            text = { Text("The songs stay in your library.") },
-            confirmButton = { TextButton(onClick = { viewModel.delete(id); deleting = null }) { Text("Delete") } },
+            title = "Delete playlist?",
+            confirmButton = { Button(onClick = { viewModel.delete(id); deleting = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
-        )
+        ) { Text("The songs stay in your library.") }
     }
 }
 
 @Composable
 fun PlaylistNameDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
+    OtobitDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New playlist") },
-        text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") }) },
-        confirmButton = { TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text("Create") } },
+        title = "New playlist",
+        confirmButton = { Button(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text("Create") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    ) { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") }) }
 }
 
 /** Picks a playlist for [songId], or creates a new one holding it. */
@@ -135,26 +134,24 @@ fun AddToPlaylistDialog(
         PlaylistNameDialog(onConfirm = { name -> viewModel.createWithSong(name, songId); onDismiss() }, onDismiss = onDismiss)
         return
     }
-    AlertDialog(
+    OtobitDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add to playlist") },
-        text = {
-            LazyColumn {
-                items(playlists, key = { it.id }) { playlist ->
-                    TextButton(onClick = { viewModel.addSong(playlist.id, songId); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(playlist.name, modifier = Modifier.weight(1f))
-                    }
-                }
-                item {
-                    TextButton(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(painterResource(R.drawable.list_music), contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("New playlist", modifier = Modifier.weight(1f))
-                    }
+        title = "Add to playlist",
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) {
+        LazyColumn {
+            items(playlists, key = { it.id }) { playlist ->
+                TextButton(onClick = { viewModel.addSong(playlist.id, songId); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(playlist.name, modifier = Modifier.weight(1f))
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+            item {
+                TextButton(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(painterResource(R.drawable.list_music), contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("New playlist", modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
 }

@@ -17,8 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +46,8 @@ import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.presentation.screens.playlist.AddToPlaylistDialog
+import com.juandev.otobit.presentation.ui.components.OtobitMenu
+import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
 
 @Composable
@@ -180,9 +180,9 @@ fun SongItem(
                 IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty()) {
                     Icon(painter = painterResource(id = R.drawable.more_options), contentDescription = "More options")
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                OtobitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     menuItems.forEach { item ->
-                        DropdownMenuItem(text = { Text(item.label) }, onClick = { menuOpen = false; item.onClick() })
+                        OtobitMenuItem(text = item.label, onClick = { menuOpen = false; item.onClick() })
                     }
                 }
             }
