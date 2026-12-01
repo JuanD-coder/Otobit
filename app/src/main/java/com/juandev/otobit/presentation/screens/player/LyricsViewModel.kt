@@ -92,7 +92,7 @@ class LyricsViewModel @Inject constructor(
             status = status,
             activeIndex = ready?.let { activeLineIndex(it.lyrics.synced, position + it.lyrics.offsetMs) } ?: -1,
             candidates = candidates,
-            searchQuery = song?.let { "${it.artist} ${it.title}" }.orEmpty(),
+            searchQuery = song?.let { listOfNotNull(it.knownArtist, it.title).joinToString(" ") }.orEmpty(),
             readings = readings.second,
             readingMode = mode,
             isJapanese = readings.first,
@@ -133,12 +133,14 @@ class LyricsViewModel @Inject constructor(
 
     fun search(query: String) {
         if (query.isBlank()) return
+        val forSong = song?.id
         viewModelScope.launch {
-            candidates.value = try {
+            val results = try {
                 lyricsRepository.search(query)
             } catch (e: IOException) {
                 emptyList()
             }
+            if (song?.id == forSong) candidates.value = results
         }
     }
 
@@ -149,19 +151,24 @@ class LyricsViewModel @Inject constructor(
     fun choose(candidate: LyricsCandidate) {
         val songId = song?.id ?: return
         viewModelScope.launch {
-            status.value = LyricsStatus.Ready(lyricsRepository.choose(songId, candidate))
-            candidates.value = null
+            val chosen = lyricsRepository.choose(songId, candidate)
+            if (song?.id == songId) {
+                status.value = LyricsStatus.Ready(chosen)
+                candidates.value = null
+            }
         }
     }
 
+    /** Looks up the current song's lyrics; a result arriving after the song changed is dropped. */
     private suspend fun load() {
         val current = song ?: run { status.value = LyricsStatus.Idle; return }
         status.value = LyricsStatus.Loading
-        status.value = try {
+        val result = try {
             lyricsRepository.lyricsFor(current)?.let(LyricsStatus::Ready) ?: LyricsStatus.NotFound
         } catch (e: IOException) {
             LyricsStatus.Offline
         }
+        if (song?.id == current.id) status.value = result
     }
 }
 

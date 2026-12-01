@@ -9,6 +9,7 @@ import com.juandev.otobit.domain.player.PlaybackState
 import com.juandev.otobit.domain.repository.LyricsRepository
 import com.juandev.otobit.presentation.screens.player.LyricsStatus
 import com.juandev.otobit.presentation.screens.player.LyricsViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -64,6 +65,30 @@ class LyricsViewModelTest {
 
         vm.seekToLine(lines[2])
         assertEquals("seekTo(8500)", player.commands.last())
+    }
+
+    @Test
+    fun lateResultOfThePreviousSong_doesNotReplaceTheNewSongsState() = runTest(UnconfinedTestDispatcher()) {
+        val gate = CompletableDeferred<Lyrics?>()
+        var songOneCalls = 0
+        val repo = object : LyricsRepository {
+            override suspend fun lyricsFor(song: SongData): Lyrics? =
+                if (song.id == 1L && ++songOneCalls > 1) gate.await() else null
+            override suspend fun search(query: String) = emptyList<LyricsCandidate>()
+            override suspend fun choose(songId: Long, candidate: LyricsCandidate) = error("unused")
+            override suspend fun setOffset(songId: Long, offsetMs: Long) = Unit
+        }
+        val player = FakeMusicPlayer()
+        val songs = FakeSongRepository(mediaStore = listOf(song(1), song(2))).also { it.refreshLibrary() }
+        val vm = LyricsViewModel(player, songs, repo, FakeAppSettingsRepository(), JapaneseReadings())
+        backgroundScope.launch { vm.uiState.collect {} }
+        player.state.value = PlaybackState(currentSongId = 1)
+
+        vm.retry() // slow lookup for song 1
+        player.state.value = PlaybackState(currentSongId = 2)
+        gate.complete(Lyrics(1, lines, null, "LRCLIB"))
+
+        assertEquals(LyricsStatus.NotFound, vm.uiState.value.status)
     }
 
     @Test

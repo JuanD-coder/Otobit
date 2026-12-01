@@ -24,20 +24,31 @@ class JapaneseReadings @Inject constructor() {
     fun reading(line: String, mode: ReadingMode): String? {
         if (mode == ReadingMode.OFF || line.none { it.isKanji() || it in 'ぁ'..'ゖ' || it in 'ァ'..'ヺ' }) return null
         val out = StringBuilder()
+        var afterSokuon = false
         tokenizer.tokenize(line).forEach { token ->
             if (token.partOfSpeechLevel1 == SYMBOL) {
                 if (token.surface.isBlank()) out.appendSpace() else out.append(token.surface)
+                afterSokuon = false
                 return@forEach
             }
-            out.appendSpace()
-            out.append(token.render(mode))
+            var text = token.render(mode)
+            // Kuromoji splits 行った into 行っ + た: the っ belongs to the next sound (itta), and
+            // auxiliaries (た, ない, ます...) are written together with their verb.
+            if (afterSokuon && mode == ReadingMode.ROMAJI && text.firstOrNull()?.let { it !in "aeiou" } == true) {
+                text = (if (text.startsWith("ch")) "t" else text.first().toString()) + text
+            }
+            if (!afterSokuon && token.partOfSpeechLevel1 != AUXILIARY) out.appendSpace()
+            out.append(text)
+            afterSokuon = token.kana().lastOrNull()?.let { it == 'っ' || it == 'ッ' } == true
         }
         val result = out.toString().trim().replace(Regex(" +"), " ")
         return result.takeIf { it.isNotEmpty() && it != line }
     }
 
+    private fun Token.kana(): String = reading.takeIf { it != "*" && containsKana(it) } ?: surface
+
     private fun Token.render(mode: ReadingMode): String {
-        val kana = reading.takeIf { it != "*" && containsKana(it) } ?: surface
+        val kana = kana()
         return when (mode) {
             ReadingMode.ROMAJI -> particleRomaji() ?: kanaToRomaji(kana)
             ReadingMode.HIRAGANA -> katakanaToHiragana(kana)
@@ -46,8 +57,8 @@ class JapaneseReadings @Inject constructor() {
         }
     }
 
-    /** Particles are written by sound: は -> wa, へ -> e, を -> o. */
-    private fun Token.particleRomaji(): String? = if (partOfSpeechLevel1 != PARTICLE) null else when (surface) {
+    /** Particles are written by sound: は -> wa, へ -> e, を -> o (also in greetings like こんにちは). */
+    private fun Token.particleRomaji(): String? = GREETINGS[surface] ?: if (partOfSpeechLevel1 != PARTICLE) null else when (surface) {
         "は" -> "wa"
         "へ" -> "e"
         "を" -> "o"
@@ -63,5 +74,7 @@ class JapaneseReadings @Inject constructor() {
     private companion object {
         const val SYMBOL = "記号"
         const val PARTICLE = "助詞"
+        const val AUXILIARY = "助動詞"
+        val GREETINGS = mapOf("こんにちは" to "konnichiwa", "こんばんは" to "konbanwa")
     }
 }

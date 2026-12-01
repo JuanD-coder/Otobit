@@ -3,6 +3,7 @@ package com.juandev.otobit.data.remote
 import com.juandev.otobit.domain.model.LyricsCandidate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -28,7 +29,7 @@ class LrclibClient @Inject constructor(private val http: OkHttpClient) {
             .addQueryParameter("duration", durationSec.toLong().toString())
             .build()
         val body = fetch(url.toString()) ?: return null
-        return json.decodeFromString(LrclibTrack.serializer(), body).toCandidate()
+        return decode { json.decodeFromString(LrclibTrack.serializer(), body).toCandidate() }
     }
 
     /** Search by fields, or by free text when [query] is given. */
@@ -39,7 +40,14 @@ class LrclibClient @Inject constructor(private val http: OkHttpClient) {
             artist?.let { addQueryParameter("artist_name", it) }
         }.build()
         val body = fetch(url.toString()) ?: return emptyList()
-        return json.decodeFromString(ListSerializer(LrclibTrack.serializer()), body).map { it.toCandidate() }
+        return decode { json.decodeFromString(ListSerializer(LrclibTrack.serializer()), body).map { it.toCandidate() } }
+    }
+
+    /** A body that is not LRCLIB JSON (e.g. a captive portal page) is a network problem, not a crash. */
+    private inline fun <T> decode(block: () -> T): T = try {
+        block()
+    } catch (e: SerializationException) {
+        throw IOException("Unexpected LRCLIB response", e)
     }
 
     /** Body of a 2xx response, null for 404, [IOException] otherwise. */

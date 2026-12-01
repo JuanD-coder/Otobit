@@ -22,10 +22,12 @@ class LyricsRepositoryImpl @Inject constructor(
         if (cached != null && System.currentTimeMillis() - cached.fetchedAt < RETRY_MISS_AFTER_MS) return null
 
         val durationSec = song.duration / 1000.0
-        val found = lrclib.get(song.title, song.artist, song.album, durationSec)
+        val artist = song.knownArtist
+        // Without a real artist the exact lookup cannot match: go straight to searching by title.
+        val found = artist?.let { lrclib.get(song.title, it, song.album, durationSec) }
             ?.takeIf { !it.instrumental && (it.syncedLrc != null || it.plain != null) }
-            ?: pickBestCandidate(lrclib.search(title = song.title, artist = song.artist), durationSec)
-            ?: pickBestCandidate(lrclib.search(query = "${song.artist} ${song.title}"), durationSec)
+            ?: pickBestCandidate(lrclib.search(title = song.title, artist = artist), durationSec)
+            ?: pickBestCandidate(lrclib.search(query = listOfNotNull(artist, song.title).joinToString(" ")), durationSec)
 
         if (found == null) {
             lyricsDao.upsert(LyricsEntity(song.id, null, null, SOURCE, notFound = true, fetchedAt = System.currentTimeMillis()))

@@ -26,6 +26,20 @@ class JapaneseReadingsTest {
     }
 
     @Test
+    fun sokuonAtTheEndOfAWord_doublesTheNextConsonant_andAuxiliariesJoinTheirVerb() {
+        assertEquals("itta nda", readings.reading("行ったんだ", ReadingMode.ROMAJI))
+        assertEquals("matte te", readings.reading("待ってて", ReadingMode.ROMAJI))
+        assertEquals("itchatta", readings.reading("言っちゃった", ReadingMode.ROMAJI))
+        assertEquals("soto no ame ni sae kizukanai", readings.reading("外の雨にさえ気づかない", ReadingMode.ROMAJI))
+    }
+
+    @Test
+    fun greetingsEndingInHa_areRomanizedBySound() {
+        assertEquals("konnichiwa", readings.reading("こんにちは", ReadingMode.ROMAJI))
+        assertEquals("konbanwa", readings.reading("こんばんは", ReadingMode.ROMAJI))
+    }
+
+    @Test
     fun nothingToAdd_forLatinLinesOffModeOrTextAlreadyInTheTargetScript() {
         assertNull(readings.reading("I love you", ReadingMode.ROMAJI))
         assertNull(readings.reading("水色", ReadingMode.OFF))

@@ -92,7 +92,7 @@ fun AudioPlayerScreen(
                 onCloseSearch = lyricsViewModel::closeSearch,
                 onCycleReadingMode = lyricsViewModel::cycleReadingMode,
                 onOpenMeaning = {
-                    openSongMeaning(context, uiState.currentSelectedSong.artist, uiState.currentSelectedSong.title)
+                    openSongMeaning(context, uiState.currentSelectedSong.knownArtist.orEmpty(), uiState.currentSelectedSong.title)
                 },
                 modifier = modifier,
             )

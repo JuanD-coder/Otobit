@@ -79,6 +79,17 @@ class LyricsRepositoryImplTest {
         assertTrue(dao.rows.getValue(7).notFound)
     }
 
+    @Test
+    fun unknownArtist_skipsTheExactLookup_andSearchesByTitleOnly() = runTest {
+        val lrclib = FakeLrclib(mapOf("/api/search" to (200 to "[]")))
+        val untagged = song.copy(artist = "<unknown>")
+
+        LyricsRepositoryImpl(FakeDao(), LrclibClient(lrclib.client)).lyricsFor(untagged)
+
+        assertTrue(lrclib.requests.none { it.contains("/api/get") || it.contains("unknown") })
+        assertEquals(2, lrclib.requests.size)
+    }
+
     @Test(expected = IOException::class)
     fun serverError_throws_andCachesNothing() = runTest {
         val dao = FakeDao()
