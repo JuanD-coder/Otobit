@@ -10,7 +10,7 @@ class ScreenMotionTest {
     }
 
     @Test fun drill_down_screens() {
-        listOf(SongCollection::class, PlaylistDetail::class, Settings::class).forEach { assertEquals(RouteKind.DRILL, routeKind(it)) }
+        listOf(SongCollection::class, PlaylistDetail::class, Settings::class, MetadataEditor::class).forEach { assertEquals(RouteKind.DRILL, routeKind(it)) }
     }
 
     @Test fun search_player_and_splash_are_overlays() {

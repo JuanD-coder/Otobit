@@ -39,6 +39,7 @@ import com.juandev.otobit.R
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.presentation.screens.allsongs.SongItem
+import com.juandev.otobit.presentation.screens.allsongs.SongMenuItem
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.EmptyHint
 import androidx.compose.animation.Crossfade
@@ -50,6 +51,7 @@ fun SearchScreen(
     onBack: () -> Unit,
     onAlbumClick: (Album) -> Unit,
     onArtistClick: (String) -> Unit,
+    onEditInfo: (songId: Long) -> Unit = {},
     sharedModifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -95,7 +97,7 @@ fun SearchScreen(
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                     if (results.songs.isNotEmpty()) {
                         item(key = "h-songs") { Header("Songs", Modifier.animateItem()) }
-                        items(results.songs, key = { "s${it.id}" }) { song -> SongItem(song = song, onItemClick = { viewModel.play(song.id) }, modifier = Modifier.animateItem()) }
+                        items(results.songs, key = { "s${it.id}" }) { song -> SongItem(song = song, onItemClick = { viewModel.play(song.id) }, modifier = Modifier.animateItem(), menuItems = listOf(SongMenuItem("Edit info") { onEditInfo(song.id) })) }
                     }
                     if (results.albums.isNotEmpty()) {
                         item(key = "h-albums") { Header("Albums", Modifier.animateItem()) }

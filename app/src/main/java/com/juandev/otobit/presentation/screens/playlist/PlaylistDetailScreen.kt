@@ -66,6 +66,7 @@ import com.juandev.otobit.presentation.ui.components.PlaylistCover
 @Composable
 fun PlaylistDetailScreen(
     onBack: () -> Unit,
+    onEditInfo: (songId: Long) -> Unit = {},
     viewModel: PlaylistDetailViewModel = hiltViewModel(),
 ) {
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
@@ -180,6 +181,7 @@ fun PlaylistDetailScreen(
                                 isSelected = song.id == currentSongId,
                     isPlaying = isPlaying,
                                 menuItems = listOf(
+                                    SongMenuItem("Edit info") { onEditInfo(song.id) },
                                     SongMenuItem("Add to playlist") { addingToPlaylist = song.id },
                                     SongMenuItem("Remove from playlist") { viewModel.remove(song.id) },
                                 ),

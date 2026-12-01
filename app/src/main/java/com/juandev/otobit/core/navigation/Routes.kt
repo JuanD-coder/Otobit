@@ -50,3 +50,7 @@ data class SongCollection(val kind: String, val key: String, val title: String) 
         const val LIMIT = 100
     }
 }
+
+/** Full-screen form to edit one song's metadata and search it online. */
+@Serializable
+data class MetadataEditor(val songId: Long) : RouteDestination

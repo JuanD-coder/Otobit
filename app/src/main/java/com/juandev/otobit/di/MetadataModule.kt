@@ -15,4 +15,10 @@ abstract class MetadataModule {
     @Binds
     @Singleton
     abstract fun bindMetadataSearchRepository(impl: MetadataSearchRepositoryImpl): MetadataSearchRepository
+
+    @Binds
+    abstract fun bindCoverDownloader(impl: com.juandev.otobit.data.remote.OkHttpCoverDownloader): com.juandev.otobit.domain.repository.CoverDownloader
+
+    @Binds
+    abstract fun bindArtistImageSource(impl: com.juandev.otobit.data.repository.ArtistProfileImageSource): com.juandev.otobit.domain.repository.ArtistImageSource
 }

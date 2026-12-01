@@ -5,6 +5,7 @@ import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.db.SongMetadataDao
 import com.juandev.otobit.data.local.db.toEntity
 import com.juandev.otobit.data.local.db.toOverlay
+import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.domain.model.merged
 import com.juandev.otobit.domain.repository.MetadataRepository
@@ -21,7 +22,7 @@ class MetadataRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : MetadataRepository {
 
-    private fun coverFile(songId: Long) = File(File(context.filesDir, "covers"), "$songId.jpg")
+    private val coversDir get() = File(context.filesDir, "covers")
 
     override fun observeOverlay(songId: Long): Flow<MetadataOverlay?> = dao.observe(songId).map { it?.toOverlay() }
 
@@ -32,12 +33,27 @@ class MetadataRepositoryImpl @Inject constructor(
 
     override suspend fun reset(songId: Long) {
         dao.delete(songId)
-        withContext(Dispatchers.IO) { coverFile(songId).delete() }
+        withContext(Dispatchers.IO) { deleteCovers(coversDir, songId, keep = null) }
+    }
+
+    override suspend fun setLockedFields(songId: Long, locked: Set<MetadataField>) {
+        val old = dao.get(songId)?.toOverlay() ?: MetadataOverlay(songId)
+        dao.upsert(old.copy(lockedFields = locked, updatedAt = System.currentTimeMillis()).toEntity())
     }
 
     override suspend fun setCoverFromFile(songId: Long, image: File) {
-        val target = coverFile(songId)
+        // A new file name per cover: Coil and the color extractor cache by path, so reusing one would keep the old image.
+        val target = File(coversDir, coverFileName(songId, System.currentTimeMillis()))
         withContext(Dispatchers.IO) { image.inputStream().copyToFileAtomically(target) }
         save(MetadataOverlay(songId, coverPath = target.absolutePath), manual = true)
+        withContext(Dispatchers.IO) { deleteCovers(coversDir, songId, keep = target) }
     }
+}
+
+internal fun coverFileName(songId: Long, now: Long) = "$songId-$now.jpg"
+
+/** Deletes the song's cover files in [dir] (also the old unversioned `<id>.jpg`) except [keep]. */
+internal fun deleteCovers(dir: File, songId: Long, keep: File?) {
+    val mine = Regex("""$songId(-\d+)?\.jpg""")
+    dir.listFiles()?.filter { mine.matches(it.name) && it.absolutePath != keep?.absolutePath }?.forEach { it.delete() }
 }

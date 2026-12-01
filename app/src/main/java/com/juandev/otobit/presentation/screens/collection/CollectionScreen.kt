@@ -86,6 +86,7 @@ fun CollectionScreen(
     onBack: () -> Unit,
     onAlbumClick: (Album) -> Unit = {},
     onArtistClick: (String) -> Unit = {},
+    onEditInfo: (songId: Long) -> Unit = {},
     viewModel: CollectionViewModel = hiltViewModel(),
 ) {
     val songs by viewModel.songs.collectAsStateWithLifecycle()
@@ -139,6 +140,7 @@ fun CollectionScreen(
                     isPlaying = isPlaying,
                     trackNumber = if (isAlbum) index + 1 else null,
                     menuItems = buildList {
+                        add(SongMenuItem("Edit info") { onEditInfo(song.id) })
                         add(SongMenuItem("Add to playlist") { addingToPlaylist = song.id })
                         if (viewModel.isPlaylist) add(SongMenuItem("Remove from playlist") { viewModel.removeFromPlaylist(song.id) })
                     },

@@ -17,6 +17,9 @@ interface MetadataRepository {
     /** Deletes the song's overlay and its cover file. */
     suspend fun reset(songId: Long)
 
+    /** Replaces the locked fields (a lock toggled by hand); creates an empty overlay when the song has none. */
+    suspend fun setLockedFields(songId: Long, locked: Set<com.juandev.otobit.domain.model.MetadataField>)
+
     /** Copies [image] atomically to `covers/<songId>.jpg` in app storage and sets it as a manual cover. */
     suspend fun setCoverFromFile(songId: Long, image: File)
 }

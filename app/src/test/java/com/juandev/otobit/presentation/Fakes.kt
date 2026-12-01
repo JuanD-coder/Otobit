@@ -1,6 +1,7 @@
 package com.juandev.otobit.presentation
 
 import com.juandev.otobit.domain.model.Album
+import com.juandev.otobit.domain.model.merged
 import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.domain.model.ReadingMode
@@ -159,4 +160,54 @@ class FakeListeningRepository : ListeningRepository {
     override fun observeMostPlayed(limit: Int): Flow<List<SongData>> = mostPlayed
     override fun observeForgotten(limit: Int): Flow<List<SongData>> = forgotten
     override fun observeRecentlyAdded(limit: Int): Flow<List<SongData>> = recentlyAdded
+}
+
+/** Overlays in memory; [saves] records every save as (patch, manual), mimicking the real merge rules. */
+class FakeMetadataRepository : com.juandev.otobit.domain.repository.MetadataRepository {
+    val overlays = MutableStateFlow<Map<Long, com.juandev.otobit.domain.model.MetadataOverlay>>(emptyMap())
+    val saves = mutableListOf<Pair<com.juandev.otobit.domain.model.MetadataOverlay, Boolean>>()
+    val resets = mutableListOf<Long>()
+    val covers = mutableListOf<Pair<Long, java.io.File>>()
+    var failCover = false
+
+    override fun observeOverlay(songId: Long): Flow<com.juandev.otobit.domain.model.MetadataOverlay?> = overlays.map { it[songId] }
+    override suspend fun save(patch: com.juandev.otobit.domain.model.MetadataOverlay, manual: Boolean) {
+        saves += patch to manual
+        overlays.value += patch.songId to overlays.value[patch.songId].merged(patch, manual, now = 1L)
+    }
+    override suspend fun reset(songId: Long) { resets += songId; overlays.value -= songId }
+    override suspend fun setLockedFields(songId: Long, locked: Set<com.juandev.otobit.domain.model.MetadataField>) {
+        val old = overlays.value[songId] ?: com.juandev.otobit.domain.model.MetadataOverlay(songId)
+        overlays.value += songId to old.copy(lockedFields = locked)
+    }
+    override suspend fun setCoverFromFile(songId: Long, image: java.io.File) {
+        if (failCover) error("boom")
+        covers += songId to image
+        save(com.juandev.otobit.domain.model.MetadataOverlay(songId, coverPath = "/covers/$songId-1.jpg"), manual = true)
+    }
+}
+
+class FakeMetadataSearchRepository : com.juandev.otobit.domain.repository.MetadataSearchRepository {
+    var result: List<com.juandev.otobit.core.metadata.MetadataCandidate> = emptyList()
+    var error: Exception? = null
+    val queries = mutableListOf<List<Any?>>()
+    /** Completed by the test to hold a search in flight. */
+    var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    override suspend fun search(title: String, artist: String?, album: String?, durationMs: Long?): List<com.juandev.otobit.core.metadata.MetadataCandidate> {
+        queries += listOf(title, artist, album, durationMs)
+        gate?.await()
+        error?.let { throw it }
+        return result
+    }
+}
+
+class FakeCoverDownloader : com.juandev.otobit.domain.repository.CoverDownloader {
+    val urls = mutableListOf<String>()
+    var failUrls = emptySet<String>()
+    var failAll = false
+    override suspend fun download(url: String): java.io.File {
+        urls += url
+        if (failAll || url in failUrls) throw java.io.IOException("404")
+        return java.io.File.createTempFile("cover", ".img")
+    }
 }

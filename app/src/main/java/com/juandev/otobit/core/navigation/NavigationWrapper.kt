@@ -37,6 +37,7 @@ import com.juandev.otobit.presentation.screens.allsongs.AllSongsScreen
 import com.juandev.otobit.presentation.screens.artists.ArtistsScreen
 import com.juandev.otobit.presentation.screens.collection.CollectionScreen
 import com.juandev.otobit.presentation.screens.home.HomeScreen
+import com.juandev.otobit.presentation.screens.metadata.MetadataEditorScreen
 import com.juandev.otobit.presentation.screens.player.AudioPlayerScreen
 import com.juandev.otobit.presentation.screens.playlist.PlaylistDetailScreen
 import com.juandev.otobit.presentation.screens.playlist.PlaylistsScreen
@@ -56,6 +57,7 @@ fun NavigationWrapper(
     val reduced = rememberReducedMotion()
     val spatial: FiniteAnimationSpec<IntOffset> = if (reduced) snap() else MaterialTheme.motionScheme.defaultSpatialSpec()
     val effects: FiniteAnimationSpec<Float> = if (reduced) snap() else tween(220)
+    val openEditor: (Long) -> Unit = { songId -> navController.navigate(MetadataEditor(songId)) }
     val openAlbum: (Album) -> Unit = { album ->
         navController.navigate(SongCollection(SongCollection.ALBUM, album.id.toString(), album.title.ifBlank { "Album" }))
     }
@@ -132,6 +134,7 @@ fun NavigationWrapper(
         composable<Albums> { AlbumsScreen(onAlbumClick = openAlbum) }
         composable<Search> {
             SearchScreen(
+                onEditInfo = openEditor,
                 onBack = { navController.popBackStack() },
                 onAlbumClick = openAlbum,
                 onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) },
@@ -140,6 +143,7 @@ fun NavigationWrapper(
         }
         composable<AllSongs> {
             AllSongsScreen(
+                onEditInfo = openEditor,
                 onSongClicked = { songId ->
                     navController.navigate(PlayerNow)
                 }
@@ -150,6 +154,7 @@ fun NavigationWrapper(
         }
         composable<SongCollection> {
             CollectionScreen(
+                onEditInfo = openEditor,
                 onBack = { navController.popBackStack() },
                 onAlbumClick = openAlbum,
                 onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) },
@@ -161,7 +166,7 @@ fun NavigationWrapper(
                 onCollectionClick = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
             )
         }
-        composable<PlaylistDetail> { PlaylistDetailScreen(onBack = { navController.popBackStack() }) }
+        composable<PlaylistDetail> { PlaylistDetailScreen(onBack = { navController.popBackStack() }, onEditInfo = openEditor) }
         composable<PlayerNow>(
             enterTransition = { slideInVertically(spatial) { it } + fadeIn(effects) },
             exitTransition = { fadeOut(effects) },
@@ -169,6 +174,7 @@ fun NavigationWrapper(
             popExitTransition = { slideOutVertically(spatial) { it } + fadeOut(effects) },
         ) {
             AudioPlayerScreen(
+                onEditInfo = openEditor,
                 onCollapse = { navController.popBackStack() },
                 // Leaves the player so back from the album or artist returns to the list it was opened from.
                 onOpenAlbum = { id, title ->
@@ -180,6 +186,11 @@ fun NavigationWrapper(
             )
         }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
+        // Shared-axis X like the other drill-downs, also when opened from the player (an overlay, which would only fade).
+        composable<MetadataEditor>(
+            enterTransition = { if (reduced) EnterTransition.None else slideInHorizontally(slideIn) { it / 10 } + fadeIn(fadeInSpec) },
+            popExitTransition = { if (reduced) ExitTransition.None else slideOutHorizontally(slideOut) { it / 10 } + fadeOut(fadeOutSpec) },
+        ) { MetadataEditorScreen(onBack = { navController.popBackStack() }) }
     }
     }
     }
@@ -187,7 +198,7 @@ fun NavigationWrapper(
 
 private val ROUTE_CLASSES = listOf(
     Home::class, AllSongs::class, Albums::class, Artists::class, PlayList::class,
-    SongCollection::class, PlaylistDetail::class, Settings::class,
+    SongCollection::class, PlaylistDetail::class, Settings::class, MetadataEditor::class,
 )
 
 private fun NavDestination.kind(): RouteKind = routeKind(ROUTE_CLASSES.firstOrNull { hasRoute(it) })

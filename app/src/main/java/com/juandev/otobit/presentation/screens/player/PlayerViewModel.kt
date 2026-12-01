@@ -32,10 +32,10 @@ class PlayerViewModel @Inject constructor(
     settingsRepository: AppSettingsRepository,
 ) : ViewModel() {
 
-    private val currentSong = player.state
-        .map { it.currentSongId }
-        .distinctUntilChanged()
-        .map { id -> id?.let { songRepository.getSongDataById(it) } }
+    // Re-reads the song whenever the library changes, so a metadata edit shows in the player right away.
+    private val currentSong = combine(player.state.map { it.currentSongId }.distinctUntilChanged(), songRepository.observeSongs()) { id, songs ->
+        songs.find { it.id == id }
+    }
 
     val uiStatePlayer: StateFlow<PlayerScreenUiState> = combine(
         currentSong, player.state, player.positionMs, settingsRepository.getThemeSettings(), listeningRepository.observeFavoriteIds()

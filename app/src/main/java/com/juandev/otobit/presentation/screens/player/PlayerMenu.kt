@@ -62,29 +62,3 @@ fun SongMenuButton(actions: SongMenuActions, modifier: Modifier = Modifier, extr
     }
 }
 
-/** Read-only metadata; real editing arrives with metadata support (phase F3). */
-@Composable
-fun SongInfoDialog(song: SongData, onDismiss: () -> Unit) {
-    OtobitDialog(
-        onDismissRequest = onDismiss,
-        title = "Edit info",
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            InfoRow("Title", song.title)
-            InfoRow("Artist", song.knownArtist ?: "Unknown")
-            InfoRow("Album", song.album.ifBlank { "Unknown" })
-            InfoRow("Duration", formatDuration(song.duration.toLong()))
-            InfoRow("File", song.displayName.ifBlank { "Unknown" })
-            Text("Editing arrives with metadata support", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
-    }
-}

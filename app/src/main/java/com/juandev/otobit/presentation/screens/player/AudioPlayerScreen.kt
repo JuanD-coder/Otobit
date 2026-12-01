@@ -109,18 +109,18 @@ fun AudioPlayerScreen(
     onCollapse: () -> Unit,
     onOpenAlbum: (albumId: Long, title: String) -> Unit = { _, _ -> },
     onOpenArtist: (String) -> Unit = {},
+    onEditInfo: (songId: Long) -> Unit = {},
     viewModel: PlayerViewModel = hiltViewModel(),
     lyricsViewModel: LyricsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiStatePlayer.collectAsStateWithLifecycle()
     val lyricsState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var showInfo by remember { mutableStateOf(false) }
     var addingToPlaylist by remember { mutableStateOf(false) }
     val song = uiState.currentSelectedSong
     val targets = songMenuTargets(song)
     val menuActions = SongMenuActions(
-        onEditInfo = { showInfo = true },
+        onEditInfo = { if (song.id != EMPTY_SONG_DATA.id) onEditInfo(song.id) },
         onAddToPlaylist = { addingToPlaylist = true },
         onGoToAlbum = targets.albumId?.let { id -> { onOpenAlbum(id, targets.albumTitle) } },
         onGoToArtist = targets.artist?.let { name -> { onOpenArtist(name) } },
@@ -154,7 +154,6 @@ fun AudioPlayerScreen(
             )
         },
     )
-    if (showInfo) SongInfoDialog(song, onDismiss = { showInfo = false })
     if (addingToPlaylist && song.id != EMPTY_SONG_DATA.id) {
         AddToPlaylistDialog(songId = song.id, onDismiss = { addingToPlaylist = false })
     }

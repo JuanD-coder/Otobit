@@ -60,7 +60,8 @@ import com.juandev.otobit.presentation.ui.theme.OtobitTheme
 @Composable
 fun AllSongsScreen(
     viewModel: AllSongsViewModel = hiltViewModel(),
-    onSongClicked: (songId: Long) -> Unit
+    onSongClicked: (songId: Long) -> Unit,
+    onEditInfo: (songId: Long) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var addingToPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -72,7 +73,9 @@ fun AllSongsScreen(
             onSongClicked(songId)
         },
         onShuffleAll = { viewModel.onUIEvents(UIEventsListSongs.ShuffleAll) },
-        menuFor = { song -> listOf(SongMenuItem("Add to playlist") { addingToPlaylist = song.id }) },
+        menuFor = { song ->
+            listOf(SongMenuItem("Edit info") { onEditInfo(song.id) }, SongMenuItem("Add to playlist") { addingToPlaylist = song.id })
+        },
     )
     addingToPlaylist?.let { songId -> AddToPlaylistDialog(songId = songId, onDismiss = { addingToPlaylist = null }) }
 }
