@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -113,7 +114,7 @@ fun CollectionScreen(
     val isAlbum = kind == SongCollection.ALBUM
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current)) {
             item(key = "header") {
                 val artistImage = profile?.imagePath?.takeIf { isArtist }
                 if (artistImage != null) {

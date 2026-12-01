@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
+import androidx.compose.foundation.layout.PaddingValues
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -99,7 +101,7 @@ fun AllSongsScreenContent(
         when (target) {
             0 -> CenteredMessage((state.loadState as? ScreenLoadState.Error)?.message.orEmpty())
             1 -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            else -> LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current)) {
                 item(key = "header") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.search
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
+import androidx.compose.foundation.layout.PaddingValues
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -94,7 +96,7 @@ fun SearchScreen(
             when (target) {
                 0 -> EmptyHint("Search your library by title, artist or album.", Modifier.padding(16.dp))
                 1 -> EmptyHint("No results for \"${query.trim()}\".", Modifier.padding(16.dp))
-                else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                else -> LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current)) {
                     if (results.songs.isNotEmpty()) {
                         item(key = "h-songs") { Header("Songs", Modifier.animateItem()) }
                         items(results.songs, key = { "s${it.id}" }) { song -> SongItem(song = song, onItemClick = { viewModel.play(song.id) }, modifier = Modifier.animateItem(), menuItems = listOf(SongMenuItem("Edit info") { onEditInfo(song.id) })) }

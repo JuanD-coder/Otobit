@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.metadata
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -109,8 +110,8 @@ fun MetadataEditorScreen(
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TopBar(dirty = form.dirty, onBack = leave, onSave = viewModel::save, menuOpen = menuOpen, onMenu = { menuOpen = it }, onReset = { confirmReset = true })
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
+                    .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = LocalBottomChromePadding.current),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Header(

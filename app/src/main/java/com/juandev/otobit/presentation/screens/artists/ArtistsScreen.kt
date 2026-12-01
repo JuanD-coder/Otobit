@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.artists
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,7 @@ fun ArtistsScreen(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(120.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 24.dp, bottom = LocalBottomChromePadding.current),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(artists, key = { it.name }) { artist ->

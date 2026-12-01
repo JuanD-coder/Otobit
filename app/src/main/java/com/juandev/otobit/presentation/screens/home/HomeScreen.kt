@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.home
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import com.juandev.otobit.presentation.ui.components.JapanesePatternBackground
 import com.juandev.otobit.presentation.ui.components.PatternShape
@@ -78,7 +79,7 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         staged(0) {

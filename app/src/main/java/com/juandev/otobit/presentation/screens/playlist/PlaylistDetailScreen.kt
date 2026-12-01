@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.playlist
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
+import androidx.compose.foundation.layout.PaddingValues
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -113,7 +115,7 @@ fun PlaylistDetailScreen(
                 )
             },
         ) { padding ->
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current)) {
                 item(key = "header") {
                     Header(
                         name = playlist?.name.orEmpty(),

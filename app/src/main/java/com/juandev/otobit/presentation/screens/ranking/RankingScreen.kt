@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.ranking
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,7 +70,7 @@ fun RankingScreen(onBack: () -> Unit, viewModel: RankingViewModel = hiltViewMode
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "header") {

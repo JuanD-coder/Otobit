@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.albums
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,6 +41,7 @@ fun AlbumsScreen(onAlbumClick: (Album) -> Unit, viewModel: AlbumsViewModel = hil
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 8.dp),
+        contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Text("Albums", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp))

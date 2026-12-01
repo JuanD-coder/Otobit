@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.settings
 
+import com.juandev.otobit.core.components.LocalBottomChromePadding
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -87,7 +88,7 @@ fun SettingsScreen(
                 Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             }
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = LocalBottomChromePadding.current),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Section("Profile") {

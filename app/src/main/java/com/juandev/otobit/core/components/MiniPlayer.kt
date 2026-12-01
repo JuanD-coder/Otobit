@@ -70,8 +70,8 @@ fun MiniPlayer(
         shadowElevation = 8.dp,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .height(72.dp)
+            .padding(horizontal = FloatingSideMargin)
+            .height(MiniPlayerHeight)
             .clip(CircleShape)
             .semantics {
                 customActions = listOf(
