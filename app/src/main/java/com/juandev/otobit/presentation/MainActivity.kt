@@ -1,7 +1,5 @@
 package com.juandev.otobit.presentation
 
-import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,40 +15,40 @@ import androidx.navigation.compose.rememberNavController
 import com.juandev.otobit.core.components.NavigationBar
 import com.juandev.otobit.core.navigation.NavItemList
 import com.juandev.otobit.core.navigation.NavigationWrapper
-import com.juandev.otobit.core.player.service.JetAudioService
+import com.juandev.otobit.core.player.PlayerConnection
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private var isServiceRunning = false
+    @Inject
+    lateinit var playerConnection: PlayerConnection
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             OtobitTheme {
-                BottomNavScreen(startService())
+                BottomNavScreen()
             }
         }
     }
 
-    private fun startService() {
-        if (!isServiceRunning) {
-            val intent = Intent(this, JetAudioService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent)
-            } else {
-                startService(intent)
-            }
-            isServiceRunning = true
-        }
+    override fun onStart() {
+        super.onStart()
+        playerConnection.connect()
+    }
+
+    override fun onStop() {
+        playerConnection.disconnect()
+        super.onStop()
     }
 }
 
 @Composable
-fun BottomNavScreen(isServiceRunning: Unit) {
+fun BottomNavScreen() {
     val navController = rememberNavController()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -74,8 +72,7 @@ fun BottomNavScreen(isServiceRunning: Unit) {
     ) { innerPadding ->
         NavigationWrapper(
             navController = navController,
-            modifier = Modifier.padding(innerPadding),
-            isServiceRunning = isServiceRunning
+            modifier = Modifier.padding(innerPadding)
         )
     }
 }

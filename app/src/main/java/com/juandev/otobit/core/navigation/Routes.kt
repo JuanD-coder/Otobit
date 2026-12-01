@@ -21,7 +21,7 @@ data object PlayList: RouteDestination
 data object Splash: RouteDestination
 
 @Serializable
-data class PlayerNow(val songId: Long): RouteDestination
+data object PlayerNow: RouteDestination
 
 @Serializable
 data object Settings

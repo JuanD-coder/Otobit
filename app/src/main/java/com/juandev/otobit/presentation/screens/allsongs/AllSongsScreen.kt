@@ -84,8 +84,7 @@ fun HomeScreenPrev() {
 @Composable
 fun AllSongsScreen(
     viewModel: AllSongsViewModel = hiltViewModel(),
-    onSongClicked: (songId: Long) -> Unit,
-    isServiceRunning: Unit
+    onSongClicked: (songId: Long) -> Unit
 ) {
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,17 +100,10 @@ fun AllSongsScreen(
         },
         onItemClick = { songId ->
             viewModel.onUIEvents(UIEventsListSongs.SongSelected(songId))
-            isServiceRunning
-
-//            if (index >= 0 && index < uiState.songsList.size) {
-//                val selectedSong = uiState.songsList[index]
-//
-//            }
-
             onSongClicked(songId)
         },
         onNext = {
-            viewModel.onUIEvents(UIEventsListSongs.SeekToPrevious)
+            viewModel.onUIEvents(UIEventsListSongs.SeekToNext)
         }
     )
 }

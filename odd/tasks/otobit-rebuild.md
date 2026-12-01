@@ -1,0 +1,38 @@
+# Otobit rebuild
+
+Objective: personal local-music player with synced (Japanese-first) lyrics and metadata enrichment.
+Branch: `feat/f0-foundations` (one branch per phase) · Delivery: ask-on-risk · Runner: JUnit4 `./gradlew testDebugUnitTest`, instrumented `./gradlew connectedDebugAndroidTest` (emulator `reccon_api36`).
+
+## Specs
+
+- **S1 Local songs.** "la app tenia la razon para que funcionara con canciones locales". Library comes from MediaStore, cached in Room.
+- **S2 Metadata.** "que pudiera completar los metadatos de la canciones descargadas, como portada, nombre, album, year, artista y perfil de spotify o youtube". Stored in Room, optional write to file tags (decision L2). Keyless sources first; Spotify only if the user links their own credentials (L4).
+- **S3 Lyrics.** "que tambien encontrara las letras de las canciones y las sincronizara, mas que todo para las canciones japonesas con su funcionalidad de alternar entre hiragana y katakana". Display: original line + secondary line switchable romaji / hiragana / katakana (L3).
+- **S4 Song meaning.** "conectar o enviar a la pagina de https://www.letras.com/ para el significado de la cancion". Open letras.com search in a Custom Tab; no scraping.
+- **S5 Look & feel.** "sobre las app de referencia tengo al nivel de personalizacion a metrolist, oto music, retro music" · "usar material design 3 y las practicas recomendadas de android en su documentacion para estos servicios y la arquitectura".
+- **S6 Order.** "Primero reproductor luego letras y por ultimo metadatos" (after foundations).
+- **S7 F0 foundations.** minSdk 30 ("apruebo con minSdk 30"); Room library cache synced from MediaStore; playback through the official Media3 pattern (`MediaSessionService` owns player + session, UI talks to it through `MediaController`); media notification provided by Media3. Networking is deferred to F2 (first consumer).
+
+## Tasks
+
+| ID | Specs | Route | Status | Evidence |
+|----|-------|-------|--------|----------|
+| T0 | — | inline | done | 7d2960c toolchain upgrade committed apart (L5) |
+| T1 | S7 | inline | done | minSdk 30, WRITE_EXTERNAL_STORAGE removed; build green |
+| T2 | S7 | inline | done | PlayerConnection + service-owned player; PlaybackFormatTest 3/3; emulator: play, next, seek, pause, Media3 notification, background/resume OK |
+| T3 | S1, S7 | inline | pending | Room library cache + MediaStore sync |
+| T4 | S7 | inline | pending | emulator check: list, play, next, seek, notification |
+| F1 | S5, S6 | — | pending | player/UI (Metrolist-like now playing, mini-player, queue, sleep timer, dynamic color) |
+| F2 | S3, S4 | — | pending | LRCLIB synced lyrics, Kuromoji readings, letras.com Custom Tab |
+| F3 | S2 | — | pending | metadata matching, Room overlay, optional tag write, optional Spotify |
+
+## Log
+
+- **L1 (2026-12-01, user, verbatim):** "listo vamos a armar el plan para este repoductor de nuevo ya que el que tenia se perido, la app tenia la razon para qque funcionara con caniones locales y que puediera completar los metadatos de la canciones descargadas, como portaada, nombre, album, year, artista y perfil de spotify o youtube, estaba mas enfocada para uso personal, que tambien encontrara las letras de las canciones y las sincornizara, mas que todo para las cncienes japonesas con su funcionalidad de alternar entre hiragana y katakana, para eso ya ahii servicios de letras, tambbein conectar o enviar a lla pagina de https://www.letras.com/ para el signfcado de la cancion, sobre las app de referncia tengo al nivel de personalizacion a metrolist, oto music, retro music, etc... mas que todo enfocada a la a las leras japonesas como lo hace metro list [Image #1], tambien usar material desing 3 y las ptracticas recomendada de android en su documenttacion para estos servicions y la arquitectura, si teien ddudas me trevisstas"
+- **L2 (interview):** metadata → "Room + escribir opcional".
+- **L3 (interview):** Japanese → "Original + línea elegible" (romaji / hiragana / katakana under the original line).
+- **L4 (user, verbatim):** "Si pero no como princial se usa funetes din cllave y ya si el usuario (yo) me logeo o vinvuolo con spotify devellopers para obtner eso datos presisos"
+- **L5 (user, verbatim):** "Primeroo reporductos luego letras y por ultimo metadatos" · "sí, apruebo con minSdk 30, arranca F0" · uncommitted toolchain upgrade → "Commit aparte primero".
+- **L6:** Metrolist screenshot reference: artwork-derived gradient + palette, active lyric line large/highlighted, inactive dimmed, romaji below in smaller type; track row with artwork, title, artist, tonal pill buttons; wide pill play button with label; bottom row of tonal icon buttons (queue, sleep, shuffle, lyrics, repeat, more). Oto Music / Retro Music not yet observed (screenshots pending from user).
+- **L7 (user, verbatim):** "No pudes buscar en internet como es la interfaz de esas app, por ejemplo agunos tiene repo de git o plataforma web o las que aprecen en la play store, de ahi puedes sacar las rreferecniaas visuales". Research (2026-12-01): Metrolist (fork screenshots, pre-Expressive): active lyric line bright/semi-bold, inactive dim, edge fade; pill slider; circular filled play; tonal round action buttons; bottom actions Queue/Sleep/Lyrics; 3-item bottom bar; queue highlights current row with tonal container; customizable player/thumbnail/miniplayer/background styles, fonts, icons. Retro Music: 10 now-playing styles (Normal, Adaptive, Blur, Material...), ~28dp rounded cover, squircle tonal play button, blurred-artwork background mode, lyrics "over cover" vs "replace cover", themes white/dark/black + accent + Material You. Oto Music: no screenshots found; text only: light/dark/AMOLED, accent colors, several now-playing themes (blur, glow, Material You), widgets, synced lyrics editing, tag editing. F1 direction: player style as a setting, background modes (surface / blur / artwork color), large primary play button, lyrics over/replace cover.
+- **L8:** F0 found pre-existing UI bugs left for F1: player time labels swapped (duration left, percent shown as time right); AllSongs bottom-bar next button called previous (fixed in T2).
