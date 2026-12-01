@@ -3,11 +3,13 @@ package com.juandev.otobit.presentation
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
+import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.player.PlaybackState
 import com.juandev.otobit.domain.repository.AppSettingsRepository
+import com.juandev.otobit.domain.repository.PlaylistRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,4 +73,24 @@ class FakeAppSettingsRepository : AppSettingsRepository {
     override suspend fun savePermissionStatus(state: PermissionsPreferenceState) = Unit
     override fun getThemeSettings(): Flow<ThemeSettings> = theme
     override suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) { theme.value = transform(theme.value) }
+}
+
+/** In-memory playlists: name -> song ids in order. */
+class FakePlaylistRepository : PlaylistRepository {
+    val playlists = MutableStateFlow<Map<Long, Pair<String, List<Long>>>>(emptyMap())
+    private var nextId = 1L
+
+    override fun observePlaylists(): Flow<List<Playlist>> =
+        MutableStateFlow(playlists.value.map { (id, p) -> Playlist(id, p.first, p.second.size) })
+    override fun observeSongs(playlistId: Long): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override suspend fun create(name: String): Long = nextId++.also { playlists.value += it to (name to emptyList()) }
+    override suspend fun delete(playlistId: Long) { playlists.value -= playlistId }
+    override suspend fun addSong(playlistId: Long, songId: Long) {
+        val (name, songs) = playlists.value.getValue(playlistId)
+        if (songId !in songs) playlists.value += playlistId to (name to songs + songId)
+    }
+    override suspend fun removeSong(playlistId: Long, songId: Long) {
+        val (name, songs) = playlists.value.getValue(playlistId)
+        playlists.value += playlistId to (name to songs - songId)
+    }
 }
