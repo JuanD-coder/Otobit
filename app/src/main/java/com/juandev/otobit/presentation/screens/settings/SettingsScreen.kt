@@ -184,6 +184,7 @@ fun SettingsScreen(
                             Text("Otobit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("Version $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Icons: Phosphor Icons (MIT)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Tag editing: TagLib (LGPL-2.1 / MPL-1.1) via Kyant0 TagLib (Apache-2.0)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
