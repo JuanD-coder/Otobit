@@ -17,9 +17,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.rememberAsyncImagePainter
 import com.juandev.otobit.R
@@ -162,7 +164,7 @@ fun MusicPlayerScreenContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.skip_previous),
+                            painter = painterResource(id = R.drawable.skip_next),
                             contentDescription = "Previous",
                             tint = Color.White,
                             modifier = Modifier
@@ -206,10 +208,11 @@ fun MusicPlayerScreenContent(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // Barra de progreso
+                    val sliderState = rememberSliderState(trackRange = 0f..100f)
+                    SideEffect { sliderState.value = progress }
                     Slider(
-                        value = progress,
+                        state = sliderState,
                         onValueChange = { onProgress(it) },
-                        valueRange = 0f..100f,
                         colors = SliderDefaults.colors(
                             thumbColor = Color.White,
                             activeTrackColor = Color.White,
@@ -252,9 +255,9 @@ fun MusicPlayerScreenContent(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(25.dp, Alignment.CenterHorizontally),
             ) {
-                Icon(painterResource(id = R.drawable.favorite_off), contentDescription = null, tint = Color.White)
+                Icon(painterResource(id = R.drawable.favorite_on), contentDescription = null, tint = Color.White)
                 Icon(painterResource(id = R.drawable.sleep_score), contentDescription = null, tint = Color.White)
-                Icon(painterResource(id = R.drawable.lyrics), contentDescription = null, tint = Color.White)
+                Icon(painterResource(id = R.drawable.list_music), contentDescription = null, tint = Color.White)
                 Icon(painterResource(id = R.drawable.list_music), contentDescription = null, tint = Color.White)
                 Icon(painterResource(id = R.drawable.more_options), contentDescription = null, tint = Color.White)
             }

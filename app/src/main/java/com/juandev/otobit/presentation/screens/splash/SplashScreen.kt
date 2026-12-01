@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.juandev.otobit.R
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
 
@@ -267,7 +267,7 @@ fun ActionButton(buttonEnabled: Boolean, btnColor: Color, onContinue: () -> Unit
             disabledContainerColor = paleColor,
             disabledContentColor = Color.White.copy(alpha = 0.7f)
         ),
-        border = if (buttonEnabled) ButtonDefaults.outlinedButtonBorder.copy(
+        border = if (buttonEnabled) ButtonDefaults.outlinedButtonBorder(enabled = true).copy(
             brush = androidx.compose.ui.graphics.SolidColor(btnColor)
         ) else null
     ) {
@@ -286,7 +286,7 @@ fun PermissionButton(iconResId: Int, text: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 10.dp),
-        border = ButtonDefaults.outlinedButtonBorder.copy(
+        border = ButtonDefaults.outlinedButtonBorder().copy(
             brush = androidx.compose.ui.graphics.SolidColor(colorResource(R.color.colorAccentPurple))
         ),
     ) {

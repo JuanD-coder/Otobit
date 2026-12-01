@@ -25,9 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.rememberAsyncImagePainter
 import com.juandev.otobit.R
@@ -272,10 +274,11 @@ fun BottomBarPlayer(
                         onStart = onStart,
                         onNext = onNext
                     )
+                    val sliderState = rememberSliderState(trackRange = 0f..100f)
+                    SideEffect { sliderState.value = progress }
                     Slider(
-                        value = progress,
-                        onValueChange = { onProgress(it) },
-                        valueRange = 0f..100f
+                        state = sliderState,
+                        onValueChange = { onProgress(it) }
                     )
 
                 }
