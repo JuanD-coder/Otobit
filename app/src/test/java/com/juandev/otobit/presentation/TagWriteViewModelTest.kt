@@ -100,4 +100,24 @@ class TagWriteViewModelTest {
         assertEquals(true, v.state.value.showSheet)
         assertEquals(2, writer.writes.size)
     }
+
+    @Test fun two_rapid_calls_start_only_one_batch() {
+        writer.access = true
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : com.juandev.otobit.domain.repository.SongRepository by songs {
+            override suspend fun getSongDataById(songId: Long) = gate.await().let { songs.getSongDataById(songId) }
+        }
+        val v = TagWriteViewModel(slow, metadata, writer)
+        v.saveSongs(listOf(1)); v.saveSongs(listOf(1))
+        gate.complete(Unit)
+        assertEquals(1, writer.writes.size)
+        assertNull(v.state.value.running)
+    }
+
+    @Test fun a_batch_with_nothing_to_write_can_be_followed_by_another() {
+        writer.access = true
+        val v = vm()
+        v.saveSongs(listOf(3)); assertNull(v.state.value.running)
+        v.saveSongs(listOf(1)); assertEquals(1, writer.writes.size)
+    }
 }

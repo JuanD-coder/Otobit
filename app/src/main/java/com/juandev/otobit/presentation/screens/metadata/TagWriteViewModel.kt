@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,14 +63,23 @@ class TagWriteViewModel @Inject constructor(
 
     /** Writes these songs' edited info; songs without edits are skipped. */
     fun saveSongs(ids: List<Long>, showSheet: Boolean = false) {
-        if (_state.value.running != null) return
+        // Claim the run atomically, before the suspending lookups, so two rapid calls can't both start a batch.
+        if (_state.getAndUpdate { if (it.running != null) it else it.copy(running = TagWriteProgress(0, ids.size)) }.running != null) return
         viewModelScope.launch {
-            val targets = ids.mapNotNull { id ->
-                val song = songs.getSongDataById(id) ?: return@mapNotNull null
-                val data = tagDataFrom(metadata.observeOverlay(id).first()) ?: return@mapNotNull null
-                TagTarget(id, song.title, song.uri, song.data, data)
+            val targets = try {
+                ids.mapNotNull { id ->
+                    val song = songs.getSongDataById(id) ?: return@mapNotNull null
+                    val data = tagDataFrom(metadata.observeOverlay(id).first()) ?: return@mapNotNull null
+                    TagTarget(id, song.title, song.uri, song.data, data)
+                }
+            } catch (e: Throwable) {
+                _state.update { it.copy(running = null) }
+                throw e
             }
-            if (targets.isEmpty()) { _messages.trySend(summarize(emptyList())); return@launch }
+            if (targets.isEmpty()) {
+                _state.update { it.copy(running = null) }
+                _messages.trySend(summarize(emptyList())); return@launch
+            }
             results.clear()
             _state.value = TagWriteState(running = TagWriteProgress(0, targets.size), names = targets.associate { it.songId to it.name }, showSheet = showSheet)
             writeAll(targets, total = targets.size)

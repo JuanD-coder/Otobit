@@ -19,4 +19,18 @@ class MergeTagsTest {
         assertArrayEquals(arrayOf("AA"), merged["ALBUMARTIST"])
         assertEquals(setOf("TITLE", "LYRICS", "DATE", "TRACKNUMBER", "DISCNUMBER", "ALBUMARTIST"), merged.keys)
     }
+
+    @Test fun keeps_an_existing_total_on_track_and_disc() {
+        val merged = mergeTags(
+            mapOf("TRACKNUMBER" to arrayOf("1/12"), "DISCNUMBER" to arrayOf("1/2")),
+            TagData(track = 5, disc = 2),
+        )
+        assertArrayEquals(arrayOf("5/12"), merged["TRACKNUMBER"])
+        assertArrayEquals(arrayOf("2/2"), merged["DISCNUMBER"])
+    }
+
+    @Test fun a_bare_existing_number_stays_bare() {
+        val merged = mergeTags(mapOf("TRACKNUMBER" to arrayOf("1")), TagData(track = 5))
+        assertArrayEquals(arrayOf("5"), merged["TRACKNUMBER"])
+    }
 }
