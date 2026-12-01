@@ -1,11 +1,15 @@
 package com.juandev.otobit.data.local
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.Cursor
+import android.os.Build
 import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.WorkerThread
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.juandev.otobit.domain.model.SongData
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -40,7 +44,16 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
      * @return Una lista de objetos `Audio` que representan los archivos de música encontrados.
      */
     @WorkerThread
-    fun getAudioData(): List<SongData> {  // Posible paramnetro para el orden de obtencion
+    fun getAudioData(): List<SongData> {
+        // Without access MediaStore returns nothing; fail instead so the cached library is kept.
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("Audio library permission not granted")
+        }
         return queryAudio(
             selection = defaultSelectionClause,
             selectionArgs = defaultSelectionTypeArgs,
@@ -72,7 +85,7 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
             while (cursor.moveToNext()) {
                 songList.add(cursorToSongData(cursor))
             }
-        }
+        } ?: throw IllegalStateException("MediaStore audio query failed")
         return songList
     }
 

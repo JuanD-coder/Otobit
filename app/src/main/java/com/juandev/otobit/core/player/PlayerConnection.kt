@@ -46,6 +46,8 @@ class PlayerConnection @Inject constructor(
     private var controller = CompletableDeferred<MediaController>()
     private var connected: MediaController? = null
     private var lastPositionMs = 0L
+    private var started = false
+    private var failedAttempts = 0
 
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -64,15 +66,33 @@ class PlayerConnection @Inject constructor(
     }
 
     fun connect() {
+        started = true
         if (controllerFuture != null) return
         val token = SessionToken(context, ComponentName(context, JetAudioService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val future = MediaController.Builder(context, token)
+            .setListener(object : MediaController.Listener {
+                // The session went away (e.g. the service was killed): drop it and reconnect.
+                override fun onDisconnected(controller: MediaController) {
+                    if (controller === connected) {
+                        releaseController()
+                        if (started) connect()
+                    }
+                }
+            })
+            .buildAsync()
         controllerFuture = future
         future.addListener({
             // A disconnect() may have released this future already (even after it completed):
-            // never install a stale controller. Pending commands wait for the next connect().
+            // never install a stale controller.
             if (future !== controllerFuture) return@addListener
-            val ready = runCatching { future.get() }.getOrNull() ?: return@addListener
+            val ready = runCatching { future.get() }.getOrElse {
+                controllerFuture = null
+                if (started && ++failedAttempts <= MAX_CONNECT_RETRIES) {
+                    scope.launch { delay(RETRY_DELAY_MS); if (started) connect() }
+                }
+                return@addListener
+            }
+            failedAttempts = 0
             ready.addListener(listener)
             publish(ready)
             connected = ready
@@ -81,10 +101,20 @@ class PlayerConnection @Inject constructor(
     }
 
     fun disconnect() {
-        controllerFuture?.let(MediaController::releaseFuture)
+        started = false
+        failedAttempts = 0
+        releaseController()
+    }
+
+    /** Releases the controller and drops commands still waiting for it, so they never run late. */
+    private fun releaseController() {
+        // Clear first: releasing triggers onDisconnected, which must not see this as session loss.
+        val future = controllerFuture
         controllerFuture = null
         connected = null
-        if (controller.isCompleted) controller = CompletableDeferred()
+        future?.let(MediaController::releaseFuture)
+        if (!controller.isCompleted) controller.cancel()
+        controller = CompletableDeferred()
     }
 
     fun playSongs(songs: List<SongData>, startSongId: Long) = withController {
@@ -122,6 +152,8 @@ class PlayerConnection @Inject constructor(
 
     private companion object {
         const val POSITION_POLL_MS = 500L
+        const val MAX_CONNECT_RETRIES = 3
+        const val RETRY_DELAY_MS = 1_000L
     }
 }
 
