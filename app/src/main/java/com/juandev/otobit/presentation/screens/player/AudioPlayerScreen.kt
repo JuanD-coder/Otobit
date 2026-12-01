@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -62,6 +64,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.juandev.otobit.R
+import com.juandev.otobit.core.external.MusicPlatform
+import com.juandev.otobit.core.external.openOnPlatform
 import com.juandev.otobit.core.lyrics.openSongMeaning
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.PlayerBackground
@@ -97,6 +101,9 @@ fun AudioPlayerScreen(
                 modifier = modifier,
             )
         },
+        onOpenOnPlatform = { platform ->
+            openOnPlatform(context, platform, uiState.currentSelectedSong.knownArtist, uiState.currentSelectedSong.title)
+        },
     )
 }
 
@@ -106,8 +113,10 @@ fun PlayerScreenContent(
     onCollapse: () -> Unit,
     onEvent: (UIEventsPlayer) -> Unit,
     lyrics: @Composable (Modifier) -> Unit = {},
+    onOpenOnPlatform: (MusicPlatform) -> Unit = {},
 ) {
     var showLyrics by rememberSaveable { mutableStateOf(false) }
+    var showMore by remember { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showSleepTimer by rememberSaveable { mutableStateOf(false) }
     val sleepTimerActive = (state.sleepTimerEndsAtMs ?: 0L) > System.currentTimeMillis()
@@ -169,6 +178,21 @@ fun PlayerScreenContent(
                     description = "Repeat",
                     checked = state.repeatMode != RepeatMode.OFF,
                 ) { onEvent(UIEventsPlayer.CycleRepeatMode) }
+                Spacer(Modifier.weight(1f))
+                Box {
+                    FilledTonalIconButton(onClick = { showMore = true }, modifier = Modifier.size(56.dp)) {
+                        Icon(painterResource(R.drawable.more_options), contentDescription = "More")
+                    }
+                    DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                        // Opens the song as a search in that app, to add it to a playlist there.
+                        MusicPlatform.entries.forEach { platform ->
+                            DropdownMenuItem(
+                                text = { Text("Find on ${platform.label}") },
+                                onClick = { showMore = false; onOpenOnPlatform(platform) },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
