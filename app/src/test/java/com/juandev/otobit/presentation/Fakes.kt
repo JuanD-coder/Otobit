@@ -84,6 +84,9 @@ class FakeAppSettingsRepository : AppSettingsRepository {
     val readingMode = MutableStateFlow(ReadingMode.ROMAJI)
     override fun getReadingMode(): Flow<ReadingMode> = readingMode
     override suspend fun setReadingMode(mode: ReadingMode) { readingMode.value = mode }
+    val lyricsAnimation = MutableStateFlow(com.juandev.otobit.domain.model.LyricsAnimation.FOCUS)
+    override fun getLyricsAnimation(): Flow<com.juandev.otobit.domain.model.LyricsAnimation> = lyricsAnimation
+    override suspend fun setLyricsAnimation(animation: com.juandev.otobit.domain.model.LyricsAnimation) { lyricsAnimation.value = animation }
     val profile = MutableStateFlow(UserProfile())
     var failAvatar = false
     override fun getProfile(): Flow<UserProfile> = profile

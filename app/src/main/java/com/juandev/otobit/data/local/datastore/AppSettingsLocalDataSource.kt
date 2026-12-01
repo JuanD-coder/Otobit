@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.juandev.otobit.domain.model.ColorSource
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
 import com.juandev.otobit.domain.model.PlayerBackground
+import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeMode
 import com.juandev.otobit.domain.model.ThemeSettings
@@ -39,6 +40,7 @@ class AppSettingsLocalDataSource @Inject constructor(
         val COLOR_SOURCE = stringPreferencesKey("color_source")
         val PLAYER_BACKGROUND = stringPreferencesKey("player_background")
         val LYRICS_READING_MODE = stringPreferencesKey("lyrics_reading_mode")
+        val LYRICS_ANIMATION = stringPreferencesKey("lyrics_animation")
         val PROFILE_NAME = stringPreferencesKey("profile_name")
         val PROFILE_AVATAR = stringPreferencesKey("profile_avatar")
         val LAST_SEED_COLOR = intPreferencesKey("last_seed_color")
@@ -59,6 +61,12 @@ class AppSettingsLocalDataSource @Inject constructor(
 
     suspend fun setReadingMode(mode: ReadingMode) {
         context.dataStore.edit { it[PreferencesKeys.LYRICS_READING_MODE] = mode.name }
+    }
+
+    val lyricsAnimation: Flow<LyricsAnimation> = preferences.map { enumOrDefault(it[PreferencesKeys.LYRICS_ANIMATION], LyricsAnimation.FOCUS) }
+
+    suspend fun setLyricsAnimation(animation: LyricsAnimation) {
+        context.dataStore.edit { it[PreferencesKeys.LYRICS_ANIMATION] = animation.name }
     }
 
     /** Read-modify-write inside one DataStore transaction, so quick consecutive changes never undo each other. */

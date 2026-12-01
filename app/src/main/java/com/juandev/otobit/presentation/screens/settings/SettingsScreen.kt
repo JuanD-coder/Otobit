@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juandev.otobit.R
 import com.juandev.otobit.domain.model.ColorSource
 import com.juandev.otobit.domain.model.PlayerBackground
+import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeMode
 import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
@@ -63,6 +64,7 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val readingMode by viewModel.readingMode.collectAsStateWithLifecycle()
+    val lyricsAnimation by viewModel.lyricsAnimation.collectAsStateWithLifecycle()
     val colorSources = ColorSource.entries.filter {
         it != ColorSource.WALLPAPER || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
@@ -115,6 +117,7 @@ fun SettingsScreen(
                 }
                 Section("Lyrics") {
                     ChoiceSetting(R.drawable.ic_chunky_reading, "Reading mode", ReadingMode.entries, readingMode, { it.label }, onSelect = viewModel::setReadingMode)
+                    ChoiceSetting(R.drawable.ic_chunky_lyrics, "Animation", LyricsAnimation.entries, lyricsAnimation, { it.label }, onSelect = viewModel::setLyricsAnimation)
                 }
                 Section("About") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -212,6 +215,13 @@ private val PlayerBackground.label
         PlayerBackground.GRADIENT -> "Gradient"
         PlayerBackground.BLUR -> "Blur"
         PlayerBackground.PLAIN -> "Plain"
+    }
+
+private val LyricsAnimation.label
+    get() = when (this) {
+        LyricsAnimation.FOCUS -> "Focus"
+        LyricsAnimation.KARAOKE -> "Karaoke"
+        LyricsAnimation.PLAIN -> "Plain"
     }
 
 private val ReadingMode.label

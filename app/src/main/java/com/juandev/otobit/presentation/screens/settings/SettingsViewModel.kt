@@ -2,6 +2,7 @@ package com.juandev.otobit.presentation.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.model.UserProfile
@@ -35,6 +36,13 @@ class SettingsViewModel @Inject constructor(
 
     fun setReadingMode(mode: ReadingMode) {
         viewModelScope.launch { settingsRepository.setReadingMode(mode) }
+    }
+
+    val lyricsAnimation: StateFlow<LyricsAnimation> = settingsRepository.getLyricsAnimation()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsAnimation.FOCUS)
+
+    fun setLyricsAnimation(animation: LyricsAnimation) {
+        viewModelScope.launch { settingsRepository.setLyricsAnimation(animation) }
     }
 
     val profile: StateFlow<UserProfile> = settingsRepository.getProfile()

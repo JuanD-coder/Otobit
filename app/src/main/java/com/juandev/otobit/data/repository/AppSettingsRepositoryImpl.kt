@@ -5,6 +5,7 @@ import android.net.Uri
 import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.datastore.AppSettingsLocalDataSource
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
+import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.model.UserProfile
@@ -39,6 +40,10 @@ class AppSettingsRepositoryImpl @Inject constructor(
     override fun getReadingMode(): Flow<ReadingMode> = localDataSource.readingMode
 
     override suspend fun setReadingMode(mode: ReadingMode) = localDataSource.setReadingMode(mode)
+
+    override fun getLyricsAnimation(): Flow<LyricsAnimation> = localDataSource.lyricsAnimation
+
+    override suspend fun setLyricsAnimation(animation: LyricsAnimation) = localDataSource.setLyricsAnimation(animation)
 
     private val avatarFile get() = File(File(context.filesDir, "profile"), "avatar.jpg")
 

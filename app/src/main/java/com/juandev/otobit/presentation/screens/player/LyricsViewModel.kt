@@ -6,6 +6,7 @@ import com.juandev.otobit.core.lyrics.JapaneseReadings
 import com.juandev.otobit.core.lyrics.activeLineIndex
 import com.juandev.otobit.domain.model.LyricLine
 import com.juandev.otobit.domain.model.Lyrics
+import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.LyricsCandidate
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.SongData
@@ -54,6 +55,10 @@ data class LyricsUiState(
     val isJapanese: Boolean = false,
     /** True when the last manual search could not reach LRCLIB (as opposed to finding nothing). */
     val searchFailed: Boolean = false,
+    val animation: LyricsAnimation = LyricsAnimation.FOCUS,
+    /** Playback position plus the lyrics offset, for the karaoke fill; 0 in the other styles so they do not recompose on every tick. */
+    val positionMs: Long = 0L,
+    val isPlaying: Boolean = false,
 )
 
 /** Lyrics of the playing song, scoped to the player screen. */
@@ -79,6 +84,11 @@ class LyricsViewModel @Inject constructor(
     private val readingMode = settingsRepository.getReadingMode()
         .stateIn(viewModelScope, SharingStarted.Eagerly, ReadingMode.ROMAJI)
 
+    private val animation = settingsRepository.getLyricsAnimation()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LyricsAnimation.FOCUS)
+
+    private val playing = player.state.map { it.isPlaying }.distinctUntilChanged()
+
     /** Lines of the current lyrics; offset changes do not count as new lines. */
     private val lines = status
         .map { (it as? LyricsStatus.Ready)?.lyrics?.let(::linesOf).orEmpty() }
@@ -96,8 +106,8 @@ class LyricsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Readings(emptyList(), false, emptyList()))
 
     val uiState: StateFlow<LyricsUiState> = combine(
-        combine(status, player.positionMs, ::Pair), candidates, readings, readingMode, searchFailed
-    ) { (status, position), candidates, allReadings, mode, failed ->
+        combine(status, player.positionMs, playing, ::Triple), candidates, readings, combine(readingMode, animation, ::Pair), searchFailed
+    ) { (status, position, isPlaying), candidates, allReadings, (mode, animation), failed ->
         val ready = status as? LyricsStatus.Ready
         val readings = allReadings.takeIf { ready != null && it.lines == linesOf(ready.lyrics) } ?: Readings(emptyList(), false, emptyList())
         LyricsUiState(
@@ -109,6 +119,9 @@ class LyricsViewModel @Inject constructor(
             readingMode = mode,
             isJapanese = readings.japanese,
             searchFailed = failed,
+            animation = animation,
+            positionMs = if (animation == LyricsAnimation.KARAOKE) position + (ready?.lyrics?.offsetMs ?: 0L) else 0L,
+            isPlaying = animation == LyricsAnimation.KARAOKE && isPlaying,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsUiState())
 
@@ -138,6 +151,12 @@ class LyricsViewModel @Inject constructor(
     fun cycleReadingMode() {
         val next = ReadingMode.entries[(readingMode.value.ordinal + 1) % ReadingMode.entries.size]
         viewModelScope.launch { settingsRepository.setReadingMode(next) }
+    }
+
+    /** Focus -> karaoke -> plain -> focus. */
+    fun cycleAnimation() {
+        val next = LyricsAnimation.entries[(animation.value.ordinal + 1) % LyricsAnimation.entries.size]
+        viewModelScope.launch { settingsRepository.setLyricsAnimation(next) }
     }
 
     fun retry() {

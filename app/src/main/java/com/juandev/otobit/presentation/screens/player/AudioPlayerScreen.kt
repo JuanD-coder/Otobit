@@ -145,6 +145,7 @@ fun AudioPlayerScreen(
                 onChoose = lyricsViewModel::choose,
                 onCloseSearch = lyricsViewModel::closeSearch,
                 onCycleReadingMode = lyricsViewModel::cycleReadingMode,
+                onCycleAnimation = lyricsViewModel::cycleAnimation,
                 menuActions = menuActions,
                 onClose = onClose,
                 modifier = modifier,

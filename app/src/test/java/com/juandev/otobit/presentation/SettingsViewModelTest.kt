@@ -47,4 +47,11 @@ class SettingsViewModelTest {
         assertEquals(ThemeMode.BLACK, repo.theme.value.themeMode)
         assertEquals(com.juandev.otobit.domain.model.ReadingMode.KATAKANA, repo.readingMode.value)
     }
+
+    @Test fun lyricsAnimation_defaultsToFocus_andIsSaved() {
+        val vm = vm()
+        assertEquals(com.juandev.otobit.domain.model.LyricsAnimation.FOCUS, repo.lyricsAnimation.value)
+        vm.setLyricsAnimation(com.juandev.otobit.domain.model.LyricsAnimation.KARAOKE)
+        assertEquals(com.juandev.otobit.domain.model.LyricsAnimation.KARAOKE, repo.lyricsAnimation.value)
+    }
 }

@@ -64,7 +64,12 @@ import com.juandev.otobit.R
 import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.domain.model.LyricLine
 import com.juandev.otobit.domain.model.Lyrics
+import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.LyricsCandidate
+import com.juandev.otobit.core.lyrics.lineProgress
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import kotlin.math.max
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.presentation.ui.components.OtobitDialog
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
@@ -100,6 +105,7 @@ fun LyricsPane(
     onChoose: (LyricsCandidate) -> Unit,
     onCloseSearch: () -> Unit,
     onCycleReadingMode: () -> Unit,
+    onCycleAnimation: () -> Unit,
     menuActions: SongMenuActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -143,6 +149,7 @@ fun LyricsPane(
                 if (synced != null) {
                     OtobitMenuItem(text = "Offset −0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(-OFFSET_STEP_MS) })
                     OtobitMenuItem(text = "Offset +0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(OFFSET_STEP_MS) })
+                    OtobitMenuItem(text = "Animation: ${state.animation.label()}", onClick = onCycleAnimation)
                 }
             }
         }
@@ -159,7 +166,7 @@ fun LyricsPane(
                 LyricsStatus.NotFound -> Message("No lyrics found", "Search") { searching = true }
                 LyricsStatus.Offline -> Message("Couldn't reach LRCLIB", "Retry", onRetry)
                 is LyricsStatus.Ready ->
-                    if (status.lyrics.isSynced) SyncedLyrics(status.lyrics, state.activeIndex, onLineClick, state.readings)
+                    if (status.lyrics.isSynced) SyncedLyrics(status.lyrics, state.activeIndex, onLineClick, state.readings, state.animation, state.positionMs, state.isPlaying, reduceMotion)
                     else PlainLyrics(linesOf(status.lyrics), state.readings)
             }
             Box(Modifier.align(Alignment.BottomCenter)) {
@@ -186,6 +193,10 @@ private fun SyncedLyrics(
     activeIndex: Int,
     onLineClick: (LyricLine) -> Unit,
     readings: List<String?>,
+    animation: LyricsAnimation,
+    positionMs: Long,
+    isPlaying: Boolean,
+    reduceMotion: Boolean,
 ) {
     val listState = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -203,23 +214,63 @@ private fun SyncedLyrics(
         ) {
             itemsIndexed(lyrics.synced) { index, line ->
                 val distance = if (activeIndex < 0) index + 1 else abs(index - activeIndex)
-                LyricLineItem(line, distance = distance, secondary = readings.getOrNull(index), onClick = { onLineClick(line) })
+                LyricLineItem(
+                    line, distance = distance, secondary = readings.getOrNull(index), animation = animation,
+                    nextTimeMs = lyrics.synced.getOrNull(index + 1)?.timeMs,
+                    // Only the sung line follows the clock, so the others do not recompose on every tick.
+                    positionMs = if (distance == 0) positionMs else 0L,
+                    isPlaying = distance == 0 && isPlaying,
+                    reduceMotion = reduceMotion,
+                    onClick = { onLineClick(line) },
+                )
             }
         }
     }
 }
 
-/** Active line fully opaque and large; the rest dim and, from Android 12, blur more the farther they are. */
+/**
+ * Active line fully opaque and large; the rest dim. FOCUS blurs them more the farther they are (from Android 12),
+ * KARAOKE fills the active line (and its reading) with the playback progress, PLAIN only highlights it.
+ */
 @Composable
-private fun LyricLineItem(line: LyricLine, distance: Int, secondary: String?, onClick: () -> Unit) {
+private fun LyricLineItem(
+    line: LyricLine,
+    distance: Int,
+    secondary: String?,
+    animation: LyricsAnimation,
+    nextTimeMs: Long?,
+    positionMs: Long,
+    isPlaying: Boolean,
+    reduceMotion: Boolean,
+    onClick: () -> Unit,
+) {
     val active = distance == 0
-    val alpha by animateFloatAsState(if (active) 1f else if (distance == 1) 0.55f else 0.4f, label = "lyricAlpha")
+    val karaoke = animation == LyricsAnimation.KARAOKE
+    val alpha by animateFloatAsState(
+        if (active) 1f else if (karaoke) 0.45f else if (distance == 1) 0.55f else 0.4f,
+        label = "lyricAlpha",
+    )
     val blur by animateDpAsState(
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (minOf(distance, 4) * 1.5f).dp else 0.dp,
+        if (animation == LyricsAnimation.FOCUS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (minOf(distance, 4) * 1.5f).dp else 0.dp,
         label = "lyricBlur",
     )
     val size by animateFloatAsState(if (active) 30f else 26f, label = "lyricSize")
     val color = MaterialTheme.colorScheme.onSurface
+    val filling = karaoke && active
+    val progress = remember(line) { mutableFloatStateOf(0f) }
+    if (filling) {
+        // The position arrives every ~500 ms: extrapolate between ticks (while playing) once per frame.
+        LaunchedEffect(line, nextTimeMs, positionMs, isPlaying) {
+            val anchorNs = System.nanoTime()
+            do {
+                val extra = if (isPlaying) ((System.nanoTime() - anchorNs) / 1_000_000L).coerceAtMost(MAX_EXTRAPOLATION_MS) else 0L
+                val next = lineProgress(positionMs + extra, line, nextTimeMs)
+                // A tick that lands slightly behind the extrapolation must not make the fill step back.
+                progress.floatValue = if (next < progress.floatValue && progress.floatValue - next < 0.1f) progress.floatValue else next
+                if (isPlaying) withFrameNanos { }
+            } while (isPlaying)
+        }
+    }
     // Only the text itself is tappable (seek); the empty space to its left falls through to the controls toggle.
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
     Column(
@@ -231,19 +282,29 @@ private fun LyricLineItem(line: LyricLine, distance: Int, secondary: String?, on
             .alpha(alpha),
         horizontalAlignment = Alignment.End,
     ) {
-        Text(
-            text = line.text.ifBlank { "♪" },
-            fontSize = size.sp,
-            lineHeight = (size * 1.2f).sp,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.End,
-            color = color,
+        val text = line.text.ifBlank { "♪" }
+        val mainStyle = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = size.sp, lineHeight = (size * 1.2f).sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.End,
         )
-        if (!secondary.isNullOrBlank()) {
-            Text(secondary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal, textAlign = TextAlign.End, color = color)
+        val readingStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal, textAlign = TextAlign.End)
+        if (filling) {
+            val dim = color.copy(alpha = 0.45f)
+            KaraokeText(text, { progress.floatValue }, mainStyle, dim, color, softEdge = !reduceMotion)
+            if (!secondary.isNullOrBlank()) KaraokeText(secondary, { progress.floatValue }, readingStyle, dim, color, softEdge = !reduceMotion)
+        } else {
+            Text(text, style = mainStyle, color = color)
+            if (!secondary.isNullOrBlank()) Text(secondary, style = readingStyle, color = color)
         }
     }
     }
+}
+
+private const val MAX_EXTRAPOLATION_MS = 1_000L
+
+private fun LyricsAnimation.label() = when (this) {
+    LyricsAnimation.FOCUS -> "Focus"
+    LyricsAnimation.KARAOKE -> "Karaoke"
+    LyricsAnimation.PLAIN -> "Plain"
 }
 
 @Composable

@@ -1,6 +1,7 @@
 package com.juandev.otobit.domain.repository
 
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
+import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.model.UserProfile
@@ -19,6 +20,10 @@ interface AppSettingsRepository {
     fun getReadingMode(): Flow<ReadingMode>
 
     suspend fun setReadingMode(mode: ReadingMode)
+
+    fun getLyricsAnimation(): Flow<LyricsAnimation>
+
+    suspend fun setLyricsAnimation(animation: LyricsAnimation)
 
     fun getProfile(): Flow<UserProfile>
 
