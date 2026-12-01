@@ -52,7 +52,11 @@ fun NavigationWrapper(
             ArtistsScreen(onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) })
         }
         composable<SongCollection> { CollectionScreen(onBack = { navController.popBackStack() }) }
-        composable<PlayList> { PlaylistsScreen() }
+        composable<PlayList> {
+            PlaylistsScreen(onPlaylistClick = { playlist ->
+                navController.navigate(SongCollection(SongCollection.PLAYLIST, playlist.id.toString(), playlist.name))
+            })
+        }
         composable<PlayerNow> { AudioPlayerScreen(onCollapse = { navController.popBackStack() }) }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
     }

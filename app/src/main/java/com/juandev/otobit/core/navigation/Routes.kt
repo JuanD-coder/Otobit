@@ -32,5 +32,6 @@ data class SongCollection(val kind: String, val key: String, val title: String) 
     companion object {
         const val ARTIST = "artist"
         const val ALBUM = "album"
+        const val PLAYLIST = "playlist"
     }
 }

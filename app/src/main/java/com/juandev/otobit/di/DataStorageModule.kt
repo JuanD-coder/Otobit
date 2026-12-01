@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.juandev.otobit.data.local.datastore.AppSettingsLocalDataSource
 import com.juandev.otobit.data.local.db.OtobitDatabase
+import com.juandev.otobit.data.local.db.PlaylistDao
 import com.juandev.otobit.data.local.db.SongDao
 import dagger.Module
 import dagger.Provides
@@ -29,5 +30,8 @@ object DataStorageModule {
 
     @Provides
     fun provideSongDao(database: OtobitDatabase): SongDao = database.songDao()
+
+    @Provides
+    fun providePlaylistDao(database: OtobitDatabase): PlaylistDao = database.playlistDao()
 
 }

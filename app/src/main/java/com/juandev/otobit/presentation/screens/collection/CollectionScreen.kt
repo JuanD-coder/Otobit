@@ -25,6 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +41,8 @@ import coil3.compose.AsyncImage
 import com.juandev.otobit.R
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.presentation.screens.allsongs.SongItem
+import com.juandev.otobit.presentation.screens.allsongs.SongMenuItem
+import com.juandev.otobit.presentation.screens.playlist.AddToPlaylistDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,6 +52,7 @@ fun CollectionScreen(
 ) {
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val currentSongId by viewModel.currentSongId.collectAsStateWithLifecycle()
+    var addingToPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
 
     Scaffold(
         topBar = {
@@ -95,8 +101,17 @@ fun CollectionScreen(
                 }
             }
             items(songs, key = { it.id }) { song ->
-                SongItem(song = song, onItemClick = { viewModel.play(song.id) }, isSelected = song.id == currentSongId)
+                SongItem(
+                    song = song,
+                    onItemClick = { viewModel.play(song.id) },
+                    isSelected = song.id == currentSongId,
+                    menuItems = buildList {
+                        add(SongMenuItem("Add to playlist") { addingToPlaylist = song.id })
+                        if (viewModel.isPlaylist) add(SongMenuItem("Remove from playlist") { viewModel.removeFromPlaylist(song.id) })
+                    },
+                )
             }
         }
     }
+    addingToPlaylist?.let { songId -> AddToPlaylistDialog(songId = songId, onDismiss = { addingToPlaylist = null }) }
 }

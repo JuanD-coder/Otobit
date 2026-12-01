@@ -17,12 +17,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +47,7 @@ import com.juandev.otobit.R
 import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.presentation.screens.playlist.AddToPlaylistDialog
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
 
 @Composable
@@ -48,6 +56,7 @@ fun AllSongsScreen(
     onSongClicked: (songId: Long) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var addingToPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
 
     AllSongsScreenContent(
         state = uiState,
@@ -56,7 +65,9 @@ fun AllSongsScreen(
             onSongClicked(songId)
         },
         onShuffleAll = { viewModel.onUIEvents(UIEventsListSongs.ShuffleAll) },
+        menuFor = { song -> listOf(SongMenuItem("Add to playlist") { addingToPlaylist = song.id }) },
     )
+    addingToPlaylist?.let { songId -> AddToPlaylistDialog(songId = songId, onDismiss = { addingToPlaylist = null }) }
 }
 
 @Composable
@@ -64,6 +75,7 @@ fun AllSongsScreenContent(
     state: AllSongsScreenUiState,
     onItemClick: (Long) -> Unit,
     onShuffleAll: () -> Unit,
+    menuFor: (SongData) -> List<SongMenuItem> = { emptyList() },
 ) {
     val songs = state.songsList
     when {
@@ -95,6 +107,7 @@ fun AllSongsScreenContent(
                     song = song,
                     onItemClick = { onItemClick(song.id) },
                     isSelected = song.id == state.currentSongId,
+                    menuItems = menuFor(song),
                 )
             }
         }
@@ -108,13 +121,17 @@ private fun CenteredMessage(text: String) {
     }
 }
 
+data class SongMenuItem(val label: String, val onClick: () -> Unit)
+
 @Composable
 fun SongItem(
     song: SongData,
     onItemClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isSelected: Boolean = false
+    isSelected: Boolean = false,
+    menuItems: List<SongMenuItem> = emptyList(),
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -159,8 +176,16 @@ fun SongItem(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Icon(painter = painterResource(id = R.drawable.more_options), contentDescription = "More options")
-            Spacer(modifier = Modifier.size(8.dp))
+            Box {
+                IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty()) {
+                    Icon(painter = painterResource(id = R.drawable.more_options), contentDescription = "More options")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    menuItems.forEach { item ->
+                        DropdownMenuItem(text = { Text(item.label) }, onClick = { menuOpen = false; item.onClick() })
+                    }
+                }
+            }
         }
     }
 }

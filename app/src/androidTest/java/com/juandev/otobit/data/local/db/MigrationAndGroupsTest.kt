@@ -36,6 +36,20 @@ class MigrationAndGroupsTest {
     }
 
     @Test
+    fun migrate2To3_keepsSongs_andAddsEmptyPlaylistTables() {
+        helper.createDatabase(DB, 2).apply {
+            execSQL("INSERT INTO songs (id, title, artist, displayName, data, durationMs, uri, artworkUri, album, albumId) VALUES (1, 'kept', 'a', 'kept.mp3', '/m/kept.mp3', 1000, 'content://x/1', NULL, 'Al', 5)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 3, true)
+
+        db.query("SELECT album FROM songs WHERE id = 1").use { c -> c.moveToFirst(); assertEquals("Al", c.getString(0)) }
+        db.query("SELECT COUNT(*) FROM playlists").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM playlist_songs").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+    }
+
+    @Test
     fun artistAndAlbumQueries_groupAndFilterTheLibrary() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), OtobitDatabase::class.java).build()
         val dao = db.songDao()
