@@ -18,12 +18,17 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.juandev.otobit.core.player.SleepTimer
 import com.juandev.otobit.presentation.MainActivity
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * Owns the player and its session. Media3 builds and updates the media notification
  * and handles foreground state on its own (DefaultMediaNotificationProvider).
  */
+@AndroidEntryPoint
 class JetAudioService : MediaSessionService() {
+
+    @Inject lateinit var playRecorder: PlayRecorder
 
     private var mediaSession: MediaSession? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -42,6 +47,7 @@ class JetAudioService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply { keepShuffleStartingAtCurrent() }
+        playRecorder.attach(player)
 
         val openApp = PendingIntent.getActivity(
             this,
@@ -60,6 +66,7 @@ class JetAudioService : MediaSessionService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(sleepTimer)
+        playRecorder.release()
         mediaSession?.run {
             player.release()
             release()

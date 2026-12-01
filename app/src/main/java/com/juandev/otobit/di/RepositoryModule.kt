@@ -2,11 +2,13 @@ package com.juandev.otobit.di
 
 import com.juandev.otobit.core.player.PlayerConnection
 import com.juandev.otobit.data.repository.AppSettingsRepositoryImpl
+import com.juandev.otobit.data.repository.ListeningRepositoryImpl
 import com.juandev.otobit.data.repository.LyricsRepositoryImpl
 import com.juandev.otobit.data.repository.PlaylistRepositoryImpl
 import com.juandev.otobit.data.repository.SongRepositoryImpl
 import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.repository.AppSettingsRepository
+import com.juandev.otobit.domain.repository.ListeningRepository
 import com.juandev.otobit.domain.repository.LyricsRepository
 import com.juandev.otobit.domain.repository.PlaylistRepository
 import com.juandev.otobit.domain.repository.SongRepository
@@ -42,5 +44,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindLyricsRepository(impl: LyricsRepositoryImpl): LyricsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindListeningRepository(impl: ListeningRepositoryImpl): ListeningRepository
 
 }

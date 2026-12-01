@@ -63,6 +63,28 @@ class MigrationAndGroupsTest {
     }
 
     @Test
+    fun migrate4To5_keepsRows_defaultsDateAdded_andAddsEmptyListeningTables() {
+        helper.createDatabase(DB, 4).apply {
+            execSQL("INSERT INTO songs (id, title, artist, displayName, data, durationMs, uri, artworkUri, album, albumId) VALUES (1, 'kept', 'a', 'kept.mp3', '/m/kept.mp3', 1000, 'content://x/1', NULL, 'Al', 5)")
+            execSQL("INSERT INTO playlists (id, name, createdAt) VALUES (1, 'Night', 0)")
+            execSQL("INSERT INTO lyrics (songId, plain, source, notFound, fetchedAt) VALUES (1, 'la', 'lrclib', 0, 0)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 5, true)
+
+        db.query("SELECT title, dateAddedSec FROM songs WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("kept", c.getString(0))
+            assertEquals(0L, c.getLong(1))
+        }
+        db.query("SELECT name FROM playlists WHERE id = 1").use { c -> c.moveToFirst(); assertEquals("Night", c.getString(0)) }
+        db.query("SELECT COUNT(*) FROM lyrics").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM favorites").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM play_events").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+    }
+
+    @Test
     fun artistAndAlbumQueries_groupAndFilterTheLibrary() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), OtobitDatabase::class.java).build()
         val dao = db.songDao()

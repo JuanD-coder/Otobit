@@ -12,6 +12,7 @@ data class SongData(
     val artworkImgUri: String?,
     val album: String = "",
     val albumId: Long = 0L,
+    val dateAddedSec: Long = 0L,
 ) {
     /** The artist, or null for MediaStore's "<unknown>" placeholder and blank tags. */
     val knownArtist: String? get() = artist.takeIf { it.isNotBlank() && it != UNKNOWN_TAG }

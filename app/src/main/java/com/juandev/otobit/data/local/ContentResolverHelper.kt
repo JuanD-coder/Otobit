@@ -29,6 +29,7 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
         MediaStore.Audio.AudioColumns.TITLE,
         MediaStore.Audio.Media.ALBUM_ID,
         MediaStore.Audio.Media.ALBUM,
+        MediaStore.Audio.Media.DATE_ADDED,
     )
 
     private var defaultSelectionClause: String? =
@@ -128,6 +129,7 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
             artworkImgUri = artworkUri.toString(),
             album = cursor.getString(albumColumn).orEmpty(),
             albumId = albumId,
+            dateAddedSec = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)),
         )
     }
 }
