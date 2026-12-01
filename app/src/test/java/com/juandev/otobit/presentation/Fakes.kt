@@ -175,6 +175,7 @@ class FakeMetadataRepository : com.juandev.otobit.domain.repository.MetadataRepo
     var failCover = false
 
     override fun observeOverlay(songId: Long): Flow<com.juandev.otobit.domain.model.MetadataOverlay?> = overlays.map { it[songId] }
+    override suspend fun allOverlays() = overlays.value.values.toList()
     override suspend fun save(patch: com.juandev.otobit.domain.model.MetadataOverlay, manual: Boolean) {
         saves += patch to manual
         overlays.value += patch.songId to overlays.value[patch.songId].merged(patch, manual, now = 1L)

@@ -6,7 +6,9 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +35,7 @@ class PermissionsState internal constructor(
 
     /** Shows the system dialog, or opens the app settings when the system will not ask again. */
     fun act(permission: AppPermission) {
+        if (get(permission) == PermissionStatus.ON_DEMAND) return
         if (get(permission) == PermissionStatus.PERMANENTLY_DENIED) openSettings() else requestPermission(permission)
     }
 }
@@ -65,7 +68,10 @@ fun rememberPermissionsState(): PermissionsState {
     val statuses = remember(tick, blocked) {
         AppPermission.entries.associateWith { permission ->
             val manifest = permission.manifestPermission()
-            if (manifest == null) PermissionStatus.GRANTED else permissionStatus(
+            if (permission == AppPermission.FILES) fileEditStatus(
+                Build.VERSION.SDK_INT,
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(context),
+            ) else if (manifest == null) PermissionStatus.GRANTED else permissionStatus(
                 granted = ContextCompat.checkSelfPermission(context, manifest) == PackageManager.PERMISSION_GRANTED,
                 blocked = permission in blocked,
             )
@@ -74,7 +80,13 @@ fun rememberPermissionsState(): PermissionsState {
     return PermissionsState(
         statuses = statuses,
         requestPermission = { permission ->
-            permission.manifestPermission()?.let {
+            if (permission == AppPermission.FILES) {
+                // The system page for "Media management apps"; the status is re-read on resume.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.startActivity(
+                    Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, Uri.fromParts("package", context.packageName, null))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } else permission.manifestPermission()?.let {
                 requestedAt = SystemClock.elapsedRealtime()
                 (if (permission == AppPermission.MUSIC) music else notifications).launch(it)
             }

@@ -145,15 +145,17 @@ class MetadataEditorViewModel @Inject constructor(
 
     fun setQuery(text: String) = _state.update { it.copy(query = text) }
 
-    fun save() {
+    /** Saves the edits to the overlay; [onSaved] runs once they are stored (at once when there is nothing to save). */
+    fun save(onSaved: () -> Unit = {}) {
         val form = _state.value.form
-        if (!form.dirty) return
+        if (!form.dirty) { onSaved(); return }
         viewModelScope.launch {
             try {
                 if (form.changed.isNotEmpty()) metadata.save(form.patch(songId), manual = true)
                 if (form.locked != form.lockedAfterManualSave) metadata.setLockedFields(songId, form.locked)
                 _state.update { it.copy(form = it.form.saved()) }
                 _messages.trySend(SAVED_MESSAGE)
+                onSaved()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -39,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -85,6 +86,7 @@ import java.io.File
 fun MetadataEditorScreen(
     onBack: () -> Unit,
     viewModel: MetadataEditorViewModel = hiltViewModel(),
+    tagWriter: TagWriteViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val artistImage by viewModel.artistImage.collectAsStateWithLifecycle()
@@ -101,6 +103,8 @@ fun MetadataEditorScreen(
             if (copy != null) viewModel.setCover(copy) else viewModel.coverPickFailed()
         }
     }
+    TagWriteEffects(tagWriter)
+    val saveToFile = { viewModel.save { state.song?.let { tagWriter.saveSongs(listOf(it.id)) } } }
     val leave = { if (form.dirty) confirmLeave = true else onBack() }
     // Back with unsaved changes asks first; otherwise the system's predictive back plays the screen transition.
     BackHandler(enabled = form.dirty && !confirmLeave) { confirmLeave = true }
@@ -108,7 +112,7 @@ fun MetadataEditorScreen(
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         ArtworkBackdrop(PlayerBackground.BLUR, state.cover, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            TopBar(dirty = form.dirty, onBack = leave, onSave = viewModel::save, menuOpen = menuOpen, onMenu = { menuOpen = it }, onReset = { confirmReset = true })
+            TopBar(dirty = form.dirty, onBack = leave, onSave = { viewModel.save() }, onSaveToFile = saveToFile, menuOpen = menuOpen, onMenu = { menuOpen = it }, onReset = { confirmReset = true })
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
                     .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = LocalBottomChromePadding.current),
@@ -148,11 +152,17 @@ fun MetadataEditorScreen(
                     }
                     field(MetadataField.GENRE, "Genre", Modifier.appearStaggered(5, "ed-genre"))
                 }
+                OutlinedButton(onClick = saveToFile, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    Icon(painterResource(R.drawable.ic_chunky_edit), contentDescription = null)
+                    Spacer(Modifier.size(10.dp))
+                    Text("Save to file", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
                 // Room for the mini player, which floats over the bottom of the screen.
                 Spacer(Modifier.height(104.dp))
             }
         }
         OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
+        OtobitMessageHost(tagWriter.messages, Modifier.align(Alignment.BottomCenter))
     }
 
     state.picker?.let { p ->
@@ -193,7 +203,7 @@ fun MetadataEditorScreen(
 }
 
 @Composable
-private fun TopBar(dirty: Boolean, onBack: () -> Unit, onSave: () -> Unit, menuOpen: Boolean, onMenu: (Boolean) -> Unit, onReset: () -> Unit) {
+private fun TopBar(dirty: Boolean, onBack: () -> Unit, onSave: () -> Unit, onSaveToFile: () -> Unit, menuOpen: Boolean, onMenu: (Boolean) -> Unit, onReset: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         ChunkyIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
         Text("Edit info", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -201,6 +211,7 @@ private fun TopBar(dirty: Boolean, onBack: () -> Unit, onSave: () -> Unit, menuO
         Box {
             ChunkyIconButton(onClick = { onMenu(true) }) { Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "More options") }
             OtobitMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
+                OtobitMenuItem("Save to file", { onMenu(false); onSaveToFile() })
                 OtobitMenuItem("Reset to file tags", { onMenu(false); onReset() })
             }
         }

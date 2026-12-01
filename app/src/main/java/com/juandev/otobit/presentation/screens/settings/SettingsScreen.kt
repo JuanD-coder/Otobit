@@ -48,6 +48,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juandev.otobit.R
 import com.juandev.otobit.core.permissions.AppPermission
 import com.juandev.otobit.core.permissions.rememberPermissionsState
+import com.juandev.otobit.presentation.screens.metadata.TagWriteEffects
+import com.juandev.otobit.presentation.screens.metadata.TagWriteViewModel
 import com.juandev.otobit.presentation.screens.splash.PermissionChip
 import com.juandev.otobit.presentation.screens.splash.icon
 import com.juandev.otobit.domain.model.ColorSource
@@ -65,7 +67,9 @@ import com.juandev.otobit.presentation.ui.components.bounceClickable
 fun SettingsScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
+    tagWriter: TagWriteViewModel = hiltViewModel(),
 ) {
+    TagWriteEffects(tagWriter)
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val readingMode by viewModel.readingMode.collectAsStateWithLifecycle()
@@ -131,7 +135,7 @@ fun SettingsScreen(
                             IconBubble(permission.icon())
                             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                                 Text(permission.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(permission.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(permission.description(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             PermissionChip(permissions[permission]) { permissions.act(permission) }
                         }
@@ -142,6 +146,18 @@ fun SettingsScreen(
                             Text("Internet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("Lyrics and metadata lookup, granted automatically", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                }
+                Section("Song files") {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(R.drawable.ic_chunky_edit)
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text("Write edited info to files", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Saves every edited title, artist, album, year, genre and cover into its music file", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                        Pill("Write to files", Modifier.weight(1f), selected = true, onClick = tagWriter::saveAllEdited)
                     }
                 }
                 Section("About") {
@@ -157,6 +173,7 @@ fun SettingsScreen(
             }
         }
         OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
+        OtobitMessageHost(tagWriter.messages, Modifier.align(Alignment.BottomCenter))
     }
 
     if (editingName) NameDialog(profile.name, onSave = { viewModel.setName(it); editingName = false }, onDismiss = { editingName = false })

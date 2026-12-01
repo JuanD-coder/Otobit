@@ -8,6 +8,9 @@ interface MetadataRepository {
 
     fun observeOverlay(songId: Long): Flow<MetadataOverlay?>
 
+    /** Every stored overlay (the songs with edited info). */
+    suspend fun allOverlays(): List<MetadataOverlay>
+
     /**
      * Merges [patch] into the song's overlay (see `merged`): a manual save locks the fields it sets,
      * an automatic one skips locked fields.

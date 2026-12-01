@@ -12,6 +12,7 @@ import com.juandev.otobit.domain.repository.MetadataRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,6 +31,8 @@ class MetadataRepositoryImpl @Inject constructor(
     private val writes = Mutex()
 
     override fun observeOverlay(songId: Long): Flow<MetadataOverlay?> = dao.observe(songId).map { it?.toOverlay() }
+
+    override suspend fun allOverlays(): List<MetadataOverlay> = dao.observeAll().first().map { it.toOverlay() }
 
     override suspend fun save(patch: MetadataOverlay, manual: Boolean) {
         writes.withLock {

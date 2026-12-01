@@ -53,7 +53,11 @@ import com.juandev.otobit.presentation.ui.components.bounceClickable
 import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
 
 @DrawableRes
-fun AppPermission.icon(): Int = if (this == AppPermission.MUSIC) R.drawable.ic_chunky_songs else R.drawable.ic_chunky_bell
+fun AppPermission.icon(): Int = when (this) {
+    AppPermission.MUSIC -> R.drawable.ic_chunky_songs
+    AppPermission.NOTIFICATIONS -> R.drawable.ic_chunky_bell
+    AppPermission.FILES -> R.drawable.ic_chunky_edit
+}
 
 /**
  * Onboarding. Whether it shows is decided by what the OS says right now: with the music permission already granted
@@ -95,7 +99,7 @@ private fun Onboarding(permissions: PermissionsState, onContinue: () -> Unit) {
                 AppPermission.entries.forEachIndexed { index, permission ->
                     PermissionCard(
                         title = permission.title,
-                        description = permission.description,
+                        description = permission.description(),
                         badge = if (permission.required) "Required" else "Optional",
                         icon = permission.icon(),
                         modifier = Modifier.appearStaggered(index + 1, "splash-${permission.name}"),
@@ -160,12 +164,13 @@ fun PermissionChip(status: PermissionStatus, onClick: () -> Unit) {
         },
         label = "permission-chip",
     ) { target ->
-        val granted = target == PermissionStatus.GRANTED
+        val granted = target == PermissionStatus.GRANTED || target == PermissionStatus.ON_DEMAND
         Text(
             text = when (target) {
                 PermissionStatus.GRANTED -> "Allowed ✓"
                 PermissionStatus.REQUESTABLE -> "Allow"
                 PermissionStatus.PERMANENTLY_DENIED -> "Open settings"
+                PermissionStatus.ON_DEMAND -> "When saving"
             },
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
