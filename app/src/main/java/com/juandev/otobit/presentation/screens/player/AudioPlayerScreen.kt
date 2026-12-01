@@ -231,6 +231,13 @@ fun PlayerScreenContent(
         QueueSheet(
             queue = state.queue,
             currentIndex = state.currentQueueIndex,
+            isPlaying = state.isPlaying,
+            shuffleEnabled = state.shuffleEnabled,
+            repeatMode = state.repeatMode,
+            sleepTimerActive = sleepTimerActive,
+            onShuffle = { onEvent(UIEventsPlayer.ToggleShuffle) },
+            onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
+            onSleepTimer = { showSleepTimer = true },
             onPlay = { onEvent(UIEventsPlayer.PlayQueueItem(it)) },
             onRemove = { onEvent(UIEventsPlayer.RemoveQueueItem(it)) },
             onDismiss = { showQueue = false },
@@ -377,64 +384,6 @@ private fun MainControls(
                 contentDescription = "Shuffle",
                 tint = if (shuffleEnabled) colors.primary else colors.onSurfaceVariant,
             )
-        }
-    }
-}
-
-@Composable
-private fun QueueSheet(
-    queue: List<QueueItem>,
-    currentIndex: Int,
-    onPlay: (Int) -> Unit,
-    onRemove: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = queue.indexOfFirst { it.index == currentIndex }.coerceAtLeast(0)
-    )
-    OtobitSheet(onDismissRequest = onDismiss) {
-        Text(
-            text = "Queue · ${songCountLabel(queue.size)}",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        LazyColumn(state = listState) {
-            items(queue, key = { it.index }) { item ->
-                val isCurrent = item.index == currentIndex
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
-                        .clickable { onPlay(item.index) }
-                        .padding(8.dp),
-                ) {
-                    AsyncImage(
-                        model = item.artworkUri,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        error = painterResource(R.drawable.ic_music_note),
-                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
-                    )
-                    Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            item.artist,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (!isCurrent) {
-                        IconButton(onClick = { onRemove(item.index) }) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = "Remove from queue")
-                        }
-                    }
-                }
-            }
         }
     }
 }

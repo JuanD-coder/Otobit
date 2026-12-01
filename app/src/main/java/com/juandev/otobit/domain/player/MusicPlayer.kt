@@ -13,6 +13,7 @@ data class QueueItem(
     val title: String,
     val artist: String,
     val artworkUri: String?,
+    val durationMs: Long = 0L,
 )
 
 data class PlaybackState(

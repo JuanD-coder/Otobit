@@ -200,6 +200,7 @@ fun SongData.toMediaItem(): MediaItem = MediaItem.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setArtworkUri(artworkImgUri?.toUri())
+            .setDurationMs(duration.toLong())
             .build()
     )
     .build()
@@ -222,6 +223,7 @@ private fun MediaItem.toQueueItem(index: Int) = QueueItem(
     title = mediaMetadata.title?.toString().orEmpty(),
     artist = mediaMetadata.artist?.toString().orEmpty(),
     artworkUri = mediaMetadata.artworkUri?.toString(),
+    durationMs = mediaMetadata.durationMs ?: 0L,
 )
 
 private fun Int.toRepeatMode() = when (this) {
