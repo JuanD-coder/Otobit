@@ -27,10 +27,18 @@ class AppPermissionsTest {
     }
 
     @Test fun status_reducer() {
-        assertEquals(PermissionStatus.GRANTED, permissionStatus(granted = true, askedBefore = true, shouldShowRationale = false))
-        assertEquals(PermissionStatus.REQUESTABLE, permissionStatus(granted = false, askedBefore = false, shouldShowRationale = false))
-        assertEquals(PermissionStatus.REQUESTABLE, permissionStatus(granted = false, askedBefore = true, shouldShowRationale = true))
-        assertEquals(PermissionStatus.PERMANENTLY_DENIED, permissionStatus(granted = false, askedBefore = true, shouldShowRationale = false))
+        assertEquals(PermissionStatus.GRANTED, permissionStatus(granted = true, blocked = true))
+        assertEquals(PermissionStatus.REQUESTABLE, permissionStatus(granted = false, blocked = false))
+        assertEquals(PermissionStatus.PERMANENTLY_DENIED, permissionStatus(granted = false, blocked = true))
+    }
+
+    @Test fun a_refusal_is_permanent_only_when_the_system_answered_without_showing_the_dialog() {
+        // Refused instantly with no rationale: the system did not ask (don't ask again).
+        assertTrue(systemRefusedWithoutAsking(granted = false, shouldShowRationale = false, elapsedMs = 80))
+        // Dialog shown and dismissed with back / outside tap (or a first denial): still requestable.
+        assertFalse(systemRefusedWithoutAsking(granted = false, shouldShowRationale = false, elapsedMs = 1_500))
+        assertFalse(systemRefusedWithoutAsking(granted = false, shouldShowRationale = true, elapsedMs = 80))
+        assertFalse(systemRefusedWithoutAsking(granted = true, shouldShowRationale = false, elapsedMs = 80))
     }
 
     @Test fun can_continue_only_with_music_granted() {

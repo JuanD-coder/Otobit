@@ -17,12 +17,22 @@ enum class AppPermission(val title: String, val description: String, val require
 
 enum class PermissionStatus { GRANTED, REQUESTABLE, PERMANENTLY_DENIED }
 
-/** [PERMANENTLY_DENIED] once the user was asked, refused, and the system will not show the dialog again. */
-fun permissionStatus(granted: Boolean, askedBefore: Boolean, shouldShowRationale: Boolean): PermissionStatus = when {
+/** [blocked] means the system refused a request without showing its dialog (the user chose "don't ask again"). */
+fun permissionStatus(granted: Boolean, blocked: Boolean): PermissionStatus = when {
     granted -> PermissionStatus.GRANTED
-    askedBefore && !shouldShowRationale -> PermissionStatus.PERMANENTLY_DENIED
+    blocked -> PermissionStatus.PERMANENTLY_DENIED
     else -> PermissionStatus.REQUESTABLE
 }
+
+/** Below this, a refusal came back without the dialog being shown: nobody can read and answer it that fast. */
+const val INSTANT_REFUSAL_MS = 400L
+
+/**
+ * Whether a request was refused by the system itself rather than by the user in the dialog. A dialog dismissed
+ * with back or an outside tap also returns "denied" without a rationale, but only after it was on screen.
+ */
+fun systemRefusedWithoutAsking(granted: Boolean, shouldShowRationale: Boolean, elapsedMs: Long): Boolean =
+    !granted && !shouldShowRationale && elapsedMs < INSTANT_REFUSAL_MS
 
 /** The app is usable once the music library is readable; everything else is optional. */
 fun canContinue(music: PermissionStatus): Boolean = music == PermissionStatus.GRANTED

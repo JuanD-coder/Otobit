@@ -6,15 +6,16 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
@@ -40,32 +41,45 @@ class PermissionsState internal constructor(
 fun rememberPermissionsState(): PermissionsState {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
-    // Which permissions were already requested (survives rotation); with a refusal it marks "don't ask again".
-    var asked by rememberSaveable { mutableStateOf("") }
+    // Permissions the system refused without asking in this session; found out by trying, never guessed up front.
+    var blocked by remember { mutableStateOf(emptySet<AppPermission>()) }
+    var requestedAt by remember { mutableLongStateOf(0L) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
-    val music = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked += "MUSIC,"; tick++ }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked += "NOTIFICATIONS,"; tick++ }
-    val statuses = remember(tick, asked) {
+    fun rationale(manifest: String) = context.findActivity()?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, manifest) } ?: false
+    val openSettings = {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+    fun onResult(permission: AppPermission, granted: Boolean) {
+        val manifest = permission.manifestPermission() ?: return
+        if (systemRefusedWithoutAsking(granted, rationale(manifest), SystemClock.elapsedRealtime() - requestedAt)) {
+            blocked = blocked + permission
+            openSettings()
+        }
+        tick++
+    }
+    val music = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onResult(AppPermission.MUSIC, it) }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onResult(AppPermission.NOTIFICATIONS, it) }
+    val statuses = remember(tick, blocked) {
         AppPermission.entries.associateWith { permission ->
             val manifest = permission.manifestPermission()
             if (manifest == null) PermissionStatus.GRANTED else permissionStatus(
                 granted = ContextCompat.checkSelfPermission(context, manifest) == PackageManager.PERMISSION_GRANTED,
-                askedBefore = asked.contains("${permission.name},"),
-                shouldShowRationale = context.findActivity()?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, manifest) } ?: false,
+                blocked = permission in blocked,
             )
         }
     }
     return PermissionsState(
         statuses = statuses,
         requestPermission = { permission ->
-            permission.manifestPermission()?.let { (if (permission == AppPermission.MUSIC) music else notifications).launch(it) }
+            permission.manifestPermission()?.let {
+                requestedAt = SystemClock.elapsedRealtime()
+                (if (permission == AppPermission.MUSIC) music else notifications).launch(it)
+            }
         },
-        openSettings = {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        },
+        openSettings = openSettings,
     )
 }
 
