@@ -135,21 +135,31 @@ fun MetadataCandidate.valueOf(field: MetadataField): String? = when (field) {
 }?.takeIf { it.isNotBlank() }
 
 /** One line of the candidate diff: what the field holds now and what the candidate would set. */
-data class DiffRow(val field: MetadataField, val current: String, val candidate: String, val locked: Boolean)
+data class DiffRow(
+    val field: MetadataField,
+    val current: String,
+    val candidate: String,
+    val locked: Boolean,
+    /** The cover row of a candidate whose cover does not exist: shown as "No cover", never checked. */
+    val unavailable: Boolean = false,
+)
+
+const val NO_COVER_LABEL = "No cover"
 
 /** The fields where [candidate] has a value that differs from the form; the cover row is always there when it has one. */
 fun candidateDiff(form: EditorForm, candidate: MetadataCandidate): List<DiffRow> =
     (FORM_FIELDS + COVER).mapNotNull { f ->
-        val value = candidate.valueOf(f) ?: return@mapNotNull null
         val now = form.current[f]
+        val value = candidate.valueOf(f)
+            ?: return@mapNotNull if (f == COVER && candidate.coverUnavailable) DiffRow(f, now, NO_COVER_LABEL, f in form.locked, unavailable = true) else null
         if (f != COVER && value.trim() == now.trim()) null else DiffRow(f, now, value, f in form.locked)
     }
 
 /** Everything not locked is checked; locked rows cannot be applied (an automatic apply skips them). */
-fun defaultChecked(rows: List<DiffRow>): Set<MetadataField> = rows.filterNot { it.locked }.mapTo(linkedSetOf()) { it.field }
+fun defaultChecked(rows: List<DiffRow>): Set<MetadataField> = rows.filterNot { it.locked || it.unavailable }.mapTo(linkedSetOf()) { it.field }
 
 fun toggleChecked(checked: Set<MetadataField>, rows: List<DiffRow>, field: MetadataField): Set<MetadataField> {
-    if (rows.firstOrNull { it.field == field }?.locked != false) return checked
+    if (rows.firstOrNull { it.field == field }?.let { !it.locked && !it.unavailable } != true) return checked
     return if (field in checked) checked - field else checked + field
 }
 
@@ -178,3 +188,20 @@ sealed interface SearchState {
     data object NoResults : SearchState
     data object Offline : SearchState
 }
+
+/** The cover picker's grid: what is being loaded, found, or why there is nothing. */
+sealed interface CoverTiles {
+    data object Loading : CoverTiles
+    data class Ready(val options: List<com.juandev.otobit.core.metadata.CoverOption>) : CoverTiles
+    data object Empty : CoverTiles
+    data object Offline : CoverTiles
+}
+
+/** The open cover picker. [selected] is the tile being previewed; [wholeAlbum] applies to [albumSongs] songs. */
+data class PickerState(
+    val tiles: CoverTiles = CoverTiles.Loading,
+    val selected: com.juandev.otobit.core.metadata.CoverOption? = null,
+    val albumSongs: Int = 1,
+    val wholeAlbum: Boolean = false,
+    val applying: Boolean = false,
+)

@@ -208,6 +208,7 @@ private fun CandidateCard(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 Chip("${c.score.toInt()}%", if (c.score >= com.juandev.otobit.core.metadata.MatchScorer.DEFAULT_THRESHOLD) colors.primary else colors.surfaceContainerHighest, if (c.score >= com.juandev.otobit.core.metadata.MatchScorer.DEFAULT_THRESHOLD) colors.onPrimary else colors.onSurfaceVariant)
+                if (c.coverUnavailable) Chip(NO_COVER_LABEL, colors.surfaceContainerHighest, colors.onSurfaceVariant)
                 durationDelta(songDurationMs, c.durationMs)?.let { Chip(it, colors.secondaryContainer, colors.onSecondaryContainer) }
                 Chip(sourceLabel(c.source), colors.tertiaryContainer, colors.onTertiaryContainer)
             }
@@ -334,8 +335,8 @@ private fun DiffRowItem(row: DiffRow, checked: Boolean, currentCover: String?, p
     val box by animateColorAsState(if (checked) colors.primary else colors.surfaceContainerHighest, label = "diffCheck")
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceContainerHigh)
-            .graphicsLayer { alpha = if (row.locked) 0.6f else 1f }
-            .then(if (row.locked) Modifier else Modifier.bounceClickable(onToggle)).padding(12.dp),
+            .graphicsLayer { alpha = if (row.locked || row.unavailable) 0.6f else 1f }
+            .then(if (row.locked || row.unavailable) Modifier else Modifier.bounceClickable(onToggle)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(26.dp).clip(RoundedCornerShape(9.dp)).background(box), contentAlignment = Alignment.Center) {
@@ -348,7 +349,8 @@ private fun DiffRowItem(row: DiffRow, checked: Boolean, currentCover: String?, p
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     ArtworkImage(currentCover, Modifier.size(44.dp), RoundedCornerShape(10.dp))
                     Text("  →  ", style = MaterialTheme.typography.titleMedium, color = colors.primary)
-                    CandidateCover(previewCover, row.candidate, Modifier.size(44.dp), RoundedCornerShape(10.dp))
+                    if (row.unavailable) Text(NO_COVER_LABEL, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+                    else CandidateCover(previewCover, row.candidate, Modifier.size(44.dp), RoundedCornerShape(10.dp))
                 }
             } else {
                 if (row.current.isNotBlank()) Text(row.current, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough, maxLines = 1, overflow = TextOverflow.Ellipsis)

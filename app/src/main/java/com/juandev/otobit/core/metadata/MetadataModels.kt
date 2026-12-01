@@ -28,6 +28,8 @@ data class MetadataCandidate(
     val durationMs: Long? = null,
     val coverUrl: String? = null,
     val coverUrlLarge: String? = null,
+    /** True once the Cover Art Archive was asked and has no front cover for this release or its group. */
+    val coverUnavailable: Boolean = false,
     val source: String = "musicbrainz",
     val ids: MetadataIds = MetadataIds(),
     val score: Double = 0.0,

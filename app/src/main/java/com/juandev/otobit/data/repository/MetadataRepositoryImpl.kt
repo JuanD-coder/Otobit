@@ -43,6 +43,14 @@ class MetadataRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) { deleteCovers(coversDir, songId, keep = null) }
     }
 
+    override suspend fun clearCover(songId: Long) {
+        writes.withLock {
+            val old = dao.get(songId)?.toOverlay() ?: return@withLock
+            dao.upsert(old.copy(coverPath = null, lockedFields = old.lockedFields - MetadataField.COVER, updatedAt = System.currentTimeMillis()).toEntity())
+        }
+        withContext(Dispatchers.IO) { deleteCovers(coversDir, songId, keep = null) }
+    }
+
     override suspend fun setLockedFields(songId: Long, locked: Set<MetadataField>) {
         writes.withLock {
             val old = dao.get(songId)?.toOverlay() ?: MetadataOverlay(songId)

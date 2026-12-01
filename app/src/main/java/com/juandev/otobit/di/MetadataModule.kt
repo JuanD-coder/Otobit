@@ -17,6 +17,9 @@ abstract class MetadataModule {
     abstract fun bindMetadataSearchRepository(impl: MetadataSearchRepositoryImpl): MetadataSearchRepository
 
     @Binds
+    abstract fun bindCoverCatalog(impl: com.juandev.otobit.data.repository.CoverCatalogImpl): com.juandev.otobit.domain.repository.CoverCatalog
+
+    @Binds
     abstract fun bindCoverDownloader(impl: com.juandev.otobit.data.remote.OkHttpCoverDownloader): com.juandev.otobit.domain.repository.CoverDownloader
 
     @Binds

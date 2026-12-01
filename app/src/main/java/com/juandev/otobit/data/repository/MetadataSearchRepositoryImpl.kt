@@ -7,9 +7,16 @@ import com.juandev.otobit.core.metadata.needsFallback
 import com.juandev.otobit.core.metadata.queryFrom
 import com.juandev.otobit.core.metadata.toCandidate
 import com.juandev.otobit.core.metadata.toCandidates
+import com.juandev.otobit.core.metadata.preferAvailableCovers
+import com.juandev.otobit.data.remote.CoverArtChecker
 import com.juandev.otobit.data.remote.DeezerClient
 import com.juandev.otobit.data.remote.MusicBrainzClient
 import com.juandev.otobit.domain.repository.MetadataSearchRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
 import javax.inject.Inject
 
@@ -17,6 +24,7 @@ import javax.inject.Inject
 class MetadataSearchRepositoryImpl @Inject constructor(
     private val musicBrainz: MusicBrainzClient,
     private val deezer: DeezerClient,
+    private val coverArt: CoverArtChecker,
 ) : MetadataSearchRepository {
 
     override suspend fun search(title: String, artist: String?, album: String?, durationMs: Long?): List<MetadataCandidate> {
@@ -29,7 +37,7 @@ class MetadataSearchRepositoryImpl @Inject constructor(
             mbFailure = e
             emptyList()
         }
-        if (!needsFallback(primary)) return primary
+        if (!needsFallback(primary)) return withCovers(primary)
         val fallback = try {
             deezerCandidates(query.title, query.artist, query)
         } catch (e: IOException) {
@@ -37,7 +45,14 @@ class MetadataSearchRepositoryImpl @Inject constructor(
             if (mbFailure != null) throw mbFailure
             emptyList()
         }
-        return mergeFallback(primary, fallback)
+        return withCovers(mergeFallback(primary, fallback))
+    }
+
+    /** Candidates whose cover really exists (the release group's when the release has none), best match among ties first. */
+    private suspend fun withCovers(ranked: List<MetadataCandidate>): List<MetadataCandidate> {
+        val permits = Semaphore(CAA_PARALLEL)
+        val resolved = coroutineScope { ranked.map { async { permits.withPermit { coverArt.resolve(it) } } }.awaitAll() }
+        return preferAvailableCovers(resolved)
     }
 
     /** Scored Deezer candidates; the release year (one more request each) is looked up for the best two only. */
@@ -53,5 +68,6 @@ class MetadataSearchRepositoryImpl @Inject constructor(
 
     private companion object {
         const val YEAR_LOOKUPS = 2
+        const val CAA_PARALLEL = 4
     }
 }

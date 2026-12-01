@@ -117,7 +117,7 @@ fun MetadataEditorScreen(
                 Header(
                     cover = state.cover, artist = form.current.artist, artistImage = artistImage,
                     fileName = state.song?.displayName.orEmpty(),
-                    onChangeCover = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onChangeCover = viewModel::openPicker,
                 )
                 FilledTonalButton(
                     onClick = { searching = true; if (state.search is SearchState.Idle) viewModel.search() },
@@ -155,6 +155,15 @@ fun MetadataEditorScreen(
         OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
     }
 
+    state.picker?.let { p ->
+        CoverPickerSheet(
+            picker = p, hasOverride = state.hasCoverOverride,
+            onDismiss = viewModel::closePicker,
+            onGallery = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onUseFile = viewModel::useFileCover, onPreview = viewModel::previewCover,
+            onWholeAlbum = viewModel::setWholeAlbum, onApply = viewModel::applyPickedCover, onRetry = viewModel::retryPicker,
+        )
+    }
     if (searching) {
         MetadataSearchSheet(
             state = state, artistImage = artistImage,

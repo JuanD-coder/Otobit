@@ -10,7 +10,10 @@ import com.juandev.otobit.domain.model.MetadataField.TITLE
 import com.juandev.otobit.domain.model.MetadataField.YEAR
 import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.core.metadata.CoverOption
+import com.juandev.otobit.presentation.screens.metadata.CoverTiles
 import com.juandev.otobit.presentation.screens.metadata.COVER_DOWNLOAD_ERROR
+import com.juandev.otobit.presentation.screens.metadata.defaultChecked
 import com.juandev.otobit.presentation.screens.metadata.FieldSource
 import com.juandev.otobit.presentation.screens.metadata.MetadataEditorViewModel
 import com.juandev.otobit.presentation.screens.metadata.SearchState
@@ -57,11 +60,13 @@ class MetadataEditorTest {
     private val metadata = FakeMetadataRepository()
     private val search = FakeMetadataSearchRepository()
     private val covers = FakeCoverDownloader()
+    private val catalog = FakeCoverCatalog()
+    private val songsRepo = FakeSongRepository()
 
-    private fun vm(overlay: MetadataOverlay? = null): MetadataEditorViewModel {
-        val songs = FakeSongRepository().apply { stored.value = listOf(file) }
+    private fun vm(overlay: MetadataOverlay? = null, album: List<SongData> = emptyList(), base: SongData = file): MetadataEditorViewModel {
+        val songs = songsRepo.apply { stored.value = listOf(base) + album }
         overlay?.let { metadata.overlays.value = mapOf(it.songId to it) }
-        return MetadataEditorViewModel(SavedStateHandle(mapOf("songId" to 5L)), songs, metadata, search, covers) { flowOf(null) }
+        return MetadataEditorViewModel(SavedStateHandle(mapOf("songId" to 5L)), songs, metadata, search, covers, catalog) { flowOf(null) }
     }
 
     @Test
@@ -235,6 +240,169 @@ class MetadataEditorTest {
         assertTrue(isBestMatch(listOf(candidate, same), candidate))
         assertFalse(isBestMatch(listOf(candidate, same), same))
         assertFalse(isBestMatch(listOf(candidate.copy(score = MatchScorer.DEFAULT_THRESHOLD - 1)), candidate.copy(score = MatchScorer.DEFAULT_THRESHOLD - 1)))
+    }
+
+    // --- cover picker ---------------------------------------------------------------------------
+
+    private val option = CoverOption("https://c/500", "https://c/1200", "caa", 1200, "Album")
+    private val other = CoverOption("https://d/big", "https://d/xl", "deezer", 1000, "Other")
+    private val sibling = file.copy(id = 6, albumId = 3, displayName = "b.mp3", data = "/m/b.mp3", uri = "content://6")
+    private val inAlbum = file.copy(albumId = 3)
+
+    private fun pickerVm() = vm(album = listOf(sibling), base = inAlbum)
+
+    @Test
+    fun picker_states_loading_tiles_empty_offline() {
+        val v = vm()
+        val gate = CompletableDeferred<Unit>().also { catalog.gate = it }
+        catalog.result = listOf(option, other)
+        search.result = listOf(candidate)
+        v.openPicker()
+        assertEquals(CoverTiles.Loading, v.state.value.picker!!.tiles)
+        gate.complete(Unit)
+        assertEquals(CoverTiles.Ready(listOf(option, other)), v.state.value.picker!!.tiles)
+        assertEquals(listOf(candidate), catalog.calls.single()[0])
+        assertEquals(listOf<Any?>("Koibito", "Tokyo", "Old album"), catalog.calls.single().drop(1))
+
+        catalog.result = emptyList()
+        v.openPicker()
+        assertEquals(CoverTiles.Empty, v.state.value.picker!!.tiles)
+
+        catalog.error = IOException("offline"); search.error = IOException("offline")
+        v.openPicker()
+        assertEquals(CoverTiles.Offline, v.state.value.picker!!.tiles)
+
+        v.closePicker()
+        assertNull(v.state.value.picker)
+    }
+
+    @Test
+    fun picker_reusesTheCandidatesOfTheSearchInsteadOfSearchingAgain() {
+        val v = vm()
+        search.result = listOf(candidate)
+        v.search()
+        catalog.result = listOf(option)
+        v.openPicker()
+        assertEquals(1, search.queries.size)
+        assertEquals(listOf(candidate), catalog.calls.single()[0])
+    }
+
+    @Test
+    fun picker_aFailedSearchStillShowsTheOnlineCovers() {
+        val v = vm()
+        search.error = IOException("offline")
+        catalog.result = listOf(other)
+        v.openPicker()
+        assertEquals(CoverTiles.Ready(listOf(other)), v.state.value.picker!!.tiles)
+        assertTrue(catalog.calls.single()[0] == emptyList<MetadataCandidate>())
+    }
+
+    @Test
+    fun picker_wholeAlbumIsOnlyDefaultWhenTheAlbumHasOtherSongs() {
+        val alone = vm()
+        alone.openPicker()
+        assertEquals(1, alone.state.value.picker!!.albumSongs)
+        assertFalse(alone.state.value.picker!!.wholeAlbum)
+
+        val album = pickerVm()
+        album.openPicker()
+        assertEquals(2, album.state.value.picker!!.albumSongs)
+        assertTrue(album.state.value.picker!!.wholeAlbum)
+        album.setWholeAlbum(false)
+        assertFalse(album.state.value.picker!!.wholeAlbum)
+    }
+
+    @Test
+    fun applyCover_wholeAlbum_downloadsOnce_andSetsItOnEverySongOfTheAlbum() {
+        val v = pickerVm()
+        v.openPicker()
+        v.previewCover(option)
+        v.applyPickedCover()
+
+        assertEquals(listOf("https://c/1200"), covers.urls)
+        assertEquals(listOf(5L, 6L), metadata.covers.map { it.first })
+        assertEquals(1, metadata.covers.map { it.second }.distinct().size)
+        assertNull(v.state.value.picker)
+        assertEquals("/covers/5-1.jpg", v.state.value.cover)
+        assertTrue(COVER in metadata.overlays.value.getValue(5).lockedFields)
+    }
+
+    @Test
+    fun applyCover_singleSong_onlyTouchesThatSong_andFallsBackToTheSmallUrl() {
+        val v = pickerVm()
+        v.openPicker()
+        v.setWholeAlbum(false)
+        covers.failUrls = setOf("https://c/1200")
+        v.previewCover(option)
+        v.applyPickedCover()
+
+        assertEquals(listOf("https://c/1200", "https://c/500"), covers.urls)
+        assertEquals(listOf(5L), metadata.covers.map { it.first })
+    }
+
+    @Test
+    fun applyCover_downloadFailure_keepsThePickerOpen_andTellsTheUser() {
+        val v = vm()
+        covers.failAll = true
+        val messages = mutableListOf<String>()
+        val job = kotlinx.coroutines.CoroutineScope(UnconfinedTestDispatcher()).launchCollect(v, messages)
+        v.openPicker(); v.previewCover(option)
+        v.applyPickedCover()
+        job.cancel()
+
+        assertEquals(listOf(COVER_DOWNLOAD_ERROR), messages)
+        assertTrue(metadata.covers.isEmpty())
+        assertNotNull(v.state.value.picker)
+        assertFalse(v.state.value.picker!!.applying)
+    }
+
+    @Test
+    fun galleryCover_followsTheAlbumToggle_andClosesThePicker() {
+        val v = pickerVm()
+        v.openPicker()
+        v.setCover(java.io.File.createTempFile("gal", ".img"))
+        assertEquals(listOf(5L, 6L), metadata.covers.map { it.first })
+        assertNull(v.state.value.picker)
+
+        metadata.covers.clear()
+        v.setCover(java.io.File.createTempFile("gal", ".img")) // picker closed: just this song
+        assertEquals(listOf(5L), metadata.covers.map { it.first })
+    }
+
+    @Test
+    fun useFileCover_clearsOnlyThisSongsOverride_andShowsTheFilesCoverAgain() {
+        // The library already applies the overlay, so a song opened with an override reports it as its artwork.
+        val v = vm(MetadataOverlay(5, title = "Mine", coverPath = "/covers/5-1.jpg", lockedFields = setOf(TITLE, COVER)), base = file.copy(artworkImgUri = "/covers/5-1.jpg"))
+        assertTrue(v.state.value.hasCoverOverride)
+        assertEquals("/covers/5-1.jpg", v.state.value.cover)
+        v.openPicker()
+
+        songsRepo.stored.value = listOf(file) // what the library reports once the override is gone
+        v.useFileCover()
+
+        assertEquals(listOf(5L), metadata.clears)
+        assertEquals("content://art/5", v.state.value.cover)
+        assertFalse(v.state.value.hasCoverOverride)
+        assertEquals(setOf(TITLE), v.state.value.form.locked)
+        assertNull(v.state.value.picker)
+    }
+
+    @Test
+    fun aCandidateWithoutACover_showsADisabledUncheckedCoverRow() {
+        val v = vm()
+        val none = candidate.copy(coverUrl = null, coverUrlLarge = null, coverUnavailable = true)
+        v.select(none)
+        val row = v.state.value.diff.single { it.field == COVER }
+        assertTrue(row.unavailable)
+        assertEquals("No cover", row.candidate)
+        assertTrue(COVER !in v.state.value.checked)
+        v.toggleChecked(COVER)
+        assertTrue(COVER !in v.state.value.checked)
+        assertTrue(COVER !in defaultChecked(v.state.value.diff))
+
+        v.apply(all = true)
+        assertTrue(covers.urls.isEmpty())
+        assertEquals("恋人と雨雲", v.state.value.form.current.title)
     }
 
     private fun kotlinx.coroutines.CoroutineScope.launchCollect(v: MetadataEditorViewModel, into: MutableList<String>) =

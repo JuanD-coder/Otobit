@@ -9,6 +9,8 @@ import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.repository.ArtistImageSource
+import com.juandev.otobit.core.metadata.CoverOption
+import com.juandev.otobit.domain.repository.CoverCatalog
 import com.juandev.otobit.domain.repository.CoverDownloader
 import com.juandev.otobit.domain.repository.MetadataRepository
 import com.juandev.otobit.domain.repository.MetadataSearchRepository
@@ -39,6 +41,8 @@ import javax.inject.Inject
 const val COVER_DOWNLOAD_ERROR = "Couldn't download the cover"
 const val SAVED_MESSAGE = "Saved"
 const val APPLIED_MESSAGE = "Metadata applied"
+const val COVER_APPLIED_MESSAGE = "Cover applied"
+const val FILE_COVER_MESSAGE = "Back to the file's cover"
 const val RESET_MESSAGE = "Back to the file's tags"
 
 data class EditorUiState(
@@ -51,6 +55,9 @@ data class EditorUiState(
     val selected: MetadataCandidate? = null,
     val checked: Set<MetadataField> = emptySet(),
     val applying: Boolean = false,
+    val picker: PickerState? = null,
+    /** The song has its own cover (overlay) over the file's. */
+    val hasCoverOverride: Boolean = false,
 ) {
     val diff: List<DiffRow> get() = selected?.let { candidateDiff(form, it) }.orEmpty()
 }
@@ -66,6 +73,7 @@ class MetadataEditorViewModel @Inject constructor(
     private val metadata: MetadataRepository,
     private val searchRepository: MetadataSearchRepository,
     private val covers: CoverDownloader,
+    private val catalog: CoverCatalog,
     artistImages: ArtistImageSource,
 ) : ViewModel() {
 
@@ -81,6 +89,7 @@ class MetadataEditorViewModel @Inject constructor(
     private var baseCover: String? = null
     private var coverOverride: String? = null
     private var searchJob: Job? = null
+    private var pickerJob: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val artistImage: StateFlow<String?> = _state.map { it.form.current.artist.trim() }.distinctUntilChanged()
@@ -98,6 +107,7 @@ class MetadataEditorViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         cover = coverOverride ?: baseCover,
+                        hasCoverOverride = coverOverride != null,
                         form = it.form.copy(locked = it.form.locked.withCover(), savedLocked = it.form.savedLocked.withCover()),
                     )
                 }
@@ -229,17 +239,147 @@ class MetadataEditorViewModel @Inject constructor(
         }
     }
 
-    /** A cover picked from the gallery, already copied to [file] (deleted afterwards). */
+    /** A cover picked from the gallery, already copied to [file] (deleted afterwards). Follows the picker's album toggle. */
     fun setCover(file: File) {
+        val whole = _state.value.picker?.wholeAlbum == true
         viewModelScope.launch {
             try {
-                metadata.setCoverFromFile(songId, file)
+                val stored = storeCover(file, whole)
+                if (stored.first == 0) _messages.trySend(IMAGE_ERROR_MESSAGE) else _messages.trySend(coverMessage(stored))
+                if (stored.first > 0) closePicker()
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
+    /** Copies [file] as the cover of this song, or of every song of its album; returns (stored, wanted). */
+    private suspend fun storeCover(file: File, wholeAlbum: Boolean): Pair<Int, Int> {
+        val ids = if (wholeAlbum) albumSongIds() else listOf(songId)
+        var stored = 0
+        for (id in ids) {
+            try {
+                metadata.setCoverFromFile(id, file)
+                stored++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { /* keep going: one song failing must not leave the rest uncovered */ }
+        }
+        return stored to ids.size
+    }
+
+    private fun coverMessage(stored: Pair<Int, Int>) = when {
+        stored.second == 1 -> COVER_APPLIED_MESSAGE
+        stored.first == stored.second -> "Cover applied to ${stored.first} songs"
+        else -> "Cover applied to ${stored.first} of ${stored.second} songs"
+    }
+
+    /** This song plus the other songs of its album (the song alone without an album). */
+    private suspend fun albumSongIds(): List<Long> {
+        val song = _state.value.song ?: return listOf(songId)
+        if (song.albumId == 0L) return listOf(songId)
+        return (listOf(songId) + songs.observeSongsByAlbum(song.albumId).first().map { it.id }).distinct()
+    }
+
+    // --- cover picker -----------------------------------------------------------------------------
+
+    fun openPicker() {
+        if (_state.value.song == null) return
+        pickerJob?.cancel()
+        _state.update { it.copy(picker = PickerState()) }
+        pickerJob = viewModelScope.launch {
+            val ids = albumSongIds()
+            _state.update { it.copy(picker = it.picker?.copy(albumSongs = ids.size, wholeAlbum = ids.size > 1)) }
+            loadTiles()
+        }
+    }
+
+    fun retryPicker() {
+        pickerJob?.cancel()
+        _state.update { s -> s.copy(picker = s.picker?.copy(tiles = CoverTiles.Loading)) }
+        pickerJob = viewModelScope.launch { loadTiles() }
+    }
+
+    /** The current search's candidates when there are some; otherwise a search of its own (a failure leaves none). */
+    private suspend fun loadTiles() {
+        val s = _state.value
+        val title = s.form.current.title.trim()
+        val artist = s.form.current.artist.trim().ifEmpty { null }
+        val album = s.form.current.album.trim().ifEmpty { null }
+        var failed = false
+        val candidates = (s.search as? SearchState.Results)?.candidates ?: try {
+            searchRepository.search(title, artist, album, s.song?.duration?.toLong())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            failed = true
+            emptyList()
+        }
+        val options = try {
+            catalog.options(candidates, title, artist, album)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            failed = true
+            emptyList<CoverOption>()
+        }
+        val tiles = when {
+            options.isNotEmpty() -> CoverTiles.Ready(options)
+            failed -> CoverTiles.Offline
+            else -> CoverTiles.Empty
+        }
+        _state.update { it.copy(picker = it.picker?.copy(tiles = tiles)) }
+    }
+
+    fun closePicker() {
+        pickerJob?.cancel()
+        _state.update { it.copy(picker = null) }
+    }
+
+    fun previewCover(option: CoverOption?) = _state.update { s -> s.copy(picker = s.picker?.copy(selected = option)) }
+
+    fun setWholeAlbum(on: Boolean) = _state.update { s -> s.copy(picker = s.picker?.copy(wholeAlbum = on)) }
+
+    /** Downloads the previewed cover once (largest size, else the thumbnail) and sets it; a failure keeps the picker open. */
+    fun applyPickedCover() {
+        val picker = _state.value.picker ?: return
+        val option = picker.selected ?: return
+        if (picker.applying) return
+        _state.update { it.copy(picker = it.picker?.copy(applying = true)) }
+        viewModelScope.launch {
+            var file: File? = null
+            try {
+                for (url in listOf(option.fullUrl, option.url).distinct()) {
+                    try { file = covers.download(url); break } catch (e: IOException) { /* try the smaller one */ }
+                }
+                if (file == null) { _messages.trySend(COVER_DOWNLOAD_ERROR); return@launch }
+                val stored = storeCover(file, picker.wholeAlbum)
+                if (stored.first == 0) { _messages.trySend(COVER_DOWNLOAD_ERROR); return@launch }
+                _messages.trySend(coverMessage(stored))
+                _state.update { it.copy(picker = null) }
+            } finally {
+                file?.delete()
+                _state.update { s -> s.copy(picker = s.picker?.copy(applying = false)) }
+            }
+        }
+    }
+
+    /** Removes only this song's cover override; the file's own cover shows again. */
+    fun useFileCover() {
+        viewModelScope.launch {
+            try {
+                metadata.clearCover(songId)
+                // The song loaded with the override on already carries it as its artwork: ask for the file's own again.
+                songs.getSongDataById(songId)?.let { fresh ->
+                    baseCover = fresh.artworkImgUri
+                    _state.update { it.copy(cover = coverOverride ?: baseCover) }
+                }
+                _state.update { it.copy(picker = null) }
+                _messages.trySend(FILE_COVER_MESSAGE)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.trySend(IMAGE_ERROR_MESSAGE)
-            } finally {
-                file.delete()
+                _messages.trySend("Couldn't change the cover")
             }
         }
     }

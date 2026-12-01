@@ -15,6 +15,9 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** A Deezer album search hit: [thumb] to show, [full] (cover_xl, else cover_big) to download. */
+data class DzAlbumCover(val title: String, val artist: String, val thumb: String, val full: String)
+
 /** The artist found on Deezer: [imageUrl] is null when Deezer only has its blank placeholder. */
 data class DeezerArtist(val id: Long, val imageUrl: String?)
 
@@ -41,6 +44,17 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
             .addQueryParameter("q", q).addQueryParameter("limit", "10").build()
         return decode(get(url.toString()), DzTrackPage.serializer()).data.map {
             DzTrack(it.id, it.title, it.duration, it.artist?.name.orEmpty(), it.album?.id ?: 0, it.album?.title.orEmpty(), it.album?.coverBig, it.album?.coverXl)
+        }
+    }
+
+    /** Albums matching a free-text [query]; hits whose cover is Deezer's blank placeholder are dropped. */
+    suspend fun searchAlbums(query: String): List<DzAlbumCover> {
+        val url = BASE.toHttpUrl().newBuilder().addPathSegments("search/album")
+            .addQueryParameter("q", query).addQueryParameter("limit", "6").build()
+        return decode(get(url.toString()), DzAlbumPage.serializer()).data.mapNotNull {
+            val xl = it.coverXl?.takeIf { u -> !u.contains("/cover//") }
+            val big = it.coverBig?.takeIf { u -> !u.contains("/cover//") }
+            if (xl == null && big == null) null else DzAlbumCover(it.title, it.artist?.name.orEmpty(), big ?: xl!!, xl ?: big!!)
         }
     }
 
@@ -93,6 +107,16 @@ private data class DzTrackDto(
     val duration: Long = 0,
     val artist: DzNameDto? = null,
     val album: DzAlbumRefDto? = null,
+)
+
+@Serializable private data class DzAlbumPage(val data: List<DzAlbumHitDto> = emptyList())
+
+@Serializable
+private data class DzAlbumHitDto(
+    val title: String = "",
+    val artist: DzNameDto? = null,
+    @SerialName("cover_big") val coverBig: String? = null,
+    @SerialName("cover_xl") val coverXl: String? = null,
 )
 
 @Serializable private data class DzNameDto(val name: String = "")

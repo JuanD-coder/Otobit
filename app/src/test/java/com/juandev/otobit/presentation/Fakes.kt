@@ -49,7 +49,7 @@ class FakeSongRepository(
     val albums = MutableStateFlow<List<Album>>(emptyList())
     override fun observeAlbums(): Flow<List<Album>> = albums
     override fun observeSongsByArtist(artist: String): Flow<List<SongData>> = MutableStateFlow(emptyList())
-    override fun observeSongsByAlbum(albumId: Long): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override fun observeSongsByAlbum(albumId: Long): Flow<List<SongData>> = stored.map { all -> all.filter { it.albumId == albumId } }
 }
 
 /** Records the commands it receives; tests drive [state] and [positionMs] directly. */
@@ -170,6 +170,7 @@ class FakeMetadataRepository : com.juandev.otobit.domain.repository.MetadataRepo
     val overlays = MutableStateFlow<Map<Long, com.juandev.otobit.domain.model.MetadataOverlay>>(emptyMap())
     val saves = mutableListOf<Pair<com.juandev.otobit.domain.model.MetadataOverlay, Boolean>>()
     val resets = mutableListOf<Long>()
+    val clears = mutableListOf<Long>()
     val covers = mutableListOf<Pair<Long, java.io.File>>()
     var failCover = false
 
@@ -179,6 +180,10 @@ class FakeMetadataRepository : com.juandev.otobit.domain.repository.MetadataRepo
         overlays.value += patch.songId to overlays.value[patch.songId].merged(patch, manual, now = 1L)
     }
     override suspend fun reset(songId: Long) { resets += songId; overlays.value -= songId }
+    override suspend fun clearCover(songId: Long) {
+        clears += songId
+        overlays.value[songId]?.let { overlays.value += songId to it.copy(coverPath = null, lockedFields = it.lockedFields - com.juandev.otobit.domain.model.MetadataField.COVER) }
+    }
     override suspend fun setLockedFields(songId: Long, locked: Set<com.juandev.otobit.domain.model.MetadataField>) {
         val old = overlays.value[songId] ?: com.juandev.otobit.domain.model.MetadataOverlay(songId)
         overlays.value += songId to old.copy(lockedFields = locked)
@@ -212,5 +217,20 @@ class FakeCoverDownloader : com.juandev.otobit.domain.repository.CoverDownloader
         urls += url
         if (failAll || url in failUrls) throw java.io.IOException("404")
         return java.io.File.createTempFile("cover", ".img")
+    }
+}
+
+class FakeCoverCatalog : com.juandev.otobit.domain.repository.CoverCatalog {
+    var result: List<com.juandev.otobit.core.metadata.CoverOption> = emptyList()
+    var error: Exception? = null
+    val calls = mutableListOf<List<Any?>>()
+    var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    override suspend fun options(
+        candidates: List<com.juandev.otobit.core.metadata.MetadataCandidate>, title: String, artist: String?, album: String?,
+    ): List<com.juandev.otobit.core.metadata.CoverOption> {
+        calls += listOf(candidates, title, artist, album)
+        gate?.await()
+        error?.let { throw it }
+        return result
     }
 }
