@@ -50,6 +50,19 @@ class MigrationAndGroupsTest {
     }
 
     @Test
+    fun migrate3To4_keepsPlaylists_andAddsAnEmptyLyricsCache() {
+        helper.createDatabase(DB, 3).apply {
+            execSQL("INSERT INTO playlists (id, name, createdAt) VALUES (1, 'Night', 0)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 4, true)
+
+        db.query("SELECT name FROM playlists WHERE id = 1").use { c -> c.moveToFirst(); assertEquals("Night", c.getString(0)) }
+        db.query("SELECT COUNT(*) FROM lyrics").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+    }
+
+    @Test
     fun artistAndAlbumQueries_groupAndFilterTheLibrary() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), OtobitDatabase::class.java).build()
         val dao = db.songDao()

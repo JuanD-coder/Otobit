@@ -4,9 +4,12 @@ import android.content.Context
 import androidx.room.Room
 import com.juandev.otobit.data.local.datastore.AppSettingsLocalDataSource
 import com.juandev.otobit.data.local.db.OtobitDatabase
+import com.juandev.otobit.data.local.db.LyricsDao
 import com.juandev.otobit.data.local.db.PlaylistDao
 import com.juandev.otobit.data.local.db.SongDao
 import dagger.Module
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -33,5 +36,15 @@ object DataStorageModule {
 
     @Provides
     fun providePlaylistDao(database: OtobitDatabase): PlaylistDao = database.playlistDao()
+
+    @Provides
+    fun provideLyricsDao(database: OtobitDatabase): LyricsDao = database.lyricsDao()
+
+    @Provides
+    @Singleton
+    fun provideOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
 
 }
