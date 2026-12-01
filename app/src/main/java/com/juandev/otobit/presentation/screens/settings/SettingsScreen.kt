@@ -122,6 +122,7 @@ fun SettingsScreen(
                         Column(Modifier.padding(start = 16.dp)) {
                             Text("Otobit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("Version $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Icons: Phosphor Icons (MIT)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

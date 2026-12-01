@@ -35,7 +35,7 @@ class CollectionViewModel @Inject constructor(
     /** Shown when the list is empty; history-style lists explain how they fill up. */
     val emptyMessage: String = when (route.kind) {
         SongCollection.RECENT, SongCollection.MOST_PLAYED, SongCollection.FORGOTTEN -> "Play some songs to see them here."
-        SongCollection.FAVORITES -> "Tap the heart on a song to add it here."
+        SongCollection.FAVORITES -> "Tap the star on a song to add it here."
         else -> "No songs here yet."
     }
     val isPlaylist: Boolean = playlistId != null

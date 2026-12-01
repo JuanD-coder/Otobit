@@ -59,7 +59,7 @@ import com.juandev.otobit.presentation.ui.components.bounceClickable
 private data class AutoPlaylist(val kind: String, val title: String, val seed: Int, val icon: Int)
 
 private val autoPlaylists = listOf(
-    AutoPlaylist(SongCollection.FAVORITES, "Liked", 14, R.drawable.ic_chunky_favorite),
+    AutoPlaylist(SongCollection.FAVORITES, "Starred", 14, R.drawable.ic_chunky_favorite),
     AutoPlaylist(SongCollection.MOST_PLAYED, "Most played", 18, R.drawable.ic_chunky_top),
     AutoPlaylist(SongCollection.RECENT_ADDED, "Recently added", 24, R.drawable.ic_chunky_songs),
     AutoPlaylist(SongCollection.RECENT, "History", 10, R.drawable.ic_chunky_history),
