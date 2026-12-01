@@ -1,7 +1,5 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,36 +8,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.BottomAppBar
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.rememberSliderState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -47,105 +37,73 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.rememberAsyncImagePainter
 import com.juandev.otobit.R
+import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
-import kotlin.math.floor
-
-@Preview(showSystemUi = true)
-@Composable
-fun HomeScreenPrev() {
-    OtobitTheme {
-        AllSongsScreenContent(
-            progress = 50f,
-            onProgress = {},
-            isSongPlaying = false,
-            songList = listOf(
-                SongData(0L, "Title One", "Said", "Title One", "", 0, "", null),
-                SongData(0L, "Title two", "Unknown", "Title two", "", 0, "", null),
-            ),
-            currentPlayingSong = SongData(
-                0L,
-                "Title One",
-                "Unknown",
-                "Title two",
-                "",
-                0,
-                "",
-                null
-            ),
-            onStart = {},
-            onItemClick = {},
-            onNext = {}
-        )
-    }
-}
 
 @Composable
 fun AllSongsScreen(
     viewModel: AllSongsViewModel = hiltViewModel(),
     onSongClicked: (songId: Long) -> Unit
 ) {
-
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     AllSongsScreenContent(
-        progress = uiState.progress,
-        onProgress = { viewModel.onUIEvents(UIEventsListSongs.SeekToProgress(it)) },
-        isSongPlaying = uiState.isPlaying,
-        currentPlayingSong = uiState.currentSelectedSong,
-        songList = uiState.songsList,
-        onStart = {
-            viewModel.onUIEvents(UIEventsListSongs.PlayPause)
-        },
+        state = uiState,
         onItemClick = { songId ->
             viewModel.onUIEvents(UIEventsListSongs.SongSelected(songId))
             onSongClicked(songId)
         },
-        onNext = {
-            viewModel.onUIEvents(UIEventsListSongs.SeekToNext)
-        }
+        onShuffleAll = { viewModel.onUIEvents(UIEventsListSongs.ShuffleAll) },
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AllSongsScreenContent(
-    progress: Float,
-    onProgress: (Float) -> Unit,
-    isSongPlaying: Boolean,
-    currentPlayingSong: SongData,
-    songList: List<SongData>,
-    onStart: () -> Unit,
+    state: AllSongsScreenUiState,
     onItemClick: (Long) -> Unit,
-    onNext: () -> Unit
+    onShuffleAll: () -> Unit,
 ) {
-    Scaffold(
-        bottomBar = {
-            BottomBarPlayer(
-                progress = progress,
-                onProgress = onProgress,
-                song = currentPlayingSong,
-                isSongPlaying = isSongPlaying,
-                onStart = onStart,
-                onNext = onNext
-            )
+    val songs = state.songsList
+    when {
+        // An empty library shows why instead of an empty list; a cached library stays visible on errors.
+        songs.isEmpty() && state.loadState is ScreenLoadState.Error -> CenteredMessage(state.loadState.message.orEmpty())
+        songs.isEmpty() && state.loadState != ScreenLoadState.Ready -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+            CircularProgressIndicator()
         }
-    ) { paddingValues ->
-        LazyColumn(
-            contentPadding = paddingValues,
-            verticalArrangement = Arrangement.spacedBy((-20).dp)
-        ) {
-            itemsIndexed(
-                items = songList,
-                //key = { _, song -> song.id }
-            ) { _, song ->
+        else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = "${songs.size} songs",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    FilledTonalButton(onClick = onShuffleAll) {
+                        Icon(painterResource(R.drawable.shuffle), contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Shuffle")
+                    }
+                }
+            }
+            items(songs, key = { it.id }) { song ->
                 SongItem(
                     song = song,
                     onItemClick = { onItemClick(song.id) },
-                    isSelected = (song.id == currentPlayingSong.id)
+                    isSelected = song.id == state.currentSongId,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CenteredMessage(text: String) {
+    Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -159,10 +117,8 @@ fun SongItem(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(12.dp)
-            .clickable {
-                onItemClick()
-            },
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .clickable { onItemClick() },
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
         )
@@ -182,198 +138,47 @@ fun SongItem(
                     .size(50.dp)
                     .clip(CardDefaults.shape)
                     .background(colorResource(R.color.colorBackground))
-
             )
-            Spacer(modifier = Modifier.size(8.dp))
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(8.dp),
+                    .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.Center
             ) {
-                Spacer(modifier = Modifier.size(4.dp))
                 Text(
                     text = song.title,
                     style = MaterialTheme.typography.titleMedium,
-                    overflow = TextOverflow.Clip,
+                    overflow = TextOverflow.Ellipsis,
                     maxLines = 1
                 )
-                Spacer(modifier = Modifier.size(4.dp))
-                Row {
-                    Text(
-                        text = song.artist + " -",
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip
-                    )
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text(
-                        text = timeStampToDuration(song.duration.toLong()),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip
-                    )
-                }
+                Text(
+                    text = "${song.artist} - ${formatDuration(song.duration.toLong())}",
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Icon(painter = painterResource(id = R.drawable.more_options), contentDescription = "More options")
             Spacer(modifier = Modifier.size(8.dp))
         }
-
     }
 }
 
+@Preview
 @Composable
-fun BottomBarPlayer(
-    progress: Float,
-    onProgress: (Float) -> Unit,
-    song: SongData,
-    isSongPlaying: Boolean,
-    onStart: () -> Unit,
-    onNext: () -> Unit
-) {
-    BottomAppBar(
-        content = {
-            Column(
-                modifier = Modifier.padding(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        painter = rememberAsyncImagePainter(
-                            model = song.artworkImgUri,
-                            error = painterResource(id = R.drawable.ic_music_note)
-                        ),
-                        contentDescription = "Album Art",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CardDefaults.shape)
-                            .background(colorResource(R.color.colorBackground))
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    ArtistInfo(
-                        song = song,
-                        modifier = Modifier.weight(1f),
-                    )
-                    MediaPlayerController(
-                        isSongPlaying = isSongPlaying,
-                        onStart = onStart,
-                        onNext = onNext
-                    )
-                    val sliderState = rememberSliderState(trackRange = 0f..100f)
-                    SideEffect { sliderState.value = progress }
-                    Slider(
-                        state = sliderState,
-                        onValueChange = { onProgress(it) }
-                    )
-
-                }
-            }
-        }
-    )
-}
-
-@Composable
-fun ArtistInfo(song: SongData, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column {
-            Text(
-                text = song.title,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleLarge,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.weight(1f),
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.size(4.dp))
-            Text(
-                text = song.artist,
-                fontWeight = FontWeight.Normal,
-                style = MaterialTheme.typography.bodySmall,
-                overflow = TextOverflow.Clip,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-fun PlayerIconItem(
-    modifier: Modifier = Modifier,
-    icon: Painter,
-    borderStroke: BorderStroke? = null,
-    backgroundColor: Color = Color.Transparent,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = CircleShape,
-        border = borderStroke,
-        modifier = modifier
-            .clip(CircleShape)
-            .clickable {
-                onClick()
-            },
-        contentColor = color,
-        color = backgroundColor
-    ) {
-        Box(
-            modifier = Modifier.padding(4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = icon,
-                contentDescription = null
-            )
-        }
-    }
-}
-
-@Composable
-fun MediaPlayerController(
-    isSongPlaying: Boolean,
-    onStart: () -> Unit,
-    onNext: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .height(56.dp)
-            .padding(4.dp)
-    ) {
-        PlayerIconItem(
-            icon = if (isSongPlaying)
-                painterResource(id = R.drawable.ic_pause_circle)
-            else
-                painterResource(id = R.drawable.ic_play_circle)
-        ) {
-            onStart()
-        }
-        Spacer(modifier = Modifier.size(8.dp))
-        Icon(
-            painter = painterResource(id = R.drawable.skip_next),
-            modifier = Modifier.clickable {
-                onNext()
-            },
-            contentDescription = null
+private fun AllSongsPreview() {
+    OtobitTheme {
+        AllSongsScreenContent(
+            state = AllSongsScreenUiState(
+                loadState = ScreenLoadState.Ready,
+                songsList = listOf(
+                    SongData(1L, "Title One", "Said", "Title One", "", 200_000, "", null),
+                    SongData(2L, "Title two", "Unknown", "Title two", "", 180_000, "", null),
+                ),
+                currentSongId = 1L,
+            ),
+            onItemClick = {},
+            onShuffleAll = {},
         )
     }
-}
-
-private fun timeStampToDuration(position: Long): String {
-    val totalSecond = floor(position / 1E3).toInt()
-    val minutes = totalSecond / 60
-    val remainingSeconds = totalSecond - (minutes * 60)
-    return if (position < 0)
-        "--:--"
-    else
-        "%d:%02d".format(minutes, remainingSeconds)
 }

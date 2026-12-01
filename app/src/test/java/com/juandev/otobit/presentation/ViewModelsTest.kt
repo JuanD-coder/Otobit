@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -60,18 +61,28 @@ class ViewModelsTest {
     }
 
     @Test
-    fun allSongs_songSelected_playsWholeLibraryFromThatSong_andSeekUsesPercent() = runTest(UnconfinedTestDispatcher()) {
+    fun allSongs_songSelected_playsWholeLibraryFromThatSong_keepingShuffleMode_andMarksCurrent() = runTest(UnconfinedTestDispatcher()) {
         val player = FakeMusicPlayer()
         val vm = AllSongsViewModel(player, FakeSongRepository(mediaStore = listOf(song(1), song(2), song(3))))
         backgroundScope.launch { vm.uiState.collect {} }
-        player.state.value = PlaybackState(currentSongId = 2, durationMs = 60_000)
+        player.state.value = PlaybackState(currentSongId = 2)
 
         vm.onUIEvents(UIEventsListSongs.SongSelected(2))
-        vm.onUIEvents(UIEventsListSongs.SeekToProgress(50f))
 
-        assertEquals(listOf("playSongs([1, 2, 3], 2, null)", "seekTo(30000)"), player.commands)
-        assertEquals(2L, vm.uiState.value.currentSelectedSong.id)
-        assertEquals(1, vm.uiState.value.currentPlayingIndex)
+        assertEquals(listOf("playSongs([1, 2, 3], 2, null)"), player.commands)
+        assertEquals(2L, vm.uiState.value.currentSongId)
+    }
+
+    @Test
+    fun allSongs_shuffleAll_playsWholeLibraryWithShuffleOn() = runTest(UnconfinedTestDispatcher()) {
+        val player = FakeMusicPlayer()
+        val vm = AllSongsViewModel(player, FakeSongRepository(mediaStore = listOf(song(1), song(2), song(3))))
+        backgroundScope.launch { vm.uiState.collect {} }
+
+        vm.onUIEvents(UIEventsListSongs.ShuffleAll)
+
+        assertEquals(1, player.commands.size)
+        assertTrue(player.commands.single(), Regex("""playSongs\(\[1, 2, 3], [123], true\)""").matches(player.commands.single()))
     }
 
     @Test

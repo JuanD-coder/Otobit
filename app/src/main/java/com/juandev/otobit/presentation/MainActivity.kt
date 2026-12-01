@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -14,10 +15,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.juandev.otobit.core.components.MiniPlayer
 import com.juandev.otobit.core.components.NavigationBar
 import com.juandev.otobit.core.navigation.NavItemList
 import com.juandev.otobit.core.navigation.NavigationWrapper
+import com.juandev.otobit.core.navigation.PlayerNow
 import com.juandev.otobit.core.player.PlayerConnection
+import com.juandev.otobit.presentation.screens.player.EMPTY_SONG_DATA
+import com.juandev.otobit.presentation.screens.player.PlayerViewModel
+import com.juandev.otobit.presentation.screens.player.UIEventsPlayer
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -64,14 +70,30 @@ fun BottomNavScreen() {
         itemRouteString == currentRouteString || navItem.route::class.qualifiedName == currentRouteString
     }
 
+    // Activity-scoped: the mini player follows playback on every library screen.
+    val playerViewModel: PlayerViewModel = hiltViewModel()
+    val playerState by playerViewModel.uiStatePlayer.collectAsStateWithLifecycle()
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
             currentNavItem?.let { activeNavItem ->
-                NavigationBar(
-                    navController = navController,
-                    currentNavItemRoute = activeNavItem.route
-                )
+                Column {
+                    if (playerState.currentSelectedSong.id != EMPTY_SONG_DATA.id) {
+                        MiniPlayer(
+                            song = playerState.currentSelectedSong,
+                            isPlaying = playerState.isPlaying,
+                            progress = playerState.progress,
+                            onOpen = { navController.navigate(PlayerNow) },
+                            onPlayPause = { playerViewModel.onUIEvents(UIEventsPlayer.PlayPause) },
+                            onNext = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToNext) },
+                        )
+                    }
+                    NavigationBar(
+                        navController = navController,
+                        currentNavItemRoute = activeNavItem.route
+                    )
+                }
             }
         }
     ) { innerPadding ->

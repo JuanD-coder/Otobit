@@ -2,11 +2,8 @@ package com.juandev.otobit.presentation.screens.allsongs
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.juandev.otobit.domain.player.MusicPlayer
-import com.juandev.otobit.core.player.formatDuration
-import com.juandev.otobit.core.player.positionForPercent
-import com.juandev.otobit.core.player.progressPercent
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,18 +26,12 @@ class AllSongsViewModel @Inject constructor(
     private val loadState = MutableStateFlow<ScreenLoadState>(ScreenLoadState.Initial)
 
     val uiState: StateFlow<AllSongsScreenUiState> = combine(
-        songs, loadState, player.state, player.positionMs
-    ) { songs, loadState, playback, position ->
+        songs, loadState, player.state
+    ) { songs, loadState, playback ->
         AllSongsScreenUiState(
             loadState = loadState,
-            duration = playback.durationMs,
-            currentPosition = position,
-            progress = progressPercent(position, playback.durationMs),
-            progressString = formatDuration(position),
-            isPlaying = playback.isPlaying,
-            currentSelectedSong = songs.find { it.id == playback.currentSongId } ?: EMPTY_SONG_DATA,
             songsList = songs,
-            currentPlayingIndex = songs.indexOfFirst { it.id == playback.currentSongId },
+            currentSongId = playback.currentSongId,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AllSongsScreenUiState())
 
@@ -50,11 +41,10 @@ class AllSongsViewModel @Inject constructor(
 
     fun onUIEvents(uiEvent: UIEventsListSongs) {
         when (uiEvent) {
-            UIEventsListSongs.PlayPause -> player.playPause()
-            UIEventsListSongs.SeekToNext -> player.next()
             is UIEventsListSongs.SongSelected -> player.playSongs(songs.value, uiEvent.songId)
-            is UIEventsListSongs.SeekToProgress ->
-                player.seekTo(positionForPercent(uiEvent.progress, uiState.value.duration))
+            UIEventsListSongs.ShuffleAll -> songs.value.randomOrNull()?.let {
+                player.playSongs(songs.value, it.id, shuffle = true)
+            }
         }
     }
 
@@ -73,27 +63,15 @@ class AllSongsViewModel @Inject constructor(
     }
 }
 
-private val EMPTY_SONG_DATA = SongData(
-    0L, "", "", "", "", 0, "", null
-)
-
 data class AllSongsScreenUiState(
     val loadState: ScreenLoadState = ScreenLoadState.Initial,
-    val duration: Long = 0L,
-    val currentPosition: Long = 0L,
-    val progress: Float = 0f, // 0..100
-    val progressString: String = "00:00",
-    val isPlaying: Boolean = false,
-    val currentSelectedSong: SongData = EMPTY_SONG_DATA,
     val songsList: List<SongData> = emptyList(),
-    val currentPlayingIndex: Int = -1
+    val currentSongId: Long? = null,
 )
 
 sealed class UIEventsListSongs {
-    data object PlayPause : UIEventsListSongs()
-    data object SeekToNext : UIEventsListSongs()
     data class SongSelected(val songId: Long) : UIEventsListSongs()
-    data class SeekToProgress(val progress: Float) : UIEventsListSongs() // 0..100
+    data object ShuffleAll : UIEventsListSongs()
 }
 
 sealed class ScreenLoadState {
