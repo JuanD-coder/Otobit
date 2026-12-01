@@ -5,7 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.domain.repository.PlaylistRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.juandev.otobit.presentation.ui.components.IMAGE_ERROR_MESSAGE
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -19,6 +24,10 @@ class PlaylistsViewModel @Inject constructor(
 
     val playlists: StateFlow<List<Playlist>> = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    /** One-off messages for the screen to show, e.g. when an image can't be used. */
+    val messages: Flow<String> = _messages.receiveAsFlow()
 
     fun create(name: String) {
         if (name.isBlank()) return
@@ -54,6 +63,14 @@ class PlaylistsViewModel @Inject constructor(
 
     /** Copies the picked image into app storage and uses it as the cover. */
     fun setImage(playlistId: Long, sourceUri: String) {
-        viewModelScope.launch { runCatching { playlistRepository.setCoverImage(playlistId, sourceUri) } }
+        viewModelScope.launch {
+            try {
+                playlistRepository.setCoverImage(playlistId, sourceUri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.trySend(IMAGE_ERROR_MESSAGE)
+            }
+        }
     }
 }

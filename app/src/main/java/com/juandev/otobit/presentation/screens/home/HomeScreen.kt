@@ -44,10 +44,12 @@ import com.juandev.otobit.R
 import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.model.UserProfile
 import com.juandev.otobit.presentation.ui.components.AlbumCard
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
 import com.juandev.otobit.presentation.ui.components.EmptyHint
+import com.juandev.otobit.presentation.ui.components.ProfileAvatar
 import com.juandev.otobit.presentation.ui.components.bounceClickable
 
 @Composable
@@ -63,6 +65,7 @@ fun HomeScreen(
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val forgotten by viewModel.forgotten.collectAsStateWithLifecycle()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
@@ -88,16 +91,16 @@ fun HomeScreen(
                 ChunkyIconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
             }
         }
-        item { WelcomeBanner(viewModel.greeting, (recentlyPlayed + recentlyAdded).mapNotNull { it.artworkImgUri }.distinct().take(4)) }
+        item { WelcomeBanner(viewModel.greeting, profile, onOpenSettings, (recentlyPlayed + recentlyAdded).mapNotNull { it.artworkImgUri }.distinct().take(4)) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                QuickAction("History", R.drawable.ic_chunky_queue, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) {
+                QuickAction("History", R.drawable.ic_chunky_history, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) {
                     onOpenCollection(SongCollection.RECENT, "History")
                 }
                 QuickAction("Liked", R.drawable.ic_chunky_favorite, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer) {
                     onOpenCollection(SongCollection.FAVORITES, "Liked songs")
                 }
-                QuickAction("Top played", R.drawable.ic_chunky_songs, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer) {
+                QuickAction("Top played", R.drawable.ic_chunky_top, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer) {
                     onOpenCollection(SongCollection.MOST_PLAYED, "Most played")
                 }
                 QuickAction("Shuffle", R.drawable.ic_chunky_shuffle, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, viewModel::shuffleAll)
@@ -157,7 +160,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun WelcomeBanner(greeting: String, artworks: List<String>) {
+private fun WelcomeBanner(greeting: String, profile: UserProfile, onAvatarClick: () -> Unit, artworks: List<String>) {
     Box(
         modifier = Modifier
             .padding(horizontal = 16.dp)
@@ -173,11 +176,9 @@ private fun WelcomeBanner(greeting: String, artworks: List<String>) {
         Row(Modifier.fillMaxSize().padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(greeting, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text("Welcome back", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(profile.welcomeTitle, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                Text("O", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
-            }
+            ProfileAvatar(profile, 56.dp, Modifier.bounceClickable(onAvatarClick))
         }
     }
 }

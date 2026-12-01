@@ -36,11 +36,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.juandev.otobit.R
@@ -108,7 +114,8 @@ fun QueueSheet(
                 state = listState,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxSize(),
+                // Rows scrolled partly past the header fade out instead of being cut off right under its edge.
+                modifier = Modifier.fillMaxSize().fadeTopEdge(24.dp),
             ) {
                 items(queue, key = { it.index }) { item ->
                     QueueRow(item, item.index == currentIndex, isPlaying, onPlay, onRemove)
@@ -149,6 +156,17 @@ fun QueueSheet(
         }
     }
 }
+
+private fun Modifier.fadeTopEdge(height: Dp): Modifier = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, endY = height.toPx()),
+            size = androidx.compose.ui.geometry.Size(size.width, height.toPx()),
+            blendMode = BlendMode.DstIn,
+        )
+    }
 
 @Composable
 private fun QueueRow(item: QueueItem, isCurrent: Boolean, isPlaying: Boolean, onPlay: (Int) -> Unit, onRemove: (Int) -> Unit) {

@@ -9,6 +9,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -57,5 +59,14 @@ class PlaylistsViewModelTest {
 
         vm.useCollage(1)
         assertEquals(null to null, repo.covers[1L])
+    }
+
+    @Test
+    fun failedCoverImage_reportsAMessage_andKeepsTheCover() = runTest {
+        val repo = FakePlaylistRepository().apply { failCoverImage = true }
+        val vm = PlaylistsViewModel(repo)
+        vm.setImage(1, "content://x")
+        assertEquals("Couldn't use that image", vm.messages.first())
+        assertEquals(null, repo.covers[1L])
     }
 }

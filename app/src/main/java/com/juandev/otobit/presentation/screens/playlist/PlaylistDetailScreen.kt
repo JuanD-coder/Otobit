@@ -57,6 +57,7 @@ import com.juandev.otobit.presentation.screens.allsongs.SongMenuItem
 import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
+import com.juandev.otobit.presentation.ui.components.OtobitMessageHost
 import com.juandev.otobit.presentation.ui.components.PlaylistCover
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -185,6 +186,7 @@ fun PlaylistDetailScreen(
                 }
             }
         }
+        OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
     }
 
     if (renaming) {

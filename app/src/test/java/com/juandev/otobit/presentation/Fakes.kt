@@ -9,6 +9,7 @@ import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.player.PlaybackState
+import com.juandev.otobit.domain.model.UserProfile
 import com.juandev.otobit.domain.repository.AppSettingsRepository
 import com.juandev.otobit.domain.repository.ListeningRepository
 import com.juandev.otobit.domain.repository.PlaylistRepository
@@ -80,6 +81,15 @@ class FakeAppSettingsRepository : AppSettingsRepository {
     val readingMode = MutableStateFlow(ReadingMode.ROMAJI)
     override fun getReadingMode(): Flow<ReadingMode> = readingMode
     override suspend fun setReadingMode(mode: ReadingMode) { readingMode.value = mode }
+    val profile = MutableStateFlow(UserProfile())
+    var failAvatar = false
+    override fun getProfile(): Flow<UserProfile> = profile
+    override suspend fun setProfileName(name: String) { profile.value = profile.value.copy(name = name.trim()) }
+    override suspend fun setAvatarImage(sourceUri: String) {
+        if (failAvatar) error("boom")
+        profile.value = profile.value.copy(avatarPath = "/profile/avatar.jpg")
+    }
+    override suspend fun removeAvatar() { profile.value = profile.value.copy(avatarPath = null) }
 }
 
 /** In-memory playlists: name -> song ids in order; [library] resolves ids for [observeSongs]. */
@@ -87,6 +97,7 @@ class FakePlaylistRepository(private val library: List<SongData> = emptyList()) 
     val playlists = MutableStateFlow<Map<Long, Pair<String, List<Long>>>>(emptyMap())
     /** Last cover set per playlist: (image path, pattern seed). */
     val covers = mutableMapOf<Long, Pair<String?, Int?>>()
+    var failCoverImage = false
     private var nextId = 1L
 
     override fun observePlaylists(): Flow<List<Playlist>> = playlists.map { all ->
@@ -107,7 +118,10 @@ class FakePlaylistRepository(private val library: List<SongData> = emptyList()) 
     override suspend fun setCover(playlistId: Long, coverUri: String?, coverPattern: Int?) {
         covers[playlistId] = coverUri to coverPattern
     }
-    override suspend fun setCoverImage(playlistId: Long, sourceUri: String) = setCover(playlistId, "/covers/$playlistId.jpg", null)
+    override suspend fun setCoverImage(playlistId: Long, sourceUri: String) {
+        if (failCoverImage) error("boom")
+        setCover(playlistId, "/covers/$playlistId.jpg", null)
+    }
     override suspend fun reorder(playlistId: Long, songIds: List<Long>) {
         val (name, _) = playlists.value.getValue(playlistId)
         playlists.value += playlistId to (name to songIds)

@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.model.UserProfile
 import com.juandev.otobit.domain.player.MusicPlayer
+import com.juandev.otobit.domain.repository.AppSettingsRepository
 import com.juandev.otobit.domain.repository.ListeningRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,18 +37,21 @@ class HomeViewModel(
     songRepository: SongRepository,
     listeningRepository: ListeningRepository,
     private val player: MusicPlayer,
+    settingsRepository: AppSettingsRepository,
     hourOfDay: () -> Int,
 ) : ViewModel() {
 
     @Inject
-    constructor(songRepository: SongRepository, listeningRepository: ListeningRepository, player: MusicPlayer) :
-        this(songRepository, listeningRepository, player, { LocalTime.now().hour })
+    constructor(songRepository: SongRepository, listeningRepository: ListeningRepository, player: MusicPlayer, settingsRepository: AppSettingsRepository) :
+        this(songRepository, listeningRepository, player, settingsRepository, { LocalTime.now().hour })
 
     private val timeOfDay = TimeOfDay.of(hourOfDay())
     val greeting: String = timeOfDay.greeting
     val mixTitle: String = timeOfDay.mixTitle
 
     private fun <T> kotlinx.coroutines.flow.Flow<T>.eagerly(initial: T) = stateIn(viewModelScope, SharingStarted.Eagerly, initial)
+
+    val profile: StateFlow<UserProfile> = settingsRepository.getProfile().eagerly(UserProfile())
 
     val albums: StateFlow<List<Album>> = songRepository.observeAlbums().eagerly(emptyList())
     val librarySongs: StateFlow<List<SongData>> = songRepository.observeSongs().eagerly(emptyList())

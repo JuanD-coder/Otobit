@@ -5,6 +5,7 @@ import com.juandev.otobit.presentation.screens.home.HomeViewModel
 import com.juandev.otobit.presentation.screens.home.TimeOfDay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -22,7 +23,8 @@ class HomeViewModelTest {
     private val songs = FakeSongRepository()
     private val listening = FakeListeningRepository()
     private val player = FakeMusicPlayer()
-    private fun vm(hour: Int = 9) = HomeViewModel(songs, listening, player) { hour }
+    private val settings = FakeAppSettingsRepository()
+    private fun vm(hour: Int = 9) = HomeViewModel(songs, listening, player, settings) { hour }
 
     @Test fun timeOfDay_coversTheWholeDay() {
         assertEquals(TimeOfDay.MORNING, TimeOfDay.of(5))
@@ -38,6 +40,15 @@ class HomeViewModelTest {
         assertEquals("Morning mix", vm(8).mixTitle)
         assertEquals("Night mix", vm(23).mixTitle)
         assertEquals("Afternoon mix", vm(14).mixTitle)
+    }
+
+    @Test fun banner_welcomesByNameAndFallsBackToTheAppInitial() {
+        val vm = vm()
+        assertEquals("Welcome back", vm.profile.value.welcomeTitle)
+        assertEquals("O", vm.profile.value.initial)
+        runBlocking { settings.setProfileName("  juan ") }
+        assertEquals("Welcome back, juan", vm.profile.value.welcomeTitle)
+        assertEquals("J", vm.profile.value.initial)
     }
 
     @Test fun exposesTheSections() {

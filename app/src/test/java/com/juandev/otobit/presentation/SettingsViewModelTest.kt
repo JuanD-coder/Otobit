@@ -1,0 +1,50 @@
+package com.juandev.otobit.presentation
+
+import com.juandev.otobit.domain.model.ThemeMode
+import com.juandev.otobit.presentation.screens.settings.SettingsViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModelTest {
+    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private val repo = FakeAppSettingsRepository()
+    private fun vm() = SettingsViewModel(repo)
+
+    @Test fun profileUpdates_reachTheRepository() {
+        val vm = vm()
+        vm.setName(" Juan ")
+        vm.setAvatar("content://pick/1")
+        assertEquals("Juan", repo.profile.value.name)
+        assertEquals("/profile/avatar.jpg", repo.profile.value.avatarPath)
+        vm.removeAvatar()
+        assertEquals(null, repo.profile.value.avatarPath)
+    }
+
+    @Test fun failedAvatar_reportsAMessage() = runTest {
+        repo.failAvatar = true
+        val vm = vm()
+        vm.setAvatar("content://pick/1")
+        assertEquals("Couldn't use that image", vm.messages.first())
+        assertEquals(null, repo.profile.value.avatarPath)
+    }
+
+    @Test fun themeAndReadingMode_stillUpdate() {
+        val vm = vm()
+        vm.update { it.copy(themeMode = ThemeMode.BLACK) }
+        vm.setReadingMode(com.juandev.otobit.domain.model.ReadingMode.KATAKANA)
+        assertEquals(ThemeMode.BLACK, repo.theme.value.themeMode)
+        assertEquals(com.juandev.otobit.domain.model.ReadingMode.KATAKANA, repo.readingMode.value)
+    }
+}

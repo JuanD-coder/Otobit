@@ -2,10 +2,17 @@ package com.juandev.otobit.presentation.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeSettings
+import com.juandev.otobit.domain.model.UserProfile
+import com.juandev.otobit.presentation.ui.components.IMAGE_ERROR_MESSAGE
 import com.juandev.otobit.domain.repository.AppSettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -21,5 +28,38 @@ class SettingsViewModel @Inject constructor(
 
     fun update(transform: (ThemeSettings) -> ThemeSettings) {
         viewModelScope.launch { settingsRepository.updateThemeSettings(transform) }
+    }
+
+    val readingMode: StateFlow<ReadingMode> = settingsRepository.getReadingMode()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReadingMode.ROMAJI)
+
+    fun setReadingMode(mode: ReadingMode) {
+        viewModelScope.launch { settingsRepository.setReadingMode(mode) }
+    }
+
+    val profile: StateFlow<UserProfile> = settingsRepository.getProfile()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserProfile())
+
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages: Flow<String> = _messages.receiveAsFlow()
+
+    fun setName(name: String) {
+        viewModelScope.launch { settingsRepository.setProfileName(name) }
+    }
+
+    fun setAvatar(sourceUri: String) {
+        viewModelScope.launch {
+            try {
+                settingsRepository.setAvatarImage(sourceUri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.trySend(IMAGE_ERROR_MESSAGE)
+            }
+        }
+    }
+
+    fun removeAvatar() {
+        viewModelScope.launch { settingsRepository.removeAvatar() }
     }
 }

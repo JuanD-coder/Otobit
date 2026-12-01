@@ -1,110 +1,193 @@
 package com.juandev.otobit.presentation.screens.settings
 
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.juandev.otobit.R
 import com.juandev.otobit.domain.model.ColorSource
 import com.juandev.otobit.domain.model.PlayerBackground
+import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeMode
+import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
+import com.juandev.otobit.presentation.ui.components.OtobitDialog
+import com.juandev.otobit.presentation.ui.components.OtobitMessageHost
+import com.juandev.otobit.presentation.ui.components.ProfileAvatar
+import com.juandev.otobit.presentation.ui.components.bounceClickable
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val readingMode by viewModel.readingMode.collectAsStateWithLifecycle()
     val colorSources = ColorSource.entries.filter {
         it != ColorSource.WALLPAPER || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
+    var editingName by rememberSaveable { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) viewModel.setAvatar(uri.toString())
+    }
+    val context = LocalContext.current
+    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                ChunkyIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            }
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Section("Profile") {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ProfileAvatar(
+                            profile, 72.dp, textSize = MaterialTheme.typography.headlineMedium.fontSize,
+                            modifier = Modifier.bounceClickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        )
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text(profile.name.ifBlank { "Your name" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Shown in the home banner", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill("Edit name", Modifier.weight(1f), selected = true) { editingName = true }
+                        Pill("Change photo", Modifier.weight(1f), selected = false) {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                        if (profile.avatarPath != null) Pill("Remove", Modifier.weight(1f), selected = false, onClick = viewModel::removeAvatar)
                     }
                 }
-            )
+                Section("Appearance") {
+                    ChoiceSetting(R.drawable.ic_chunky_sleep, "Theme", ThemeMode.entries, settings.themeMode, { it.label }) { mode ->
+                        viewModel.update { it.copy(themeMode = mode) }
+                    }
+                    ChoiceSetting(R.drawable.ic_chunky_albums, "Colors from", colorSources, settings.colorSource, { it.label }) { source ->
+                        viewModel.update { it.copy(colorSource = source) }
+                    }
+                    ChoiceSetting(R.drawable.ic_chunky_playlists, "Player background", PlayerBackground.entries, settings.playerBackground, { it.label }) { background ->
+                        viewModel.update { it.copy(playerBackground = background) }
+                    }
+                }
+                Section("Lyrics") {
+                    ChoiceSetting(R.drawable.ic_chunky_reading, "Reading mode", ReadingMode.entries, readingMode, { it.label }, onSelect = viewModel::setReadingMode)
+                }
+                Section("About") {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(R.drawable.ic_chunky_songs)
+                        Column(Modifier.padding(start = 16.dp)) {
+                            Text("Otobit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Version $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            ChoiceSetting(
-                title = "Theme",
-                options = ThemeMode.entries,
-                selected = settings.themeMode,
-                label = { it.label },
-                onSelect = { mode -> viewModel.update { it.copy(themeMode = mode) } },
-            )
-            ChoiceSetting(
-                title = "Colors from",
-                options = colorSources,
-                selected = settings.colorSource,
-                label = { it.label },
-                onSelect = { source -> viewModel.update { it.copy(colorSource = source) } },
-            )
-            ChoiceSetting(
-                title = "Player background",
-                options = PlayerBackground.entries,
-                selected = settings.playerBackground,
-                label = { it.label },
-                onSelect = { background -> viewModel.update { it.copy(playerBackground = background) } },
-            )
+        OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
+    }
+
+    if (editingName) NameDialog(profile.name, onSave = { viewModel.setName(it); editingName = false }, onDismiss = { editingName = false })
+}
+
+/** A titled group: a primary-colored label over a rounded card. */
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) { content() }
+    }
+}
+
+@Composable
+private fun IconBubble(@DrawableRes icon: Int) {
+    Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** Pill-shaped button: filled when [selected], tonal otherwise. */
+@Composable
+private fun Pill(label: String, modifier: Modifier = Modifier, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier.clip(CircleShape).background(if (selected) colors.primaryContainer else colors.surfaceContainerHighest).bounceClickable(onClick).padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label, style = MaterialTheme.typography.labelLarge, maxLines = 1, textAlign = TextAlign.Center,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun <T> ChoiceSetting(@DrawableRes icon: Int, title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBubble(icon)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            options.forEach { option -> Pill(label(option), Modifier.weight(1f), option == selected) { onSelect(option) } }
         }
     }
 }
 
 @Composable
-private fun <T> ChoiceSetting(
-    title: String,
-    options: List<T>,
-    selected: T,
-    label: (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = option == selected,
-                    onClick = { onSelect(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                ) { Text(label(option)) }
-            }
-        }
+private fun NameDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    OtobitDialog(
+        onDismissRequest = onDismiss,
+        title = "Your name",
+        confirmButton = { Button(onClick = { onSave(name) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) {
+        OutlinedTextField(value = name, onValueChange = { name = it.take(30) }, singleLine = true, label = { Text("Name") }, supportingText = { Text("Leave empty to hide it") }, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -128,4 +211,12 @@ private val PlayerBackground.label
         PlayerBackground.GRADIENT -> "Gradient"
         PlayerBackground.BLUR -> "Blur"
         PlayerBackground.PLAIN -> "Plain"
+    }
+
+private val ReadingMode.label
+    get() = when (this) {
+        ReadingMode.ROMAJI -> "Romaji"
+        ReadingMode.HIRAGANA -> "Hiragana"
+        ReadingMode.KATAKANA -> "Katakana"
+        ReadingMode.OFF -> "Off"
     }

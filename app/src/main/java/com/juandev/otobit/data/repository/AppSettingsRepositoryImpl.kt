@@ -1,17 +1,26 @@
 package com.juandev.otobit.data.repository
 
+import android.content.Context
+import android.net.Uri
+import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.datastore.AppSettingsLocalDataSource
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeSettings
+import com.juandev.otobit.domain.model.UserProfile
 import com.juandev.otobit.domain.repository.AppSettingsRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class AppSettingsRepositoryImpl @Inject constructor(
-    private val localDataSource: AppSettingsLocalDataSource
+    private val localDataSource: AppSettingsLocalDataSource,
+    @ApplicationContext private val context: Context,
 ) : AppSettingsRepository {
 
     override fun getPermissionStatus(): Flow<PermissionsPreferenceState> {
@@ -30,5 +39,24 @@ class AppSettingsRepositoryImpl @Inject constructor(
     override fun getReadingMode(): Flow<ReadingMode> = localDataSource.readingMode
 
     override suspend fun setReadingMode(mode: ReadingMode) = localDataSource.setReadingMode(mode)
+
+    private val avatarFile get() = File(File(context.filesDir, "profile"), "avatar.jpg")
+
+    override fun getProfile(): Flow<UserProfile> = localDataSource.profile
+
+    override suspend fun setProfileName(name: String) = localDataSource.updateProfile { it.copy(name = name.trim()) }
+
+    override suspend fun setAvatarImage(sourceUri: String) {
+        val file = withContext(Dispatchers.IO) {
+            val input = context.contentResolver.openInputStream(Uri.parse(sourceUri)) ?: error("Cannot open $sourceUri")
+            avatarFile.also { input.copyToFileAtomically(it) }
+        }
+        localDataSource.updateProfile { it.copy(avatarPath = file.absolutePath) }
+    }
+
+    override suspend fun removeAvatar() {
+        localDataSource.updateProfile { it.copy(avatarPath = null) }
+        withContext(Dispatchers.IO) { avatarFile.delete() }
+    }
 
 }

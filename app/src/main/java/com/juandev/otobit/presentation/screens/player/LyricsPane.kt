@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -358,15 +359,16 @@ private fun ReadingModeButton(mode: ReadingMode, onClick: () -> Unit) {
             if (badge != null) {
                 Text(
                     badge,
-                    fontSize = 9.sp,
-                    lineHeight = 9.sp,
+                    fontSize = 8.sp,
+                    lineHeight = 8.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
+                        .offset(x = 7.dp, y = 5.dp) // a corner chip hanging off the glyph, not covering it
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
                 )
             }
         }

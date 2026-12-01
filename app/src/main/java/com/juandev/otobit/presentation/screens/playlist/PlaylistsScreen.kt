@@ -52,6 +52,7 @@ import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
 import com.juandev.otobit.presentation.ui.components.PatternCover
 import com.juandev.otobit.presentation.ui.components.PlaylistCover
+import com.juandev.otobit.presentation.ui.components.OtobitMessageHost
 import com.juandev.otobit.presentation.ui.components.bounceClickable
 
 /** Playlists that fill themselves: a fixed pattern seed and a chunky icon each. */
@@ -59,9 +60,9 @@ private data class AutoPlaylist(val kind: String, val title: String, val seed: I
 
 private val autoPlaylists = listOf(
     AutoPlaylist(SongCollection.FAVORITES, "Liked", 14, R.drawable.ic_chunky_favorite),
-    AutoPlaylist(SongCollection.MOST_PLAYED, "Most played", 18, R.drawable.ic_chunky_play),
+    AutoPlaylist(SongCollection.MOST_PLAYED, "Most played", 18, R.drawable.ic_chunky_top),
     AutoPlaylist(SongCollection.RECENT_ADDED, "Recently added", 24, R.drawable.ic_chunky_songs),
-    AutoPlaylist(SongCollection.RECENT, "History", 10, R.drawable.ic_chunky_queue),
+    AutoPlaylist(SongCollection.RECENT, "History", 10, R.drawable.ic_chunky_history),
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -77,66 +78,69 @@ fun PlaylistsScreen(
     var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
     var coverFor by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        gridItems(autoPlaylists, key = { it.kind }) { auto ->
-            GridCard(title = auto.title, subtitle = "Auto playlist", onClick = { onCollectionClick(auto.kind, auto.title) }) {
-                PatternCover(auto.seed, Modifier.fillMaxSize())
-                Icon(
-                    painterResource(auto.icon),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).size(40.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f), CircleShape).padding(8.dp),
-                )
-            }
-        }
-        item(key = "new") {
-            GridCard(title = "New playlist", subtitle = "Create one", onClick = { creating = true }) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer), Alignment.Center) {
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            gridItems(autoPlaylists, key = { it.kind }) { auto ->
+                GridCard(title = auto.title, subtitle = "Auto playlist", onClick = { onCollectionClick(auto.kind, auto.title) }) {
+                    PatternCover(auto.seed, Modifier.fillMaxSize())
                     Icon(
-                        painterResource(R.drawable.ic_chunky_playlists),
+                        painterResource(auto.icon),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).size(40.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f), CircleShape).padding(8.dp),
+                    )
+                }
+            }
+            item(key = "new") {
+                GridCard(title = "New playlist", subtitle = "Create one", onClick = { creating = true }) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer), Alignment.Center) {
+                        Icon(
+                            painterResource(R.drawable.ic_chunky_playlists),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(48.dp),
+                        )
+                    }
+                }
+            }
+            gridItems(playlists, key = { "p${it.id}" }) { playlist ->
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    GridCard(
+                        title = playlist.name,
+                        subtitle = songCountLabel(playlist.songCount),
+                        onClick = { onPlaylistClick(playlist) },
+                        onLongClick = { menu = true },
+                    ) {
+                        PlaylistCover(playlist.coverUri, playlist.coverPattern, playlist.artworks, fallbackSeed = playlist.id.toInt(), modifier = Modifier.fillMaxSize())
+                    }
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp)) {
+                        OtobitMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            OtobitMenuItem("Rename", { menu = false; renaming = playlist.id })
+                            OtobitMenuItem("Change cover", { menu = false; coverFor = playlist.id })
+                            OtobitMenuItem("Delete", { menu = false; deleting = playlist.id })
+                        }
+                    }
+                }
+            }
+            if (playlists.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        "No playlists yet. Create one, or add a song from its menu.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
                     )
                 }
             }
         }
-        gridItems(playlists, key = { "p${it.id}" }) { playlist ->
-            var menu by remember { mutableStateOf(false) }
-            Box {
-                GridCard(
-                    title = playlist.name,
-                    subtitle = songCountLabel(playlist.songCount),
-                    onClick = { onPlaylistClick(playlist) },
-                    onLongClick = { menu = true },
-                ) {
-                    PlaylistCover(playlist.coverUri, playlist.coverPattern, playlist.artworks, fallbackSeed = playlist.id.toInt(), modifier = Modifier.fillMaxSize())
-                }
-                Box(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp)) {
-                    OtobitMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        OtobitMenuItem("Rename", { menu = false; renaming = playlist.id })
-                        OtobitMenuItem("Change cover", { menu = false; coverFor = playlist.id })
-                        OtobitMenuItem("Delete", { menu = false; deleting = playlist.id })
-                    }
-                }
-            }
-        }
-        if (playlists.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    "No playlists yet. Create one, or add a song from its menu.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-        }
+        OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
     }
 
     if (creating) {

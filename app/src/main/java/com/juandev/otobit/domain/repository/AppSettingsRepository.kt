@@ -3,6 +3,7 @@ package com.juandev.otobit.domain.repository
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeSettings
+import com.juandev.otobit.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
 
 interface AppSettingsRepository {
@@ -18,5 +19,14 @@ interface AppSettingsRepository {
     fun getReadingMode(): Flow<ReadingMode>
 
     suspend fun setReadingMode(mode: ReadingMode)
+
+    fun getProfile(): Flow<UserProfile>
+
+    suspend fun setProfileName(name: String)
+
+    /** Copies the picked image into app storage and uses it as the avatar; throws if that fails. */
+    suspend fun setAvatarImage(sourceUri: String)
+
+    suspend fun removeAvatar()
 
 }

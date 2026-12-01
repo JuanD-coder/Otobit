@@ -70,4 +70,12 @@ class PlaylistDetailViewModelTest {
         assertEquals(listOf(3, 1, 2), moveItem(listOf(1, 2, 3), 2, 0))
         assertEquals(listOf(1, 2, 3), moveItem(listOf(1, 2, 3), 1, 7))
     }
+
+    @Test
+    fun failedCoverImage_reportsAMessage() = runTest {
+        repo.failCoverImage = true
+        val vm = vm()
+        vm.setImage("content://x")
+        assertEquals("Couldn't use that image", vm.messages.first())
+    }
 }

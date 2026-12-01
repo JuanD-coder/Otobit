@@ -1,6 +1,7 @@
 package com.juandev.otobit.data.repository
 
 import android.content.Context
+import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.db.PlaylistDao
 import com.juandev.otobit.data.local.db.PlaylistEntity
 import com.juandev.otobit.data.local.db.toSongData
@@ -15,7 +16,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import javax.inject.Inject
 
 class PlaylistRepositoryImpl @Inject constructor(
@@ -52,18 +52,10 @@ class PlaylistRepositoryImpl @Inject constructor(
 
     override suspend fun setCoverImage(playlistId: Long, sourceUri: String) {
         val file = withContext(Dispatchers.IO) {
-            val target = coverFile(playlistId).also { it.parentFile?.mkdirs() }
             val input = context.contentResolver.openInputStream(android.net.Uri.parse(sourceUri))
                 ?: error("Cannot open $sourceUri")
-            // Copy to a temp file first so a failed replace keeps the previous cover intact.
-            val temp = File(target.path + ".tmp")
-            try {
-                input.use { src -> temp.outputStream().use { src.copyTo(it) } }
-                if (!temp.renameTo(target)) throw IOException("Cannot replace $target")
-            } finally {
-                temp.delete()
-            }
-            target
+            // Atomic copy: a failed replace keeps the previous cover intact.
+            coverFile(playlistId).also { input.copyToFileAtomically(it) }
         }
         playlistDao.setCover(playlistId, file.absolutePath, null)
     }

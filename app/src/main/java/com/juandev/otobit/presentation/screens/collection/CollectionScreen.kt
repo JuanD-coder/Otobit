@@ -69,10 +69,10 @@ private val AUTO_KINDS = setOf(
 
 private fun autoKindIcon(kind: String): Int = when (kind) {
     SongCollection.FAVORITES -> R.drawable.ic_chunky_favorite
-    SongCollection.MOST_PLAYED -> R.drawable.ic_chunky_songs
+    SongCollection.MOST_PLAYED -> R.drawable.ic_chunky_top
     SongCollection.FORGOTTEN -> R.drawable.ic_chunky_sleep
     SongCollection.RECENT_ADDED -> R.drawable.ic_chunky_playlists
-    else -> R.drawable.ic_chunky_queue
+    else -> R.drawable.ic_chunky_history
 }
 
 /**
