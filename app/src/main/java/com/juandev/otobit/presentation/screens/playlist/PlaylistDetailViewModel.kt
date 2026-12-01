@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -73,8 +74,9 @@ class PlaylistDetailViewModel @Inject constructor(
         viewModelScope.launch { runCatching { playlistRepository.setCoverImage(playlistId, sourceUri) } }
     }
 
+    /** The screen closes right after confirming, so the delete must outlive the ViewModel scope. */
     fun delete() {
-        viewModelScope.launch { playlistRepository.delete(playlistId) }
+        viewModelScope.launch(NonCancellable) { playlistRepository.delete(playlistId) }
     }
 }
 
