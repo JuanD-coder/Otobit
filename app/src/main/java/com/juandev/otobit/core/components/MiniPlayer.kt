@@ -3,6 +3,7 @@ package com.juandev.otobit.core.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +46,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 
 /**
  * Floating pill player (Metrolist style) shown above the navigation bar; tap opens the full player,
- * swipe left/right skips next/previous (also exposed as accessibility actions).
+ * swipe up opens it, swipe left/right skips next/previous (all also exposed as accessibility actions).
  */
 @Composable
 fun MiniPlayer(
@@ -76,6 +77,7 @@ fun MiniPlayer(
                 customActions = listOf(
                     CustomAccessibilityAction("Next") { onNext(); true },
                     CustomAccessibilityAction("Previous") { onPrevious(); true },
+                    CustomAccessibilityAction("Open player") { onOpen(); true },
                 )
             }
             .pointerInput(threshold) {
@@ -90,6 +92,14 @@ fun MiniPlayer(
                         }
                     },
                 ) { _, dx -> total += dx }
+            }
+            .pointerInput(threshold) {
+                // Swipe up opens the player, like pulling the pill up into a sheet.
+                var total = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragEnd = { if (total <= -threshold) onOpen() },
+                ) { _, dy -> total += dy }
             }
             .clickable(onClick = onOpen),
     ) {

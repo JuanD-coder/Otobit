@@ -1,6 +1,17 @@
 package com.juandev.otobit.core.navigation
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -18,12 +29,18 @@ import com.juandev.otobit.presentation.screens.playlist.PlaylistsScreen
 import com.juandev.otobit.presentation.screens.settings.SettingsScreen
 import com.juandev.otobit.presentation.screens.splash.SplashScreen
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NavigationWrapper(
     navController: NavHostController,
     modifier: Modifier
 ) {
 
+    // The player slides up with the expressive spatial spring and fades (the mini player lives outside the NavHost, so no
+    // shared element crosses that boundary); reduced motion drops the animation.
+    val reduced = rememberReducedMotion()
+    val spatial: FiniteAnimationSpec<IntOffset> = if (reduced) snap() else MaterialTheme.motionScheme.defaultSpatialSpec()
+    val effects: FiniteAnimationSpec<Float> = if (reduced) snap() else tween(220)
     val openAlbum: (Album) -> Unit = { album ->
         navController.navigate(SongCollection(SongCollection.ALBUM, album.id.toString(), album.title.ifBlank { "Album" }))
     }
@@ -81,7 +98,23 @@ fun NavigationWrapper(
             )
         }
         composable<PlaylistDetail> { PlaylistDetailScreen(onBack = { navController.popBackStack() }) }
-        composable<PlayerNow> { AudioPlayerScreen(onCollapse = { navController.popBackStack() }) }
+        composable<PlayerNow>(
+            enterTransition = { slideInVertically(spatial) { it } + fadeIn(effects) },
+            exitTransition = { fadeOut(effects) },
+            popEnterTransition = { fadeIn(effects) },
+            popExitTransition = { slideOutVertically(spatial) { it } + fadeOut(effects) },
+        ) {
+            AudioPlayerScreen(
+                onCollapse = { navController.popBackStack() },
+                // Leaves the player so back from the album or artist returns to the list it was opened from.
+                onOpenAlbum = { id, title ->
+                    navController.navigate(SongCollection(SongCollection.ALBUM, id.toString(), title)) { popUpTo<PlayerNow> { inclusive = true } }
+                },
+                onOpenArtist = { name ->
+                    navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) { popUpTo<PlayerNow> { inclusive = true } }
+                },
+            )
+        }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
     }
 }

@@ -5,7 +5,11 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.juandev.otobit.presentation.ui.components.fadingEdges
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
@@ -96,13 +100,12 @@ fun LyricsPane(
     onChoose: (LyricsCandidate) -> Unit,
     onCloseSearch: () -> Unit,
     onCycleReadingMode: () -> Unit,
-    onOpenMeaning: () -> Unit,
+    menuActions: SongMenuActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     controls: @Composable () -> Unit = {},
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(false) }
     var interactions by remember { mutableIntStateOf(0) }
     val reduceMotion = rememberReducedMotion()
@@ -115,36 +118,32 @@ fun LyricsPane(
     }
 
     Column(modifier) {
-        // Minimal header: small artwork, title, artist, reading mode and the lyrics menu.
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
+        // Minimal header: small artwork (tap it to close), title, artist, reading mode and the song menu.
+        // Dragging down on the header closes the lyrics view's player (the list below scrolls instead).
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             AsyncImage(
                 model = artworkUri,
-                contentDescription = null,
+                contentDescription = "Back to player",
                 contentScale = ContentScale.Crop,
                 error = painterResource(R.drawable.ic_music_note),
-                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClick = onClose),
             )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (state.isJapanese) ReadingModeButton(state.readingMode, onCycleReadingMode)
-            Box {
-                ChunkyIconButton(onClick = { menuOpen = true }) {
-                    Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "Lyrics options")
+            SongMenuButton(menuActions) { dismiss ->
+                OtobitMenuItem(text = "Search lyrics", onClick = { dismiss(); searching = true })
+                val synced = (state.status as? LyricsStatus.Ready)?.lyrics?.takeIf { it.isSynced }
+                if (synced != null) {
+                    OtobitMenuItem(text = "Offset −0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(-OFFSET_STEP_MS) })
+                    OtobitMenuItem(text = "Offset +0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(OFFSET_STEP_MS) })
                 }
-                OtobitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    OtobitMenuItem(text = "Search lyrics", onClick = { menuOpen = false; searching = true })
-                    OtobitMenuItem(text = "Meaning on letras.com", onClick = { menuOpen = false; onOpenMeaning() })
-                    val synced = (state.status as? LyricsStatus.Ready)?.lyrics?.takeIf { it.isSynced }
-                    if (synced != null) {
-                        OtobitMenuItem(text = "Offset −0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(-OFFSET_STEP_MS) })
-                        OtobitMenuItem(text = "Offset +0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(OFFSET_STEP_MS) })
-                    }
-                }
-            }
-            ChunkyIconButton(onClick = onClose) {
-                Icon(painterResource(R.drawable.ic_chunky_collapse), contentDescription = "Close lyrics")
             }
         }
         Box(
@@ -191,15 +190,16 @@ private fun SyncedLyrics(
     val listState = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val topPadding = maxHeight / 4
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         // Keep the sung line near the upper third of the pane, unless the user is scrolling by hand.
         LaunchedEffect(activeIndex) {
             if (activeIndex >= 0 && !listState.isScrollInProgress) listState.animateScrollToItem(activeIndex)
         }
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = topPadding, bottom = maxHeight - topPadding),
+            contentPadding = PaddingValues(top = topPadding, bottom = maxHeight - topPadding + navBottom),
             verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().fadingEdges(),
         ) {
             itemsIndexed(lyrics.synced) { index, line ->
                 val distance = if (activeIndex < 0) index + 1 else abs(index - activeIndex)
@@ -249,7 +249,7 @@ private fun LyricLineItem(line: LyricLine, distance: Int, secondary: String?, on
 @Composable
 private fun PlainLyrics(lines: List<String>, readings: List<String?>) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().fadingEdges().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.End,
     ) {
@@ -327,7 +327,7 @@ private fun ControlsOverlay(visible: Boolean, reduceMotion: Boolean, onInteract:
     ) {
         Box(
             Modifier
-                .padding(bottom = 8.dp)
+                .navigationBarsPadding().padding(bottom = 8.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
                 .padding(horizontal = 16.dp, vertical = 8.dp)
