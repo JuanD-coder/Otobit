@@ -15,8 +15,40 @@ fun artistAlbums(songs: List<SongData>): List<Album> =
         Album(id, list.first().album, list.first().artist, list.size, list.first().artworkImgUri)
     }
 
-/** "2 albums · 14 songs". */
+/** One album of an artist as the library knows it: [year] is the newest song year, null when none is tagged. */
+data class AlbumEntry(val album: Album, val year: Int?, val durationMs: Long)
+
+fun albumEntries(songs: List<SongData>): List<AlbumEntry> =
+    songs.filter { it.albumId != 0L }.groupBy { it.albumId }.map { (id, list) ->
+        AlbumEntry(
+            Album(id, list.first().album, list.first().artist, list.size, list.first().artworkImgUri),
+            list.mapNotNull { it.year }.maxOrNull(),
+            list.sumOf { it.duration.toLong() },
+        )
+    }
+
+/** At most this many local tracks and a release is shown as a single/EP: the library holds no release type. */
+const val MAX_SINGLE_TRACKS = 6
+
+/** The artist's releases newest first (untagged years last): [albums], [singles] (short releases) and the [latest]. */
+data class Discography(val albums: List<AlbumEntry>, val singles: List<AlbumEntry>, val latest: AlbumEntry?)
+
+fun discography(songs: List<SongData>): Discography {
+    val all = albumEntries(songs).sortedWith(compareByDescending<AlbumEntry> { it.year ?: Int.MIN_VALUE }.thenBy { it.album.title.lowercase() })
+    val (singles, albums) = all.partition { it.album.songCount <= MAX_SINGLE_TRACKS }
+    return Discography(albums, singles, all.firstOrNull()?.takeIf { it.year != null })
+}
+
+/** "2 albums · 14 songs · 1 hr 5 min". */
 fun artistMeta(songs: List<SongData>): String {
     val albums = artistAlbums(songs).size
-    return "$albums ${if (albums == 1) "album" else "albums"} · ${songCountLabel(songs.size)}"
+    return "$albums ${if (albums == 1) "album" else "albums"} · ${collectionMeta(songs)}"
 }
+
+/** "Album · 2008 · 12 tracks · 1 hr 5 min"; the year is left out when no song has one. */
+fun albumMeta(songs: List<SongData>): String = listOfNotNull(
+    "Album",
+    songs.mapNotNull { it.year }.maxOrNull()?.toString(),
+    "${songs.size} ${if (songs.size == 1) "track" else "tracks"}",
+    queueDurationLabel(songs.sumOf { it.duration.toLong() }),
+).joinToString(" · ")

@@ -20,5 +20,9 @@ abstract class MetadataModule {
     abstract fun bindCoverDownloader(impl: com.juandev.otobit.data.remote.OkHttpCoverDownloader): com.juandev.otobit.domain.repository.CoverDownloader
 
     @Binds
+    @Singleton
+    abstract fun bindArtistProfileRepository(impl: com.juandev.otobit.data.repository.ArtistProfileRepositoryImpl): com.juandev.otobit.domain.repository.ArtistProfileRepository
+
+    @Binds
     abstract fun bindArtistImageSource(impl: com.juandev.otobit.data.repository.ArtistProfileImageSource): com.juandev.otobit.domain.repository.ArtistImageSource
 }

@@ -1,0 +1,18 @@
+package com.juandev.otobit.domain.model
+
+/** Wikipedia intro of an artist: [url] is its source article, shown with "Wikipedia · CC BY-SA". */
+data class ArtistAbout(val text: String, val url: String, val language: String)
+
+/** Image, links and intro of an artist; [imagePath] is a file in the app's storage. Every part may be missing. */
+data class ArtistProfile(
+    val imagePath: String?,
+    val spotifyUrl: String?,
+    val youtubeMusicUrl: String?,
+    val about: ArtistAbout?,
+    val updatedAt: Long,
+)
+
+const val PROFILE_STALE_AFTER_MS = 30L * 24 * 60 * 60 * 1000
+
+/** A profile is fetched when there is none, or the stored one is older than 30 days. */
+fun profileNeedsRefresh(updatedAt: Long?, now: Long): Boolean = updatedAt == null || now - updatedAt > PROFILE_STALE_AFTER_MS

@@ -1,0 +1,108 @@
+package com.juandev.otobit.data.remote
+
+import com.juandev.otobit.core.metadata.DzTrack
+import com.juandev.otobit.domain.model.artistKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** The artist found on Deezer: [imageUrl] is null when Deezer only has its blank placeholder. */
+data class DeezerArtist(val id: Long, val imageUrl: String?)
+
+/**
+ * Keyless Deezer search (about 50 requests per 5 s allowed; a screen opening makes 3 or 4, so no throttle).
+ * Network and format problems surface as [IOException].
+ */
+@Singleton
+class DeezerClient @Inject constructor(private val http: OkHttpClient) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** The artist whose name equals [name] after normalization; a partial match is never accepted. */
+    suspend fun findArtist(name: String): DeezerArtist? {
+        val url = BASE.toHttpUrl().newBuilder().addPathSegments("search/artist")
+            .addQueryParameter("q", name).addQueryParameter("limit", "5").build()
+        val hits = decode(get(url.toString()), DzArtistPage.serializer()).data
+        return pickArtist(hits, name)
+    }
+
+    suspend fun searchTracks(title: String, artist: String?): List<DzTrack> {
+        fun phrase(s: String) = "\"" + s.replace("\"", " ") + "\""
+        val q = listOfNotNull(artist?.takeIf { it.isNotBlank() }?.let { "artist:${phrase(it)}" }, "track:${phrase(title)}").joinToString(" ")
+        val url = BASE.toHttpUrl().newBuilder().addPathSegment("search")
+            .addQueryParameter("q", q).addQueryParameter("limit", "10").build()
+        return decode(get(url.toString()), DzTrackPage.serializer()).data.map {
+            DzTrack(it.id, it.title, it.duration, it.artist?.name.orEmpty(), it.album?.id ?: 0, it.album?.title.orEmpty(), it.album?.coverBig, it.album?.coverXl)
+        }
+    }
+
+    /** Year of the album's release date, or null when unknown. */
+    suspend fun releaseYear(albumId: Long): Int? {
+        val date = decode(get("${BASE}album/$albumId"), DzAlbumDto.serializer()).releaseDate
+        return date?.take(4)?.toIntOrNull()?.takeIf { it > 0 }
+    }
+
+    private suspend fun get(url: String) = withContext(Dispatchers.IO) { http.getString(url) }
+
+    private fun <T> decode(body: String, s: kotlinx.serialization.KSerializer<T>): T = try {
+        json.decodeFromString(s, body)
+    } catch (e: SerializationException) {
+        throw IOException("Unexpected Deezer response", e)
+    }
+
+    internal companion object {
+        const val BASE = "https://api.deezer.com/"
+
+        /** picture_xl, else picture_big, only on dzcdn.net and never Deezer's blank "/artist//" placeholder. */
+        fun usableImage(vararg urls: String?): String? = urls.firstOrNull { u ->
+            u != null && !u.contains("/artist//") && u.toHttpUrlOrNull()?.let { it.isHttps && (it.host == "dzcdn.net" || it.host.endsWith(".dzcdn.net")) } == true
+        }
+
+        internal fun pickArtist(hits: List<DzArtistDto>, name: String): DeezerArtist? {
+            val exact = hits.filter { artistKey(it.name) == artistKey(name) }
+            val first = exact.firstOrNull() ?: return null
+            return DeezerArtist(first.id, exact.firstNotNullOfOrNull { usableImage(it.pictureXl, it.pictureBig) })
+        }
+    }
+}
+
+@Serializable internal data class DzArtistPage(val data: List<DzArtistDto> = emptyList())
+
+@Serializable
+internal data class DzArtistDto(
+    val id: Long,
+    val name: String = "",
+    @SerialName("picture_big") val pictureBig: String? = null,
+    @SerialName("picture_xl") val pictureXl: String? = null,
+)
+
+@Serializable private data class DzTrackPage(val data: List<DzTrackDto> = emptyList())
+
+@Serializable
+private data class DzTrackDto(
+    val id: Long,
+    val title: String = "",
+    val duration: Long = 0,
+    val artist: DzNameDto? = null,
+    val album: DzAlbumRefDto? = null,
+)
+
+@Serializable private data class DzNameDto(val name: String = "")
+
+@Serializable
+private data class DzAlbumRefDto(
+    val id: Long = 0,
+    val title: String = "",
+    @SerialName("cover_big") val coverBig: String? = null,
+    @SerialName("cover_xl") val coverXl: String? = null,
+)
+
+@Serializable private data class DzAlbumDto(@SerialName("release_date") val releaseDate: String? = null)

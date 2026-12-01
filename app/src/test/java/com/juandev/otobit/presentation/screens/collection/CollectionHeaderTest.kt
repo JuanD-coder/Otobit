@@ -29,8 +29,35 @@ class CollectionHeaderTest {
     }
 
     @Test fun artistMetaCountsAlbumsAndSongs() {
-        assertEquals("2 albums · 4 songs", artistMeta(songs))
-        assertEquals("1 album · 1 song", artistMeta(listOf(songs[0])))
-        assertEquals("0 albums · 1 song", artistMeta(listOf(songs[3])))
+        assertEquals("2 albums · 4 songs · 1 hr 3 min", artistMeta(songs))
+        assertEquals("1 album · 1 song · 1 min", artistMeta(listOf(songs[0])))
+        assertEquals("0 albums · 1 song · 0 min", artistMeta(listOf(songs[3])))
+    }
+
+    private fun tagged(id: Long, albumId: Long, album: String, year: Int?) =
+        SongData(id, "t$id", "Lamp", "t$id", "", 60_000, "", null, album, albumId, year = year)
+
+    private fun tracks(albumId: Long, album: String, year: Int?, count: Int) =
+        (1..count).map { tagged(albumId * 100 + it, albumId, album, year) }
+
+    @Test fun discographyGroupsAlbumsAndSinglesByYearDescending() {
+        val d = discography(
+            tracks(1, "Old LP", 2008, 8) + tracks(2, "New LP", 2020, 10) + tracks(3, "A Single", 2021, 1) +
+                tracks(4, "EP", 2014, 6) + tracks(5, "No year", null, 7),
+        )
+        assertEquals(listOf("New LP", "Old LP", "No year"), d.albums.map { it.album.title })
+        assertEquals(listOf("A Single", "EP"), d.singles.map { it.album.title })
+    }
+
+    @Test fun latestReleaseIsTheNewestYearAcrossAlbumsAndSinglesAndNeedsAYear() {
+        val d = discography(tracks(1, "Old LP", 2008, 8) + tracks(3, "A Single", 2021, 1))
+        assertEquals("A Single", d.latest?.album?.title)
+        assertEquals(null, discography(tracks(1, "No year", null, 8)).latest)
+        assertEquals(null, discography(emptyList()).latest)
+    }
+
+    @Test fun albumMetaHasYearTrackCountAndDuration() {
+        assertEquals("Album · 2008 · 3 tracks · 3 min", albumMeta(tracks(1, "A", 2008, 3)))
+        assertEquals("Album · 1 track · 1 min", albumMeta(tracks(1, "A", null, 1)))
     }
 }

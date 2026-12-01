@@ -36,6 +36,8 @@ class SongMenuActions(
     val onGoToArtist: (() -> Unit)?,
     val onOpenOnPlatform: (MusicPlatform) -> Unit,
     val onOpenMeaning: () -> Unit,
+    /** Opens the artist's own page (its profile link when known, else a search); null when the song has no artist. */
+    val onOpenArtistOnPlatform: ((MusicPlatform) -> Unit)? = null,
 )
 
 /** Top-right three-dot button with the song options; [extra] adds items (the lyrics view's search and offset). */
@@ -55,6 +57,11 @@ fun SongMenuButton(actions: SongMenuActions, modifier: Modifier = Modifier, extr
             HorizontalDivider()
             MusicPlatform.entries.forEach { platform ->
                 OtobitMenuItem("Open in ${platform.label}", { dismiss(); actions.onOpenOnPlatform(platform) })
+            }
+            actions.onOpenArtistOnPlatform?.let { open ->
+                MusicPlatform.entries.forEach { platform ->
+                    OtobitMenuItem("Open artist on ${platform.label}", { dismiss(); open(platform) })
+                }
             }
             OtobitMenuItem("Song meaning", { dismiss(); actions.onOpenMeaning() })
             extra(dismiss)

@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.model.ArtistProfile
 import com.juandev.otobit.domain.player.MusicPlayer
+import com.juandev.otobit.domain.repository.ArtistProfileRepository
 import com.juandev.otobit.domain.repository.ListeningRepository
 import com.juandev.otobit.domain.repository.PlaylistRepository
 import com.juandev.otobit.domain.repository.SongRepository
@@ -26,6 +28,7 @@ class CollectionViewModel @Inject constructor(
     listeningRepository: ListeningRepository,
     private val playlistRepository: PlaylistRepository,
     private val player: MusicPlayer,
+    artistProfiles: ArtistProfileRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<SongCollection>()
@@ -55,6 +58,19 @@ class CollectionViewModel @Inject constructor(
     /** Albums of the artist, for the horizontal row on the artist detail. */
     val albums: StateFlow<List<com.juandev.otobit.domain.model.Album>> = songs.map(::artistAlbums)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val discography: StateFlow<Discography> = songs.map(::discography)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Discography(emptyList(), emptyList(), null))
+
+    /** Image, links and Wikipedia intro of the artist; null for other kinds and until first fetched. */
+    val profile: StateFlow<ArtistProfile?> =
+        (if (route.kind == SongCollection.ARTIST) artistProfiles.observe(route.key) else flowOf(null))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        // Lazy: only when the artist screen opens, and only if the stored profile is missing or older than 30 days.
+        if (route.kind == SongCollection.ARTIST) viewModelScope.launch { artistProfiles.refreshIfStale(route.key) }
+    }
 
     val currentSongId: StateFlow<Long?> = player.state.map { it.currentSongId }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

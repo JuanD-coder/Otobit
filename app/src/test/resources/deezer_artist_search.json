@@ -1,0 +1,28 @@
+{
+ "data": [
+  {
+   "id": 81875,
+   "name": "Lamp",
+   "picture_big": "https://cdn-images.dzcdn.net/images/artist/ac3413a5be0abaea72a47ffee146b1a1/500x500-000000-80-0-0.jpg",
+   "picture_xl": "https://cdn-images.dzcdn.net/images/artist/ac3413a5be0abaea72a47ffee146b1a1/1000x1000-000000-80-0-0.jpg"
+  },
+  {
+   "id": 1434,
+   "name": "La Oreja de Van Gogh",
+   "picture_big": "https://cdn-images.dzcdn.net/images/artist/266447e447189e9bba8507776b71da22/500x500-000000-80-0-0.jpg",
+   "picture_xl": "https://cdn-images.dzcdn.net/images/artist/266447e447189e9bba8507776b71da22/1000x1000-000000-80-0-0.jpg"
+  },
+  {
+   "id": 4845871,
+   "name": "L.A.M.P",
+   "picture_big": "https://cdn-images.dzcdn.net/images/artist/5142f91cee2563ba67fa8ea2b44e624b/500x500-000000-80-0-0.jpg",
+   "picture_xl": "https://cdn-images.dzcdn.net/images/artist/5142f91cee2563ba67fa8ea2b44e624b/1000x1000-000000-80-0-0.jpg"
+  },
+  {
+   "id": 1,
+   "name": "Lamp Blank",
+   "picture_big": "https://cdn-images.dzcdn.net/images/artist//500x500-000000-80-0-0.jpg",
+   "picture_xl": "https://cdn-images.dzcdn.net/images/artist//1000x1000-000000-80-0-0.jpg"
+  }
+ ]
+}

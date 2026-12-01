@@ -78,3 +78,22 @@ fun openOnPlatform(context: Context, platform: MusicPlatform, artist: String?, t
     }
     // Nothing (app, link handler or browser) can open the search: the tap does nothing.
 }
+
+/**
+ * Opens a known profile [url] (an artist page): in the platform's app when it is installed, else in a Custom Tab.
+ * Without a url the app's search for [artist] opens instead, which is the best that can be done without an id.
+ */
+fun openArtistOnPlatform(context: Context, platform: MusicPlatform, artist: String, url: String?) {
+    if (url == null) return openOnPlatform(context, platform, artist, "")
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, url.toUri()).setPackage(platform.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (e: ActivityNotFoundException) {
+        try {
+            CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, url.toUri())
+        } catch (e: ActivityNotFoundException) {
+            // No app and no browser: the tap does nothing.
+        }
+    }
+}

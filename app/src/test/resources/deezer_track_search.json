@@ -1,0 +1,19 @@
+{
+ "data": [
+  {
+   "id": 499360512,
+   "title": "Yume Utsutsu",
+   "duration": 315,
+   "artist": {
+    "id": 81875,
+    "name": "Lamp"
+   },
+   "album": {
+    "id": 63464932,
+    "title": "Lamp Genso",
+    "cover_xl": "https://cdn-images.dzcdn.net/images/cover/7072c41c8a9c6d6557d57f5670e9a154/1000x1000-000000-80-0-0.jpg",
+    "cover_big": "https://cdn-images.dzcdn.net/images/cover/7072c41c8a9c6d6557d57f5670e9a154/500x500-000000-80-0-0.jpg"
+   }
+  }
+ ]
+}

@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import com.juandev.otobit.core.external.openArtistOnPlatform
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -91,6 +94,10 @@ fun CollectionScreen(
 ) {
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val discography by viewModel.discography.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
     val currentSongId by viewModel.currentSongId.collectAsStateWithLifecycle()
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     var addingToPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -108,27 +115,53 @@ fun CollectionScreen(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
             item(key = "header") {
-                CollectionHeader(
-                    kind = kind,
-                    title = viewModel.title,
-                    artist = if (isAlbum) songs.firstOrNull()?.knownArtist else null,
-                    artworkUri = songs.firstOrNull()?.artworkImgUri,
-                    meta = if (isArtist) artistMeta(songs) else collectionMeta(songs),
-                    onArtistClick = onArtistClick,
-                    onPlay = { songs.firstOrNull()?.let { viewModel.play(it.id) } },
-                    onShuffle = viewModel::shuffle,
-                )
+                val artistImage = profile?.imagePath?.takeIf { isArtist }
+                if (artistImage != null) {
+                    ArtistHero(
+                        imagePath = artistImage,
+                        name = viewModel.title,
+                        stats = artistMeta(songs),
+                        onPlay = { songs.firstOrNull()?.let { viewModel.play(it.id) } },
+                        onShuffle = viewModel::shuffle,
+                    )
+                } else {
+                    CollectionHeader(
+                        kind = kind,
+                        title = viewModel.title,
+                        artist = if (isAlbum) songs.firstOrNull()?.knownArtist else null,
+                        artworkUri = songs.firstOrNull()?.artworkImgUri,
+                        meta = when {
+                            isArtist -> artistMeta(songs)
+                            isAlbum -> albumMeta(songs)
+                            else -> collectionMeta(songs)
+                        },
+                        onArtistClick = onArtistClick,
+                        onPlay = { songs.firstOrNull()?.let { viewModel.play(it.id) } },
+                        onShuffle = viewModel::shuffle,
+                    )
+                }
             }
-            if (isArtist && albums.isNotEmpty()) {
-                item(key = "albums-title") { SectionTitle("Albums") }
-                item(key = "albums-row") {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                        items(albums, key = { it.id }) { album ->
-                            AlbumCard(album, onClick = { onAlbumClick(album) }, modifier = Modifier.animateItem().width(150.dp))
-                        }
+            if (isArtist) {
+                item(key = "links") {
+                    ArtistLinks(profile?.spotifyUrl, profile?.youtubeMusicUrl) { platform, url ->
+                        openArtistOnPlatform(context, platform, viewModel.title, url)
                     }
                 }
-                item(key = "songs-title") { SectionTitle("Songs") }
+                discography.latest?.let { latest ->
+                    item(key = "latest") { LatestReleaseCard(latest, onClick = { onAlbumClick(latest.album) }) }
+                }
+                if (discography.albums.isNotEmpty()) {
+                    item(key = "albums-title") { SectionTitle("Albums") }
+                    item(key = "albums-row") { AlbumRow(discography.albums, onAlbumClick) }
+                }
+                if (discography.singles.isNotEmpty()) {
+                    item(key = "singles-title") { SectionTitle("Singles & EPs") }
+                    item(key = "singles-row") { AlbumRow(discography.singles, onAlbumClick) }
+                }
+                profile?.about?.let { about ->
+                    item(key = "about") { AboutCard(viewModel.title, about, aboutOpen) { aboutOpen = it } }
+                }
+                if (songs.isNotEmpty()) item(key = "songs-title") { SectionTitle("Songs") }
             }
             if (songs.isEmpty()) item(key = "empty") { EmptyHint(viewModel.emptyMessage, Modifier.animateItem().padding(horizontal = 16.dp)) }
             itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
@@ -150,6 +183,15 @@ fun CollectionScreen(
         CompactBar(title = viewModel.title, progress = barProgress, onBack = onBack)
     }
     addingToPlaylist?.let { songId -> AddToPlaylistDialog(songId = songId, onDismiss = { addingToPlaylist = null }) }
+}
+
+@Composable
+private fun AlbumRow(entries: List<AlbumEntry>, onAlbumClick: (Album) -> Unit) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+        items(entries, key = { it.album.id }) { entry ->
+            AlbumCard(entry.album, onClick = { onAlbumClick(entry.album) }, modifier = Modifier.animateItem().width(150.dp))
+        }
+    }
 }
 
 @Composable
@@ -260,6 +302,22 @@ private fun CollectionHeader(
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
+            if (kind == SongCollection.ALBUM) {
+                // Centered: round Shuffle beside a big round Play (an album has no single "favorite" or "edit" to offer).
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                ) {
+                    FilledTonalIconButton(onClick = onShuffle, modifier = Modifier.size(56.dp)) {
+                        Icon(painterResource(R.drawable.ic_chunky_shuffle), contentDescription = "Shuffle", modifier = Modifier.size(24.dp))
+                    }
+                    FilledIconButton(onClick = onPlay, modifier = Modifier.size(80.dp)) {
+                        Icon(painterResource(R.drawable.ic_chunky_play), contentDescription = "Play", modifier = Modifier.size(36.dp))
+                    }
+                }
+                return@Column
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,

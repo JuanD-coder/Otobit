@@ -1,0 +1,83 @@
+{
+ "entities": {
+  "Q24895391": {
+   "id": "Q24895391",
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 215380,
+         "id": "Q215380"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1902": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": "0rFHElzeddB9ymDjgpBENX",
+        "type": "string"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P434": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": "8bff8d1d-2e87-4b97-9909-2bd3404e92b9",
+        "type": "string"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P18": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": "Lamp performing at the McMenamin’s Crystal Ballroom in October 2024.jpg",
+        "type": "string"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2722": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": "81875",
+        "type": "string"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Lamp (band)"
+    },
+    "jawiki": {
+     "site": "jawiki",
+     "title": "Lamp (バンド)"
+    }
+   }
+  }
+ }
+}

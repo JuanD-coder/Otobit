@@ -84,6 +84,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.juandev.otobit.R
+import com.juandev.otobit.core.external.MusicPlatform
+import com.juandev.otobit.core.external.openArtistOnPlatform
 import com.juandev.otobit.core.external.openOnPlatform
 import com.juandev.otobit.core.lyrics.openSongMeaning
 import com.juandev.otobit.domain.model.PlayerBackground
@@ -112,6 +114,7 @@ fun AudioPlayerScreen(
     onEditInfo: (songId: Long) -> Unit = {},
     viewModel: PlayerViewModel = hiltViewModel(),
     lyricsViewModel: LyricsViewModel = hiltViewModel(),
+    artistLinks: ArtistLinksViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiStatePlayer.collectAsStateWithLifecycle()
     val lyricsState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
@@ -119,6 +122,7 @@ fun AudioPlayerScreen(
     var addingToPlaylist by remember { mutableStateOf(false) }
     val song = uiState.currentSelectedSong
     val targets = songMenuTargets(song)
+    val artistProfile by remember(song.knownArtist) { artistLinks.profileOf(song.knownArtist) }.collectAsStateWithLifecycle(null)
     val menuActions = SongMenuActions(
         onEditInfo = { if (song.id != EMPTY_SONG_DATA.id) onEditInfo(song.id) },
         onAddToPlaylist = { addingToPlaylist = true },
@@ -126,6 +130,12 @@ fun AudioPlayerScreen(
         onGoToArtist = targets.artist?.let { name -> { onOpenArtist(name) } },
         onOpenOnPlatform = { platform -> openOnPlatform(context, platform, song.knownArtist, song.title) },
         onOpenMeaning = { openSongMeaning(context, song.knownArtist.orEmpty(), song.title) },
+        onOpenArtistOnPlatform = song.knownArtist?.let { artist ->
+            { platform ->
+                val url = if (platform == MusicPlatform.SPOTIFY) artistProfile?.spotifyUrl else artistProfile?.youtubeMusicUrl
+                openArtistOnPlatform(context, platform, artist, url)
+            }
+        },
     )
     PlayerScreenContent(
         state = uiState,
