@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.rememberAsyncImagePainter
 import com.juandev.otobit.R
 import com.juandev.otobit.core.player.formatDuration
+import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
 
@@ -78,7 +79,7 @@ fun AllSongsScreenContent(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = "${songs.size} songs",
+                        text = songCountLabel(songs.size),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f),
                     )

@@ -27,7 +27,8 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
         MediaStore.Audio.AudioColumns.DATA,
         MediaStore.Audio.AudioColumns.DURATION,
         MediaStore.Audio.AudioColumns.TITLE,
-        MediaStore.Audio.Media.ALBUM_ID
+        MediaStore.Audio.Media.ALBUM_ID,
+        MediaStore.Audio.Media.ALBUM,
     )
 
     private var defaultSelectionClause: String? =
@@ -97,6 +98,7 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
         val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.DURATION)
         val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.TITLE)
         val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+        val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
 
         val id = cursor.getLong(idColumn)
         val displayName = cursor.getString(displayNameColumn)
@@ -123,7 +125,9 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
             data = data,
             duration = duration,
             id = id,
-            artworkImgUri = artworkUri.toString()
+            artworkImgUri = artworkUri.toString(),
+            album = cursor.getString(albumColumn).orEmpty(),
+            albumId = albumId,
         )
     }
 }

@@ -10,4 +10,6 @@ data class SongData(
     val duration: Int,
     val uri: String,
     val artworkImgUri: String?,
+    val album: String = "",
+    val albumId: Long = 0L,
 )

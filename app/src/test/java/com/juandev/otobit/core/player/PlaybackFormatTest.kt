@@ -26,4 +26,11 @@ class PlaybackFormatTest {
         assertEquals("03:39", formatDuration(219_000))
         assertEquals("1:01:05", formatDuration(3_665_000))
     }
+
+    @Test
+    fun songCountLabel_isSingularOnlyForOne() {
+        assertEquals("0 songs", songCountLabel(0))
+        assertEquals("1 song", songCountLabel(1))
+        assertEquals("2 songs", songCountLabel(2))
+    }
 }

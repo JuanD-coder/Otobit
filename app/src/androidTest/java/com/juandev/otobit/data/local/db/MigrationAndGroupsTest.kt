@@ -1,0 +1,65 @@
+package com.juandev.otobit.data.local.db
+
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MigrationAndGroupsTest {
+
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), OtobitDatabase::class.java)
+
+    @Test
+    fun migrate1To2_keepsSongs_andDefaultsAlbumColumns() {
+        helper.createDatabase(DB, 1).apply {
+            execSQL("INSERT INTO songs (id, title, artist, displayName, data, durationMs, uri, artworkUri) VALUES (1, 'kept', 'a', 'kept.mp3', '/m/kept.mp3', 1000, 'content://x/1', NULL)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 2, true)
+
+        db.query("SELECT title, album, albumId FROM songs WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("kept", c.getString(0))
+            assertEquals("", c.getString(1))
+            assertEquals(0L, c.getLong(2))
+        }
+    }
+
+    @Test
+    fun artistAndAlbumQueries_groupAndFilterTheLibrary() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), OtobitDatabase::class.java).build()
+        val dao = db.songDao()
+        dao.sync(
+            listOf(
+                song(1, "b-song", artist = "Lamp", album = "Ribbon", albumId = 10),
+                song(2, "a-song", artist = "Lamp", album = "Ribbon", albumId = 10),
+                song(3, "c-song", artist = "aiko", album = "Kanojo", albumId = 20),
+            )
+        )
+
+        assertEquals(listOf(ArtistRow("aiko", 1, null), ArtistRow("Lamp", 2, null)), dao.observeArtists().first())
+        assertEquals(listOf("Kanojo" to 1, "Ribbon" to 2), dao.observeAlbums().first().map { it.title to it.songCount })
+        assertEquals(listOf("a-song", "b-song"), dao.observeByAlbum(10).first().map { it.title })
+        assertEquals(listOf(3L), dao.observeByArtist("aiko").first().map { it.id })
+        db.close()
+    }
+
+    private fun song(id: Long, title: String, artist: String, album: String, albumId: Long) = SongEntity(
+        id = id, title = title, artist = artist, displayName = "$title.mp3", data = "/m/$title.mp3",
+        durationMs = 1_000, uri = "content://x/$id", artworkUri = null, album = album, albumId = albumId,
+    )
+
+    private companion object {
+        const val DB = "migration-test"
+    }
+}

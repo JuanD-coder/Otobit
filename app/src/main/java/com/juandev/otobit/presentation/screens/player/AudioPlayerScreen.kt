@@ -61,6 +61,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.juandev.otobit.R
+import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.domain.player.QueueItem
 import com.juandev.otobit.domain.player.RepeatMode
@@ -290,7 +291,7 @@ private fun QueueSheet(
     )
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(
-            text = "Queue · ${queue.size} songs",
+            text = "Queue · ${songCountLabel(queue.size)}",
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )

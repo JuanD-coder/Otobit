@@ -19,3 +19,5 @@ fun formatDuration(ms: Long): String {
     return if (hours > 0) String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
     else String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
 }
+
+fun songCountLabel(count: Int): String = if (count == 1) "1 song" else "$count songs"

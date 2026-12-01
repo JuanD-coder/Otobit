@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.domain.model.Album
+import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.model.ThemeSettings
@@ -37,6 +39,10 @@ class FakeSongRepository(
     }
 
     override suspend fun getSongDataById(songId: Long): SongData? = stored.value.find { it.id == songId }
+    override fun observeArtists(): Flow<List<Artist>> = MutableStateFlow(emptyList())
+    override fun observeAlbums(): Flow<List<Album>> = MutableStateFlow(emptyList())
+    override fun observeSongsByArtist(artist: String): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override fun observeSongsByAlbum(albumId: Long): Flow<List<SongData>> = MutableStateFlow(emptyList())
 }
 
 /** Records the commands it receives; tests drive [state] and [positionMs] directly. */

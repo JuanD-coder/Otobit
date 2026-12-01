@@ -1,5 +1,7 @@
 package com.juandev.otobit.domain.repository
 
+import com.juandev.otobit.domain.model.Album
+import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.SongData
 import kotlinx.coroutines.flow.Flow
 
@@ -12,5 +14,13 @@ interface SongRepository {
     suspend fun refreshLibrary()
 
     suspend fun getSongDataById(songId: Long): SongData?
+
+    fun observeArtists(): Flow<List<Artist>>
+
+    fun observeAlbums(): Flow<List<Album>>
+
+    fun observeSongsByArtist(artist: String): Flow<List<SongData>>
+
+    fun observeSongsByAlbum(albumId: Long): Flow<List<SongData>>
 
 }

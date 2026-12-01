@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -20,7 +21,15 @@ data class SongEntity(
     val durationMs: Int,
     val uri: String,
     val artworkUri: String?,
+    @ColumnInfo(defaultValue = "") val album: String = "",
+    @ColumnInfo(defaultValue = "0") val albumId: Long = 0L,
 )
+
+/** One row per artist of the stored library. */
+data class ArtistRow(val name: String, val songCount: Int, val artworkUri: String?)
+
+/** One row per album of the stored library. */
+data class AlbumRow(val albumId: Long, val title: String, val artist: String, val songCount: Int, val artworkUri: String?)
 
 @Dao
 abstract class SongDao {
@@ -30,6 +39,18 @@ abstract class SongDao {
 
     @Query("SELECT * FROM songs WHERE id = :id")
     abstract suspend fun getById(id: Long): SongEntity?
+
+    @Query("SELECT artist AS name, COUNT(*) AS songCount, MIN(artworkUri) AS artworkUri FROM songs GROUP BY artist ORDER BY artist COLLATE NOCASE")
+    abstract fun observeArtists(): Flow<List<ArtistRow>>
+
+    @Query("SELECT albumId, MIN(album) AS title, MIN(artist) AS artist, COUNT(*) AS songCount, MIN(artworkUri) AS artworkUri FROM songs GROUP BY albumId ORDER BY title COLLATE NOCASE")
+    abstract fun observeAlbums(): Flow<List<AlbumRow>>
+
+    @Query("SELECT * FROM songs WHERE artist = :artist ORDER BY album COLLATE NOCASE, title COLLATE NOCASE")
+    abstract fun observeByArtist(artist: String): Flow<List<SongEntity>>
+
+    @Query("SELECT * FROM songs WHERE albumId = :albumId ORDER BY title COLLATE NOCASE")
+    abstract fun observeByAlbum(albumId: Long): Flow<List<SongEntity>>
 
     /** Makes the table match [songs]: inserts new rows, updates changed ones, deletes the rest. */
     @Transaction
@@ -63,6 +84,8 @@ fun SongData.toEntity() = SongEntity(
     durationMs = duration,
     uri = uri,
     artworkUri = artworkImgUri,
+    album = album,
+    albumId = albumId,
 )
 
 fun SongEntity.toSongData() = SongData(
@@ -74,4 +97,6 @@ fun SongEntity.toSongData() = SongData(
     duration = durationMs,
     uri = uri,
     artworkImgUri = artworkUri,
+    album = album,
+    albumId = albumId,
 )

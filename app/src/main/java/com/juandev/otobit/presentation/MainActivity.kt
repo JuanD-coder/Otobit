@@ -11,6 +11,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -20,19 +21,26 @@ import com.juandev.otobit.core.components.NavigationBar
 import com.juandev.otobit.core.navigation.NavItemList
 import com.juandev.otobit.core.navigation.NavigationWrapper
 import com.juandev.otobit.core.navigation.PlayerNow
+import com.juandev.otobit.core.navigation.Settings
+import com.juandev.otobit.core.navigation.Splash
 import com.juandev.otobit.core.player.PlayerConnection
+import com.juandev.otobit.domain.repository.SongRepository
 import com.juandev.otobit.presentation.screens.player.EMPTY_SONG_DATA
 import com.juandev.otobit.presentation.screens.player.PlayerViewModel
 import com.juandev.otobit.presentation.screens.player.UIEventsPlayer
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var playerConnection: PlayerConnection
+
+    @Inject
+    lateinit var songRepository: SongRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +58,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         playerConnection.connect()
+        // Pick up songs downloaded while the app was away. Before the permission is granted this fails
+        // and the cached library stays as it is.
+        lifecycleScope.launch { runCatching { songRepository.refreshLibrary() } }
     }
 
     override fun onStop() {
@@ -77,9 +88,10 @@ fun BottomNavScreen() {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            currentNavItem?.let { activeNavItem ->
-                Column {
-                    if (playerState.currentSelectedSong.id != EMPTY_SONG_DATA.id) {
+            Column {
+                    // The mini player follows every library screen, detail lists included.
+                    val showMiniPlayer = noMiniPlayerRoutes.none { currentRouteString?.startsWith(it) == true }
+                    if (showMiniPlayer && playerState.currentSelectedSong.id != EMPTY_SONG_DATA.id) {
                         MiniPlayer(
                             song = playerState.currentSelectedSong,
                             isPlaying = playerState.isPlaying,
@@ -89,11 +101,12 @@ fun BottomNavScreen() {
                             onNext = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToNext) },
                         )
                     }
-                    NavigationBar(
-                        navController = navController,
-                        currentNavItemRoute = activeNavItem.route
-                    )
-                }
+                    currentNavItem?.let { activeNavItem ->
+                        NavigationBar(
+                            navController = navController,
+                            currentNavItemRoute = activeNavItem.route
+                        )
+                    }
             }
         }
     ) { innerPadding ->
@@ -103,3 +116,5 @@ fun BottomNavScreen() {
         )
     }
 }
+
+private val noMiniPlayerRoutes = listOf(PlayerNow::class, Splash::class, Settings::class).mapNotNull { it.qualifiedName }

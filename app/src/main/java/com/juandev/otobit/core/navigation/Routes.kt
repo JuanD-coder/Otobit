@@ -25,3 +25,12 @@ data object PlayerNow: RouteDestination
 
 @Serializable
 data object Settings: RouteDestination
+
+/** A list of songs grouped by [kind]: the artist name or the album id goes in [key]. */
+@Serializable
+data class SongCollection(val kind: String, val key: String, val title: String) : RouteDestination {
+    companion object {
+        const val ARTIST = "artist"
+        const val ALBUM = "album"
+    }
+}
