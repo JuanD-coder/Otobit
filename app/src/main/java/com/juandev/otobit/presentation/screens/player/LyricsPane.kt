@@ -107,6 +107,7 @@ fun LyricsPane(
         LyricsSearchDialog(
             initialQuery = state.searchQuery,
             results = state.candidates,
+            failed = state.searchFailed,
             onSearch = onSearch,
             onChoose = { onChoose(it); searching = false },
             onDismiss = { onCloseSearch(); searching = false },
@@ -184,6 +185,7 @@ private fun Message(text: String, action: String, onAction: () -> Unit) {
 private fun LyricsSearchDialog(
     initialQuery: String,
     results: List<LyricsCandidate>?,
+    failed: Boolean,
     onSearch: (String) -> Unit,
     onChoose: (LyricsCandidate) -> Unit,
     onDismiss: () -> Unit,
@@ -197,6 +199,7 @@ private fun LyricsSearchDialog(
                 OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Button(onClick = { onSearch(query) }, enabled = query.isNotBlank()) { Text("Search") }
                 when {
+                    failed -> Text("Couldn't reach LRCLIB. Try again.", color = MaterialTheme.colorScheme.error)
                     results == null -> Unit
                     results.isEmpty() -> Text("No results", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> LazyColumn(Modifier.fillMaxWidth()) {

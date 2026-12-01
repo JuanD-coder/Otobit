@@ -3,7 +3,7 @@ package com.juandev.otobit.core.lyrics
 import com.juandev.otobit.domain.model.LyricLine
 
 private val TIME_TAG = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
-private val OFFSET_TAG = Regex("""^\[offset:\s*([+-]?\d+)]""", RegexOption.IGNORE_CASE)
+private val OFFSET_TAG = Regex("""^\[offset:\s*([+-]?\d{1,9})]""", RegexOption.IGNORE_CASE)
 
 /**
  * Parses LRC text into lines sorted by time. A line may carry several time tags
@@ -11,11 +11,13 @@ private val OFFSET_TAG = Regex("""^\[offset:\s*([+-]?\d+)]""", RegexOption.IGNOR
  * [offset:] is applied. Empty texts are kept: they mark instrumental gaps.
  */
 fun parseLrc(lrc: String): List<LyricLine> {
-    var offsetMs = 0L
+    val text = lrc.removePrefix("\uFEFF")
+    // The offset applies to the whole file wherever the tag sits; absurd values are ignored.
+    val offsetMs = text.lineSequence().firstNotNullOfOrNull { OFFSET_TAG.find(it.trim())?.groupValues?.get(1)?.toLongOrNull() } ?: 0L
     val lines = mutableListOf<LyricLine>()
-    lrc.lineSequence().forEach { raw ->
+    text.lineSequence().forEach { raw ->
         val line = raw.trim()
-        OFFSET_TAG.find(line)?.let { offsetMs = it.groupValues[1].toLong(); return@forEach }
+        if (OFFSET_TAG.containsMatchIn(line)) return@forEach
         val tags = generateSequence(TIME_TAG.matchAt(line, 0)) { prev -> TIME_TAG.matchAt(line, prev.range.last + 1) }.toList()
         if (tags.isEmpty()) return@forEach
         val text = line.substring(tags.last().range.last + 1).trim()

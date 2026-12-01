@@ -42,6 +42,12 @@ class LrcParserTest {
     }
 
     @Test
+    fun bomIsIgnored_offsetAppliesWhereverItSits_andAbsurdOffsetsAreSkipped() {
+        assertEquals(listOf(LyricLine(500, "a"), LyricLine(1_500, "b")), parseLrc("\uFEFF[00:01.00] a\n[00:02.00] b\n[offset:500]"))
+        assertEquals(listOf(LyricLine(1_000, "a")), parseLrc("[offset:99999999999999999999999]\n[00:01.00] a"))
+    }
+
+    @Test
     fun activeLineIndex_findsTheLastLineStartedAtThePosition() {
         val lines = listOf(LyricLine(1_000, "a"), LyricLine(5_000, "b"), LyricLine(9_000, "c"))
 

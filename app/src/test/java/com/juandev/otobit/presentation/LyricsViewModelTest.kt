@@ -61,6 +61,7 @@ class LyricsViewModelTest {
 
         vm.adjustOffset(500)
         assertEquals(1, vm.uiState.value.activeIndex) // 4_800 + 500 reaches line 2
+        testScheduler.advanceUntilIdle()
         assertEquals(listOf(1L to 500L), repo.offsets)
 
         vm.seekToLine(lines[2])
@@ -89,6 +90,32 @@ class LyricsViewModelTest {
         gate.complete(Lyrics(1, lines, null, "LRCLIB"))
 
         assertEquals(LyricsStatus.NotFound, vm.uiState.value.status)
+    }
+
+    @Test
+    fun searchFailure_isReported_andLateSearchResultsOfThePreviousSongAreDropped() = runTest(UnconfinedTestDispatcher()) {
+        val gate = CompletableDeferred<List<LyricsCandidate>>()
+        var fail = true
+        val repo = object : LyricsRepository {
+            override suspend fun lyricsFor(song: SongData): Lyrics? = null
+            override suspend fun search(query: String): List<LyricsCandidate> = if (fail) throw IOException("offline") else gate.await()
+            override suspend fun choose(songId: Long, candidate: LyricsCandidate) = error("unused")
+            override suspend fun setOffset(songId: Long, offsetMs: Long) = Unit
+        }
+        val player = FakeMusicPlayer()
+        val songs = FakeSongRepository(mediaStore = listOf(song(1), song(2))).also { it.refreshLibrary() }
+        val vm = LyricsViewModel(player, songs, repo, FakeAppSettingsRepository(), JapaneseReadings())
+        backgroundScope.launch { vm.uiState.collect {} }
+        player.state.value = PlaybackState(currentSongId = 1)
+
+        vm.search("x")
+        assertEquals(true, vm.uiState.value.searchFailed)
+
+        fail = false
+        vm.search("y") // slow search for song 1
+        player.state.value = PlaybackState(currentSongId = 2)
+        gate.complete(listOf(LyricsCandidate(9, "t", "a", "al", 1.0, "[00:01.00] x", null, false)))
+        assertEquals(null, vm.uiState.value.candidates)
     }
 
     @Test
