@@ -70,9 +70,27 @@ import com.juandev.otobit.domain.player.RepeatMode
 fun AudioPlayerScreen(
     onCollapse: () -> Unit,
     viewModel: PlayerViewModel = hiltViewModel(),
+    lyricsViewModel: LyricsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiStatePlayer.collectAsStateWithLifecycle()
-    PlayerScreenContent(state = uiState, onCollapse = onCollapse, onEvent = viewModel::onUIEvents)
+    val lyricsState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
+    PlayerScreenContent(
+        state = uiState,
+        onCollapse = onCollapse,
+        onEvent = viewModel::onUIEvents,
+        lyrics = { modifier ->
+            LyricsPane(
+                state = lyricsState,
+                onLineClick = lyricsViewModel::seekToLine,
+                onAdjustOffset = lyricsViewModel::adjustOffset,
+                onRetry = lyricsViewModel::retry,
+                onSearch = lyricsViewModel::search,
+                onChoose = lyricsViewModel::choose,
+                onCloseSearch = lyricsViewModel::closeSearch,
+                modifier = modifier,
+            )
+        },
+    )
 }
 
 @Composable
@@ -80,7 +98,9 @@ fun PlayerScreenContent(
     state: PlayerScreenUiState,
     onCollapse: () -> Unit,
     onEvent: (UIEventsPlayer) -> Unit,
+    lyrics: @Composable (Modifier) -> Unit = {},
 ) {
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showSleepTimer by rememberSaveable { mutableStateOf(false) }
     val sleepTimerActive = (state.sleepTimerEndsAtMs ?: 0L) > System.currentTimeMillis()
@@ -97,35 +117,20 @@ fun PlayerScreenContent(
                 Icon(painterResource(R.drawable.ic_collapse), contentDescription = "Close player")
             }
 
-            Spacer(Modifier.weight(1f))
-            AsyncImage(
-                model = state.currentSelectedSong.artworkImgUri,
-                contentDescription = "Album art",
-                contentScale = ContentScale.Crop,
-                placeholder = painterResource(R.drawable.ic_music_note),
-                error = painterResource(R.drawable.ic_music_note),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            )
-            Spacer(Modifier.weight(1f))
-
-            Text(
-                text = state.currentSelectedSong.title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                modifier = Modifier.basicMarquee(),
-            )
-            Text(
-                text = state.currentSelectedSong.artist,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (showLyrics) {
+                // Lyrics take the artwork's place; the track shrinks to a row, as in Metrolist.
+                lyrics(Modifier.weight(1f).fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Artwork(state.currentSelectedSong.artworkImgUri, Modifier.size(56.dp), RoundedCornerShape(16.dp))
+                    Column(Modifier.padding(start = 12.dp)) { TrackTitle(state) }
+                }
+            } else {
+                Spacer(Modifier.weight(1f))
+                Artwork(state.currentSelectedSong.artworkImgUri, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(28.dp))
+                Spacer(Modifier.weight(1f))
+                TrackTitle(state)
+            }
 
             Spacer(Modifier.height(16.dp))
             SeekBar(progress = state.progress, onSeek = { onEvent(UIEventsPlayer.SeekToProgress(it)) })
@@ -151,8 +156,7 @@ fun PlayerScreenContent(
                 ToggleAction(R.drawable.shuffle, "Shuffle", checked = state.shuffleEnabled) {
                     onEvent(UIEventsPlayer.ToggleShuffle)
                 }
-                // Lyrics arrive in F2.
-                ToggleAction(R.drawable.ic_lyrics, "Lyrics", checked = false, enabled = false) {}
+                ToggleAction(R.drawable.ic_lyrics, "Lyrics", checked = showLyrics) { showLyrics = !showLyrics }
                 ToggleAction(
                     icon = if (state.repeatMode == RepeatMode.ONE) R.drawable.ic_repeat_one else R.drawable.repeat,
                     description = "Repeat",
@@ -181,6 +185,36 @@ fun PlayerScreenContent(
             onDismiss = { showSleepTimer = false },
         )
     }
+}
+
+@Composable
+private fun Artwork(uri: String?, modifier: Modifier, shape: RoundedCornerShape) {
+    AsyncImage(
+        model = uri,
+        contentDescription = "Album art",
+        contentScale = ContentScale.Crop,
+        placeholder = painterResource(R.drawable.ic_music_note),
+        error = painterResource(R.drawable.ic_music_note),
+        modifier = modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
+}
+
+@Composable
+private fun TrackTitle(state: PlayerScreenUiState) {
+    Text(
+        text = state.currentSelectedSong.title,
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        modifier = Modifier.basicMarquee(),
+    )
+    Text(
+        text = state.currentSelectedSong.artist,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

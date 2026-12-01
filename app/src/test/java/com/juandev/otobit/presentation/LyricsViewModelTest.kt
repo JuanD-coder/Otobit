@@ -1,0 +1,79 @@
+package com.juandev.otobit.presentation
+
+import com.juandev.otobit.domain.model.LyricLine
+import com.juandev.otobit.domain.model.Lyrics
+import com.juandev.otobit.domain.model.LyricsCandidate
+import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.player.PlaybackState
+import com.juandev.otobit.domain.repository.LyricsRepository
+import com.juandev.otobit.presentation.screens.player.LyricsStatus
+import com.juandev.otobit.presentation.screens.player.LyricsViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import java.io.IOException
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LyricsViewModelTest {
+
+    private val lines = listOf(LyricLine(1_000, "一"), LyricLine(5_000, "二"), LyricLine(9_000, "三"))
+
+    private class FakeLyrics(var result: () -> Lyrics?) : LyricsRepository {
+        val offsets = mutableListOf<Pair<Long, Long>>()
+        override suspend fun lyricsFor(song: SongData) = result()
+        override suspend fun search(query: String) = emptyList<LyricsCandidate>()
+        override suspend fun choose(songId: Long, candidate: LyricsCandidate) = error("unused")
+        override suspend fun setOffset(songId: Long, offsetMs: Long) { offsets += songId to offsetMs }
+    }
+
+    @Before
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private suspend fun setup(lyrics: FakeLyrics): Pair<FakeMusicPlayer, LyricsViewModel> {
+        val player = FakeMusicPlayer()
+        val songs = FakeSongRepository(mediaStore = listOf(song(1))).also { it.refreshLibrary() }
+        val vm = LyricsViewModel(player, songs, lyrics)
+        player.state.value = PlaybackState(currentSongId = 1)
+        return player to vm
+    }
+
+    @Test
+    fun activeLine_followsPositionPlusOffset_andOffsetIsSavedAndUsedWhenSeeking() = runTest(UnconfinedTestDispatcher()) {
+        val repo = FakeLyrics { Lyrics(1, lines, null, "LRCLIB") }
+        val (player, vm) = setup(repo)
+        backgroundScope.launch { vm.uiState.collect {} }
+
+        player.positionMs.value = 4_800
+        assertEquals(0, vm.uiState.value.activeIndex)
+
+        vm.adjustOffset(500)
+        assertEquals(1, vm.uiState.value.activeIndex) // 4_800 + 500 reaches line 2
+        assertEquals(listOf(1L to 500L), repo.offsets)
+
+        vm.seekToLine(lines[2])
+        assertEquals("seekTo(8500)", player.commands.last())
+    }
+
+    @Test
+    fun missingLyrics_isNotFound_andOfflineIsReported() = runTest(UnconfinedTestDispatcher()) {
+        val repo = FakeLyrics { null }
+        val (_, vm) = setup(repo)
+        backgroundScope.launch { vm.uiState.collect {} }
+        assertEquals(LyricsStatus.NotFound, vm.uiState.value.status)
+
+        repo.result = { throw IOException("offline") }
+        vm.retry()
+        assertEquals(LyricsStatus.Offline, vm.uiState.value.status)
+    }
+}
