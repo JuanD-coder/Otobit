@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.artists
 
+import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,6 +56,7 @@ fun ArtistsScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                RomajiLine(artist.name, textAlign = TextAlign.Center)
                 Text(
                     songCountLabel(artist.songCount),
                     style = MaterialTheme.typography.bodySmall,

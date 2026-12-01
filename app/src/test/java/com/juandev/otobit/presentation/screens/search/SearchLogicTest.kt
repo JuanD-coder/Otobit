@@ -37,3 +37,19 @@ class SearchLogicTest {
         assertEquals(listOf("Lampa"), r.artists.map { it.name })
     }
 }
+
+class SearchRomajiTest {
+    private val songs = listOf(song(1, "恋人と雨雲").copy(artist = "Lamp", album = "東京"), song(2, "Other"))
+    private val romaji = mapOf("恋人と雨雲" to "Koibito to Amagumo", "東京" to "Tōkyō")
+
+    @Test fun romajiMatches_ignoringCaseAccentsAndSpaces() {
+        val lookup: (String) -> String? = romaji::get
+        assertEquals(listOf(1L), searchLibrary("koibito", songs, emptyList(), emptyList(), lookup).songs.map { it.id })
+        assertEquals(listOf(1L), searchLibrary("KoibitoToAma", songs, emptyList(), emptyList(), lookup).songs.map { it.id })
+        assertEquals(listOf(1L), searchLibrary("tokyo", songs, emptyList(), emptyList(), lookup).songs.map { it.id })
+    }
+
+    @Test fun withoutLookup_romajiDoesNotMatch() {
+        assertTrue(searchLibrary("koibito", songs, emptyList(), emptyList()).isEmpty)
+    }
+}

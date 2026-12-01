@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -186,6 +187,7 @@ private fun QueueRow(item: QueueItem, isCurrent: Boolean, isPlaying: Boolean, on
         ArtworkImage(item.artworkUri, Modifier.size(48.dp), if (isCurrent) rememberCookieShape() else RoundedCornerShape(12.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, color = content)
+            RomajiLine(item.title)
             val duration = if (item.durationMs > 0) " · ${formatDuration(item.durationMs)}" else ""
             Text(
                 "${item.artist}$duration",

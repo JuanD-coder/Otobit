@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.home
 
+import com.juandev.otobit.presentation.ui.components.RomajiLine
 import com.juandev.otobit.presentation.ui.components.JapanesePatternBackground
 import com.juandev.otobit.presentation.ui.components.PatternShape
 import androidx.annotation.DrawableRes
@@ -137,6 +138,7 @@ fun HomeScreen(
                     Column(Modifier.animateItem().width(140.dp).clip(RoundedCornerShape(20.dp)).bounceClickable { viewModel.playFrom(recentlyPlayed, song.id) }.padding(bottom = 8.dp)) {
                         ArtworkImage(song.artworkImgUri, Modifier.size(140.dp))
                         Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 6.dp, end = 6.dp))
+                        RomajiLine(song.title, modifier = Modifier.padding(horizontal = 6.dp))
                         Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
                     }
                 }
@@ -248,6 +250,7 @@ private fun SongTile(song: SongData, modifier: Modifier, onClick: () -> Unit) {
         ArtworkImage(song.artworkImgUri, Modifier.size(64.dp), RoundedCornerShape(14.dp))
         Column {
             Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            RomajiLine(song.title)
             Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

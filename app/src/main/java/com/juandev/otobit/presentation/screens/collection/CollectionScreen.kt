@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -239,6 +240,7 @@ private fun CollectionHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 20.dp),
             )
+            RomajiLine(title, MaterialTheme.typography.titleMedium, TextAlign.Center)
             if (artist != null) {
                 Text(
                     artist,
@@ -248,6 +250,7 @@ private fun CollectionHeader(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(12.dp)).clickable { onArtistClick(artist) }.padding(horizontal = 8.dp, vertical = 2.dp),
                 )
+                RomajiLine(artist, textAlign = TextAlign.Center)
             }
             Text(
                 meta,

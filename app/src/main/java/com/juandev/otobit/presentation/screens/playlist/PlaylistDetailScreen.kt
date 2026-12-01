@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.playlist
 
+import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -235,6 +236,7 @@ private fun Header(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 20.dp),
         )
+        RomajiLine(name, MaterialTheme.typography.titleMedium, TextAlign.Center)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.padding(top = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = onPlay, shape = CircleShape) {

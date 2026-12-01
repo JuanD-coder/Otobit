@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.presentation.ui.components.RomajiLine
 import android.os.Build
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -140,7 +141,9 @@ fun LyricsPane(
             )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                RomajiLine(title)
                 Text(artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                RomajiLine(artist)
             }
             if (state.isJapanese) ReadingModeButton(state.readingMode, onCycleReadingMode)
             SongMenuButton(menuActions) { dismiss ->

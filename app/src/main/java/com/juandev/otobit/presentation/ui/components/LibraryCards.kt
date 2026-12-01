@@ -59,6 +59,7 @@ fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier) 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
         )
+        RomajiLine(album.title)
         Text(
             album.artist,
             style = MaterialTheme.typography.bodySmall,

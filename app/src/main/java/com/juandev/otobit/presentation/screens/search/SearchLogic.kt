@@ -19,11 +19,23 @@ private val COMBINING_MARKS = Regex("\\p{Mn}+")
 fun normalizeForSearch(text: String): String =
     COMBINING_MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
 
-/** Substring match over title/artist/album (songs), title/artist (albums) and name (artists); blank query matches nothing. */
-fun searchLibrary(query: String, songs: List<SongData>, albums: List<Album>, artists: List<Artist>): SearchResults {
+/**
+ * Substring match over title/artist/album (songs), title/artist (albums) and name (artists); blank query matches nothing.
+ * [romaji] gives a name's romaji, which also matches (spaces ignored, so "koibitoto" finds "Koibito to Amagumo").
+ */
+fun searchLibrary(
+    query: String,
+    songs: List<SongData>,
+    albums: List<Album>,
+    artists: List<Artist>,
+    romaji: (String) -> String? = { null },
+): SearchResults {
     val q = normalizeForSearch(query.trim())
     if (q.isEmpty()) return SearchResults()
-    fun hit(vararg fields: String) = fields.any { normalizeForSearch(it).contains(q) }
+    val compact = q.replace(" ", "")
+    fun hit(vararg fields: String) = fields.any { field ->
+        normalizeForSearch(field).contains(q) || romaji(field)?.let { normalizeForSearch(it).replace(" ", "").contains(compact) } == true
+    }
     return SearchResults(
         songs = songs.filter { hit(it.title, it.artist, it.album) },
         albums = albums.filter { hit(it.title, it.artist) },

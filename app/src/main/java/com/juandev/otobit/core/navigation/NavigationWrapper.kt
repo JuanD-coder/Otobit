@@ -42,6 +42,7 @@ import com.juandev.otobit.presentation.screens.playlist.PlaylistDetailScreen
 import com.juandev.otobit.presentation.screens.playlist.PlaylistsScreen
 import com.juandev.otobit.presentation.screens.settings.SettingsScreen
 import com.juandev.otobit.presentation.screens.splash.SplashScreen
+import com.juandev.otobit.presentation.ui.components.ProvideRomaji
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -91,6 +92,7 @@ fun NavigationWrapper(
 
     // The Home search pill grows into the Search field (bounds shared across the NavHost). The mini player lives
     // outside the NavHost and is not involved.
+    ProvideRomaji {
     SharedTransitionLayout(modifier) {
     val searchBounds: @Composable (androidx.compose.animation.AnimatedVisibilityScope) -> Modifier = { scope ->
         Modifier.sharedBounds(
@@ -178,6 +180,7 @@ fun NavigationWrapper(
             )
         }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
+    }
     }
     }
 }

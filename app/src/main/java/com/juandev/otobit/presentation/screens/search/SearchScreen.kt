@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.search
 
+import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -128,6 +129,7 @@ private fun ResultRow(artwork: String?, title: String, subtitle: String, shape: 
         ArtworkImage(artwork, Modifier.size(52.dp), shape)
         Column {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            RomajiLine(title)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -559,6 +560,7 @@ private fun TrackTitle(state: PlayerScreenUiState, reduced: Boolean, modifier: M
                 maxLines = 1,
                 modifier = Modifier.basicMarquee(),
             )
+            RomajiLine(title, MaterialTheme.typography.labelLarge, TextAlign.Center)
             Text(
                 text = artist,
                 style = MaterialTheme.typography.titleMedium,
@@ -567,6 +569,7 @@ private fun TrackTitle(state: PlayerScreenUiState, reduced: Boolean, modifier: M
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            RomajiLine(artist, textAlign = TextAlign.Center)
         }
     }
 }

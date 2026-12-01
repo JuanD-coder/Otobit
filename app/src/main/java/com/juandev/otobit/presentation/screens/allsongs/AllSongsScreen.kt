@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
+import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -186,6 +187,7 @@ fun SongItem(
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
             )
+            RomajiLine(song.title)
             Text(
                 text = if (trackNumber != null) duration else "${song.artist} · $duration",
                 style = MaterialTheme.typography.bodyMedium,

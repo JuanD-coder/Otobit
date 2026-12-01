@@ -2,6 +2,7 @@ package com.juandev.otobit.presentation.screens.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.juandev.otobit.core.names.NameReadings
 import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,12 +17,13 @@ import javax.inject.Inject
 class SearchViewModel @Inject constructor(
     songRepository: SongRepository,
     private val player: MusicPlayer,
+    names: NameReadings,
 ) : ViewModel() {
     val query = MutableStateFlow("")
 
     val results: StateFlow<SearchResults> = combine(
-        query, songRepository.observeSongs(), songRepository.observeAlbums(), songRepository.observeArtists(),
-    ) { q, songs, albums, artists -> searchLibrary(q, songs, albums, artists) }
+        query, songRepository.observeSongs(), songRepository.observeAlbums(), songRepository.observeArtists(), names.romaji,
+    ) { q, songs, albums, artists, romaji -> searchLibrary(q, songs, albums, artists, romaji::get) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
 
     /** Plays [songId] inside the current results. */
