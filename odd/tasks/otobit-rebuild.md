@@ -24,7 +24,7 @@ Branch: `feat/f0-foundations` → `feat/f1-player` (one branch per phase, stacke
 | T3 | S1, S7 | inline | done | Room 2.8.5 `songs` cache, chunked sync; SongDaoTest 2/2 on emulator (chunk test RED without chunking, GREEN with); emulator: add/remove file reflected, playback from Room list OK. Tests written after code (no RED for the first case) |
 | T4 | S7 | inline | done | covered by T2/T3 emulator checks |
 | F1-T1 | S8 | inline | done | connect retry (3x, 1s) on failure, reconnect on onDisconnected, pending commands cancelled on release, MediaStore read fails without permission / null cursor so the cache is kept. Emulator: revoked permission keeps cached list; play + 3 reconnect cycles + pause OK. Service-death path not exercisable on device (service shares the app process). ViewModel tests moved to F1-T2 (needs a player seam) |
-| F1-T2 | S8 | inline | pending | playback state: shuffle, repeat, queue, metadata; sleep timer |
+| F1-T2 | S8 | inline | done | domain port `MusicPlayer` (PlayerConnection implements it); shuffle, repeat, queue in play order, move/remove/jump; sleep timer as a custom session command run by the service (survives app in background); SongData URIs as String (domain free of Android types). ViewModelsTest 5/5 with fakes. Emulator: playback regression OK; new commands get device checks through the F1-T4/T5 UI |
 | F1-T3 | S8 | inline | pending | artwork color scheme + theme settings (DataStore) |
 | F1-T4 | S8 | inline | pending | now-playing screen redesign (fix swapped time labels) |
 | F1-T5 | S8 | inline | pending | mini-player, queue sheet, songs list |

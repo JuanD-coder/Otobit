@@ -43,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.rememberAsyncImagePainter
@@ -61,8 +60,8 @@ fun HomeScreenPrev() {
             onProgress = {},
             isSongPlaying = false,
             songList = listOf(
-                SongData(0L, "Title One", "Said", "Title One", "", 0, "".toUri(), "".toUri()),
-                SongData(0L, "Title two", "Unknown", "Title two", "", 0, "".toUri(), "".toUri()),
+                SongData(0L, "Title One", "Said", "Title One", "", 0, "", null),
+                SongData(0L, "Title two", "Unknown", "Title two", "", 0, "", null),
             ),
             currentPlayingSong = SongData(
                 0L,
@@ -71,8 +70,8 @@ fun HomeScreenPrev() {
                 "Title two",
                 "",
                 0,
-                "".toUri(),
-                "".toUri()
+                "",
+                null
             ),
             onStart = {},
             onItemClick = {},

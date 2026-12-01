@@ -2,14 +2,20 @@ package com.juandev.otobit.core.player.service
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.juandev.otobit.core.player.SleepTimer
 import com.juandev.otobit.presentation.MainActivity
 
 /**
@@ -19,6 +25,8 @@ import com.juandev.otobit.presentation.MainActivity
 class JetAudioService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val sleepTimer = Runnable { mediaSession?.player?.pause() }
 
     override fun onCreate() {
         super.onCreate()
@@ -42,13 +50,14 @@ class JetAudioService : MediaSessionService() {
 
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(openApp)
-            .setCallback(RebuildUriCallback)
+            .setCallback(SessionCallback())
             .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onDestroy() {
+        handler.removeCallbacks(sleepTimer)
         mediaSession?.run {
             player.release()
             release()
@@ -57,8 +66,35 @@ class JetAudioService : MediaSessionService() {
         super.onDestroy()
     }
 
-    /** Items from a controller may arrive without their local URI; restore it from requestMetadata. */
-    private object RebuildUriCallback : MediaSession.Callback {
+    private inner class SessionCallback : MediaSession.Callback {
+
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): MediaSession.ConnectionResult = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            .setAvailableSessionCommands(
+                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                    .add(SessionCommand(SleepTimer.ACTION, Bundle.EMPTY))
+                    .build()
+            )
+            .build()
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != SleepTimer.ACTION) {
+                return super.onCustomCommand(session, controller, customCommand, args)
+            }
+            handler.removeCallbacks(sleepTimer)
+            val delayMs = args.getLong(SleepTimer.KEY_DELAY_MS)
+            if (delayMs > 0) handler.postDelayed(sleepTimer, delayMs)
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        /** Items from a controller may arrive without their local URI; restore it from requestMetadata. */
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,

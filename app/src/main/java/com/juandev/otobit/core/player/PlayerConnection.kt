@@ -2,16 +2,24 @@ package com.juandev.otobit.core.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.juandev.otobit.core.player.service.JetAudioService
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.player.MusicPlayer
+import com.juandev.otobit.domain.player.PlaybackState
+import com.juandev.otobit.domain.player.QueueItem
+import com.juandev.otobit.domain.player.RepeatMode
+import com.juandev.otobit.domain.player.next
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -23,15 +31,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
-
-data class PlaybackState(
-    val currentSongId: Long? = null,
-    val isPlaying: Boolean = false,
-    val durationMs: Long = 0L,
-)
 
 /**
  * UI-side entry point to playback. Talks to [JetAudioService] through a [MediaController],
@@ -40,7 +43,7 @@ data class PlaybackState(
 @Singleton
 class PlayerConnection @Inject constructor(
     @ApplicationContext private val context: Context,
-) {
+) : MusicPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller = CompletableDeferred<MediaController>()
@@ -50,10 +53,10 @@ class PlayerConnection @Inject constructor(
     private var failedAttempts = 0
 
     private val _state = MutableStateFlow(PlaybackState())
-    val state: StateFlow<PlaybackState> = _state.asStateFlow()
+    override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
     /** Current position, polled only while collected. */
-    val positionMs: Flow<Long> = flow {
+    override val positionMs: Flow<Long> = flow {
         while (true) {
             connected?.let { lastPositionMs = it.currentPosition }
             emit(lastPositionMs)
@@ -117,14 +120,15 @@ class PlayerConnection @Inject constructor(
         controller = CompletableDeferred()
     }
 
-    fun playSongs(songs: List<SongData>, startSongId: Long) = withController {
+    override fun playSongs(songs: List<SongData>, startSongId: Long, shuffle: Boolean) = withController {
         val startIndex = songs.indexOfFirst { song -> song.id == startSongId }.coerceAtLeast(0)
+        it.shuffleModeEnabled = shuffle
         it.setMediaItems(songs.map(SongData::toMediaItem), startIndex, 0L)
         it.prepare()
         it.play()
     }
 
-    fun playPause() = withController {
+    override fun playPause() = withController {
         when {
             it.isPlaying -> it.pause()
             it.playbackState == Player.STATE_ENDED -> { it.seekToDefaultPosition(); it.play() }
@@ -132,22 +136,43 @@ class PlayerConnection @Inject constructor(
         }
     }
 
-    fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
-    fun next() = withController { it.seekToNext() }
-    fun previous() = withController { it.seekToPrevious() }
-    fun seekBack() = withController { it.seekBack() }
-    fun seekForward() = withController { it.seekForward() }
+    override fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
+    override fun next() = withController { it.seekToNext() }
+    override fun previous() = withController { it.seekToPrevious() }
+    override fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+    override fun cycleRepeatMode() = withController { it.repeatMode = it.repeatMode.toRepeatMode().next().toMedia3() }
+    override fun playQueueItem(index: Int) = withController { it.seekToDefaultPosition(index); it.play() }
+    override fun removeQueueItem(index: Int) = withController { it.removeMediaItem(index) }
+    override fun moveQueueItem(from: Int, to: Int) = withController { it.moveMediaItem(from, to) }
+
+    override fun setSleepTimer(minutes: Int?) {
+        val delayMs = (minutes ?: 0) * 60_000L
+        _state.update { it.copy(sleepTimerEndsAtMs = if (delayMs > 0) System.currentTimeMillis() + delayMs else null) }
+        // The timer runs in the service: the controller is released while the app is in background.
+        withController {
+            it.sendCustomCommand(
+                SessionCommand(SleepTimer.ACTION, Bundle.EMPTY),
+                Bundle().apply { putLong(SleepTimer.KEY_DELAY_MS, delayMs) }
+            )
+        }
+    }
 
     private fun withController(block: (MediaController) -> Unit) {
         scope.launch { block(controller.await()) }
     }
 
     private fun publish(player: Player) {
-        _state.value = PlaybackState(
-            currentSongId = player.currentMediaItem?.mediaId?.toLongOrNull(),
-            isPlaying = player.isPlaying,
-            durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L,
-        )
+        _state.update {
+            it.copy(
+                currentSongId = player.currentMediaItem?.mediaId?.toLongOrNull(),
+                isPlaying = player.isPlaying,
+                durationMs = player.duration.takeIf { d -> d != C.TIME_UNSET } ?: 0L,
+                shuffleEnabled = player.shuffleModeEnabled,
+                repeatMode = player.repeatMode.toRepeatMode(),
+                queue = player.playOrder().map { index -> player.getMediaItemAt(index).toQueueItem(index) },
+                currentIndex = player.currentMediaItemIndex,
+            )
+        }
     }
 
     private companion object {
@@ -161,12 +186,50 @@ class PlayerConnection @Inject constructor(
 fun SongData.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(id.toString())
     .setUri(uri)
-    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri.toUri()).build())
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
-            .setArtworkUri(artworkImgUri)
+            .setArtworkUri(artworkImgUri?.toUri())
             .build()
     )
     .build()
+
+/** Playlist indexes in the order they will play (follows the shuffle order when shuffle is on). */
+private fun Player.playOrder(): List<Int> {
+    val timeline = currentTimeline
+    val order = mutableListOf<Int>()
+    var index = timeline.getFirstWindowIndex(shuffleModeEnabled)
+    while (index != C.INDEX_UNSET) {
+        order += index
+        index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffleModeEnabled)
+    }
+    return order
+}
+
+private fun MediaItem.toQueueItem(index: Int) = QueueItem(
+    index = index,
+    songId = mediaId.toLongOrNull() ?: -1L,
+    title = mediaMetadata.title?.toString().orEmpty(),
+    artist = mediaMetadata.artist?.toString().orEmpty(),
+    artworkUri = mediaMetadata.artworkUri?.toString(),
+)
+
+private fun Int.toRepeatMode() = when (this) {
+    Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+    else -> RepeatMode.OFF
+}
+
+private fun RepeatMode.toMedia3() = when (this) {
+    RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+    RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+    RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+}
+
+/** Custom session command shared by [PlayerConnection] and the service. */
+object SleepTimer {
+    const val ACTION = "com.juandev.otobit.SLEEP_TIMER"
+    const val KEY_DELAY_MS = "delay_ms"
+}

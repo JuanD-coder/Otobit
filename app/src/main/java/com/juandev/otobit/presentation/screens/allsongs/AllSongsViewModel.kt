@@ -1,9 +1,8 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
-import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.juandev.otobit.core.player.PlayerConnection
+import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.core.player.positionForPercent
 import com.juandev.otobit.core.player.progressPercent
@@ -21,7 +20,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class AllSongsViewModel @Inject constructor(
-    private val playerConnection: PlayerConnection,
+    private val player: MusicPlayer,
     private val songRepository: SongRepository,
 ) : ViewModel() {
 
@@ -30,7 +29,7 @@ class AllSongsViewModel @Inject constructor(
     private val loadState = MutableStateFlow<ScreenLoadState>(ScreenLoadState.Initial)
 
     val uiState: StateFlow<AllSongsScreenUiState> = combine(
-        songs, loadState, playerConnection.state, playerConnection.positionMs
+        songs, loadState, player.state, player.positionMs
     ) { songs, loadState, playback, position ->
         AllSongsScreenUiState(
             loadState = loadState,
@@ -51,11 +50,11 @@ class AllSongsViewModel @Inject constructor(
 
     fun onUIEvents(uiEvent: UIEventsListSongs) {
         when (uiEvent) {
-            UIEventsListSongs.PlayPause -> playerConnection.playPause()
-            UIEventsListSongs.SeekToNext -> playerConnection.next()
-            is UIEventsListSongs.SongSelected -> playerConnection.playSongs(songs.value, uiEvent.songId)
+            UIEventsListSongs.PlayPause -> player.playPause()
+            UIEventsListSongs.SeekToNext -> player.next()
+            is UIEventsListSongs.SongSelected -> player.playSongs(songs.value, uiEvent.songId)
             is UIEventsListSongs.SeekToProgress ->
-                playerConnection.seekTo(positionForPercent(uiEvent.progress, uiState.value.duration))
+                player.seekTo(positionForPercent(uiEvent.progress, uiState.value.duration))
         }
     }
 
@@ -75,7 +74,7 @@ class AllSongsViewModel @Inject constructor(
 }
 
 private val EMPTY_SONG_DATA = SongData(
-    0L, "", "", "", "", 0, "".toUri(), "".toUri()
+    0L, "", "", "", "", 0, "", null
 )
 
 data class AllSongsScreenUiState(

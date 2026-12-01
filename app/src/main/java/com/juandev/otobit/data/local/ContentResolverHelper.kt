@@ -116,14 +116,14 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
         )
 
         return SongData(
-            uri = songUri,
+            uri = songUri.toString(),
             title = title,
             displayName = displayName,
             artist = artist,
             data = data,
             duration = duration,
             id = id,
-            artworkImgUri = artworkUri
+            artworkImgUri = artworkUri.toString()
         )
     }
 }

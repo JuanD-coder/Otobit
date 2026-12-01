@@ -1,0 +1,58 @@
+package com.juandev.otobit.presentation
+
+import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.player.MusicPlayer
+import com.juandev.otobit.domain.player.PlaybackState
+import com.juandev.otobit.domain.repository.SongRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+
+fun song(id: Long, title: String = "song $id") = SongData(
+    id = id,
+    title = title,
+    artist = "artist",
+    displayName = "$title.mp3",
+    data = "/music/$title.mp3",
+    duration = 60_000,
+    uri = "content://media/external/audio/media/$id",
+    artworkImgUri = null,
+)
+
+class FakeSongRepository(
+    private val mediaStore: List<SongData> = emptyList(),
+    private val refreshError: Exception? = null,
+) : SongRepository {
+    val stored = MutableStateFlow<List<SongData>>(emptyList())
+    var refreshCalls = 0
+
+    override fun observeSongs(): Flow<List<SongData>> = stored
+
+    override suspend fun refreshLibrary() {
+        refreshCalls++
+        refreshError?.let { throw it }
+        stored.value = mediaStore
+    }
+
+    override suspend fun getSongDataById(songId: Long): SongData? = stored.value.find { it.id == songId }
+}
+
+/** Records the commands it receives; tests drive [state] and [positionMs] directly. */
+class FakeMusicPlayer : MusicPlayer {
+    override val state = MutableStateFlow(PlaybackState())
+    override val positionMs = MutableStateFlow(0L)
+    val commands = mutableListOf<String>()
+
+    override fun playSongs(songs: List<SongData>, startSongId: Long, shuffle: Boolean) {
+        commands += "playSongs(${songs.map { it.id }}, $startSongId, $shuffle)"
+    }
+    override fun playPause() { commands += "playPause" }
+    override fun seekTo(positionMs: Long) { commands += "seekTo($positionMs)" }
+    override fun next() { commands += "next" }
+    override fun previous() { commands += "previous" }
+    override fun toggleShuffle() { commands += "toggleShuffle" }
+    override fun cycleRepeatMode() { commands += "cycleRepeatMode" }
+    override fun playQueueItem(index: Int) { commands += "playQueueItem($index)" }
+    override fun removeQueueItem(index: Int) { commands += "removeQueueItem($index)" }
+    override fun moveQueueItem(from: Int, to: Int) { commands += "moveQueueItem($from, $to)" }
+    override fun setSleepTimer(minutes: Int?) { commands += "setSleepTimer($minutes)" }
+}

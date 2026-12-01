@@ -1,9 +1,8 @@
 package com.juandev.otobit.presentation.screens.player
 
-import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.juandev.otobit.core.player.PlayerConnection
+import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.core.player.positionForPercent
 import com.juandev.otobit.core.player.progressPercent
@@ -21,17 +20,17 @@ import javax.inject.Inject
 /** Shows whatever the session is playing; the queue is started from the library screens. */
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
-    private val playerConnection: PlayerConnection,
+    private val player: MusicPlayer,
     private val songRepository: SongRepository,
 ) : ViewModel() {
 
-    private val currentSong = playerConnection.state
+    private val currentSong = player.state
         .map { it.currentSongId }
         .distinctUntilChanged()
         .map { id -> id?.let { songRepository.getSongDataById(it) } }
 
     val uiStatePlayer: StateFlow<PlayerScreenUiState> = combine(
-        currentSong, playerConnection.state, playerConnection.positionMs
+        currentSong, player.state, player.positionMs
     ) { song, playback, position ->
         PlayerScreenUiState(
             duration = playback.durationMs,
@@ -45,17 +44,17 @@ class PlayerViewModel @Inject constructor(
 
     fun onUIEvents(uiEvent: UIEventsPlayer) {
         when (uiEvent) {
-            UIEventsPlayer.PlayPause -> playerConnection.playPause()
-            UIEventsPlayer.SeekToPrevious -> playerConnection.previous()
-            UIEventsPlayer.SeekToNext -> playerConnection.next()
+            UIEventsPlayer.PlayPause -> player.playPause()
+            UIEventsPlayer.SeekToPrevious -> player.previous()
+            UIEventsPlayer.SeekToNext -> player.next()
             is UIEventsPlayer.SeekToProgress ->
-                playerConnection.seekTo(positionForPercent(uiEvent.progress, uiStatePlayer.value.duration))
+                player.seekTo(positionForPercent(uiEvent.progress, uiStatePlayer.value.duration))
         }
     }
 }
 
 val EMPTY_SONG_DATA = SongData(
-    0L, "No se encontro la canción", "No Found", "", "", 0, "".toUri(), "".toUri()
+    0L, "No se encontro la canción", "No Found", "", "", 0, "", null
 )
 
 data class PlayerScreenUiState(

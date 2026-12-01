@@ -1,6 +1,5 @@
 package com.juandev.otobit.data.local.db
 
-import androidx.core.net.toUri
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -62,8 +61,8 @@ fun SongData.toEntity() = SongEntity(
     displayName = displayName,
     data = data,
     durationMs = duration,
-    uri = uri.toString(),
-    artworkUri = artworkImgUri?.toString(),
+    uri = uri,
+    artworkUri = artworkImgUri,
 )
 
 fun SongEntity.toSongData() = SongData(
@@ -73,6 +72,6 @@ fun SongEntity.toSongData() = SongData(
     displayName = displayName,
     data = data,
     duration = durationMs,
-    uri = uri.toUri(),
-    artworkImgUri = artworkUri?.toUri(),
+    uri = uri,
+    artworkImgUri = artworkUri,
 )

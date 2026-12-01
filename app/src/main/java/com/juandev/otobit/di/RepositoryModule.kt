@@ -1,7 +1,9 @@
 package com.juandev.otobit.di
 
+import com.juandev.otobit.core.player.PlayerConnection
 import com.juandev.otobit.data.repository.AppSettingsRepositoryImpl
 import com.juandev.otobit.data.repository.SongRepositoryImpl
+import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.repository.AppSettingsRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.Binds
@@ -25,5 +27,8 @@ abstract class RepositoryModule {
     abstract fun bindSongRepository(
         songRepositoryImpl: SongRepositoryImpl
     ): SongRepository
+
+    @Binds
+    abstract fun bindMusicPlayer(playerConnection: PlayerConnection): MusicPlayer
 
 }
