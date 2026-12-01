@@ -2,7 +2,6 @@ package com.juandev.otobit.presentation
 
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.Artist
-import com.juandev.otobit.domain.model.PermissionsPreferenceState
 import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.SongData
@@ -77,8 +76,6 @@ class FakeAppSettingsRepository : AppSettingsRepository {
     val lastSeed = MutableStateFlow<Int?>(null)
     override fun getLastSeedColor(): Flow<Int?> = lastSeed
     override suspend fun setLastSeedColor(argb: Int) { lastSeed.value = argb }
-    override fun getPermissionStatus(): Flow<PermissionsPreferenceState> = MutableStateFlow(PermissionsPreferenceState())
-    override suspend fun savePermissionStatus(state: PermissionsPreferenceState) = Unit
     override fun getThemeSettings(): Flow<ThemeSettings> = theme
     override suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) { theme.value = transform(theme.value) }
     val readingMode = MutableStateFlow(ReadingMode.ROMAJI)

@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.datastore.AppSettingsLocalDataSource
-import com.juandev.otobit.domain.model.PermissionsPreferenceState
 import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeSettings
@@ -23,14 +22,6 @@ class AppSettingsRepositoryImpl @Inject constructor(
     private val localDataSource: AppSettingsLocalDataSource,
     @ApplicationContext private val context: Context,
 ) : AppSettingsRepository {
-
-    override fun getPermissionStatus(): Flow<PermissionsPreferenceState> {
-        return localDataSource.permissionsState
-    }
-
-    override suspend fun savePermissionStatus(state: PermissionsPreferenceState) {
-        localDataSource.savePermissionsGrantedStatus(state)
-    }
 
     override fun getThemeSettings(): Flow<ThemeSettings> = localDataSource.themeSettings
 

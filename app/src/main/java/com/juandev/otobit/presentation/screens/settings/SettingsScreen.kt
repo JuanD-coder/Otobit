@@ -45,6 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juandev.otobit.R
+import com.juandev.otobit.core.permissions.AppPermission
+import com.juandev.otobit.core.permissions.rememberPermissionsState
+import com.juandev.otobit.presentation.screens.splash.PermissionChip
+import com.juandev.otobit.presentation.screens.splash.icon
 import com.juandev.otobit.domain.model.ColorSource
 import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.domain.model.LyricsAnimation
@@ -72,6 +76,7 @@ fun SettingsScreen(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) viewModel.setAvatar(uri.toString())
     }
+    val permissions = rememberPermissionsState()
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
 
@@ -118,6 +123,25 @@ fun SettingsScreen(
                 Section("Lyrics") {
                     ChoiceSetting(R.drawable.ic_chunky_reading, "Reading mode", ReadingMode.entries, readingMode, { it.label }, onSelect = viewModel::setReadingMode)
                     ChoiceSetting(R.drawable.ic_chunky_lyrics, "Animation", LyricsAnimation.entries, lyricsAnimation, { it.label }, onSelect = viewModel::setLyricsAnimation)
+                }
+                Section("Permissions") {
+                    AppPermission.entries.forEach { permission ->
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconBubble(permission.icon())
+                            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                                Text(permission.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(permission.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            PermissionChip(permissions[permission]) { permissions.act(permission) }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(R.drawable.ic_chunky_globe)
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text("Internet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Lyrics and metadata lookup, granted automatically", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
                 Section("About") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
