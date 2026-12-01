@@ -54,6 +54,7 @@ class PlaylistDaoTest {
 
         songs.sync(listOf(song(1, "a"), song(2, "b"))) // file is back
         assertEquals(listOf(1L, 2L), playlists.observeSongs(id).first().map { it.id })
+        assertEquals(2, playlists.observePlaylists().first().single().songCount)
     }
 
     @Test

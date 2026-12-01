@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -99,6 +100,8 @@ fun BottomNavScreen() {
                             onOpen = { navController.navigate(PlayerNow) },
                             onPlayPause = { playerViewModel.onUIEvents(UIEventsPlayer.PlayPause) },
                             onNext = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToNext) },
+                            // Without a NavigationBar below it, keep clear of the system navigation bar.
+                            modifier = if (currentNavItem == null) Modifier.navigationBarsPadding() else Modifier,
                         )
                     }
                     currentNavItem?.let { activeNavItem ->

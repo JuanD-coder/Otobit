@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -40,6 +41,7 @@ class JetAudioService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+            .apply { keepShuffleStartingAtCurrent() }
 
         val openApp = PendingIntent.getActivity(
             this,
@@ -73,7 +75,7 @@ class JetAudioService : MediaSessionService() {
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
             // Only this app's own controller may set the sleep timer.
-            if (controller.packageName != packageName) return super.onConnect(session, controller)
+            if (controller.uid != Process.myUid()) return super.onConnect(session, controller)
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(
                     MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
