@@ -12,6 +12,7 @@ import com.juandev.otobit.core.metadata.preferAvailableCovers
 import com.juandev.otobit.data.remote.CoverArtChecker
 import com.juandev.otobit.data.remote.DeezerClient
 import com.juandev.otobit.data.remote.MusicBrainzClient
+import com.juandev.otobit.data.remote.SpotifyClient
 import com.juandev.otobit.domain.repository.MetadataSearchRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -22,11 +23,15 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
-/** MusicBrainz first; Deezer is asked only when nothing from MusicBrainz clears the match threshold. */
+/**
+ * MusicBrainz first, plus Spotify when the user connected their own app (not connected: no Spotify request at all).
+ * Deezer is asked only when nothing from those clears the match threshold.
+ */
 class MetadataSearchRepositoryImpl @Inject constructor(
     private val musicBrainz: MusicBrainzClient,
     private val deezer: DeezerClient,
     private val coverArt: CoverArtChecker,
+    private val spotify: SpotifyClient,
 ) : MetadataSearchRepository {
 
     private val enrichedCache = ConcurrentHashMap<String, MetadataCandidate>()
@@ -54,22 +59,36 @@ class MetadataSearchRepositoryImpl @Inject constructor(
 
     override suspend fun search(title: String, artist: String?, album: String?, durationMs: Long?): List<MetadataCandidate> {
         val query = queryFrom(title, artist, album, durationMs)
-        var mbFailure: IOException? = null
-        val primary = try {
+        var failure: IOException? = null
+        var answered = false
+        val mb = try {
             val found = musicBrainz.searchRecordings(query.title, query.artist, query.durationMs)
-            MatchScorer.rank(query, found.flatMap { it.toCandidates() })
+            MatchScorer.rank(query, found.flatMap { it.toCandidates() }).also { answered = true }
         } catch (e: IOException) {
-            mbFailure = e
+            failure = e
             emptyList()
         }
+        val sp = if (spotify.isConnected()) {
+            try {
+                spotify.searchTracks(query.title, query.artist)
+                    .map { it.toCandidate().let { c -> c.copy(score = MatchScorer.score(query, c)) } }
+                    .also { answered = true }
+            } catch (e: IOException) {
+                failure = failure ?: e
+                emptyList()
+            }
+        } else emptyList()
+        // Best score first; MusicBrainz ahead of Spotify ahead of Deezer on a tie.
+        val primary = mergeFallback(mb, sp)
         if (!needsFallback(primary)) return withCovers(primary)
         val fallback = try {
-            deezerCandidates(query.title, query.artist, query)
+            deezerCandidates(query.title, query.artist, query).also { answered = true }
         } catch (e: IOException) {
-            // Both sources unreachable is an error; a failing fallback behind a working MusicBrainz is not.
-            if (mbFailure != null) throw mbFailure
+            failure = failure ?: e
             emptyList()
         }
+        // Every source unreachable is an error; a failing source next to a working one is not.
+        if (!answered) failure?.let { throw it }
         return withCovers(mergeFallback(primary, fallback))
     }
 

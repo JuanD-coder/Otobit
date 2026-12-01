@@ -1,0 +1,99 @@
+package com.juandev.otobit.data.local.datastore
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.juandev.otobit.data.remote.SpotifyAuth
+import com.juandev.otobit.data.remote.SpotifyWeb
+import com.juandev.otobit.data.security.SecretCipher
+import com.juandev.otobit.domain.repository.SpotifyConnectResult
+import com.juandev.otobit.domain.repository.SpotifyCredentials
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.security.GeneralSecurityException
+import java.util.Base64
+
+/** Reversible stand-in for the Keystore cipher (which only runs on a device: see KeystoreCipherTest). */
+private class FakeCipher : SecretCipher {
+    var broken = false
+    override fun encrypt(plain: String) = Base64.getEncoder().encodeToString("enc:$plain".reversed().toByteArray())
+    override fun decrypt(stored: String): String {
+        if (broken) throw GeneralSecurityException("wrong key")
+        return String(Base64.getDecoder().decode(stored)).reversed().removePrefix("enc:")
+    }
+}
+
+class SpotifyCredentialsRepositoryTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @After fun tearDown() = scope.cancel()
+
+    private val creds = SpotifyCredentials("fake-client-id", "fake-client-secret")
+    private val cipher = FakeCipher()
+    private lateinit var file: File
+
+    private fun repo(web: SpotifyWeb): SpotifyCredentialsRepositoryImpl {
+        file = File(tmp.root, "spotify_credentials.preferences_pb")
+        return SpotifyCredentialsRepositoryImpl(PreferenceDataStoreFactory.create(scope = scope) { file }, cipher, SpotifyAuth(web.http, { 0L }))
+    }
+
+    private val noApi = arrayOf(Triple(200, "{}", null as String?))
+
+    @Test fun rejectedCredentialsAreNotSaved() = runTest {
+        val r = repo(SpotifyWeb(*noApi, tokenCode = 401))
+        assertEquals(SpotifyConnectResult.INVALID, r.connect(creds))
+        assertNull(r.current())
+        assertFalse(r.connected.first())
+        assertFalse(file.exists() && file.length() > 0)
+    }
+
+    @Test fun anUnreachableSpotifyIsNotAnInvalidSaveEither() = runTest {
+        val r = repo(SpotifyWeb(*noApi, tokenCode = 503))
+        assertEquals(SpotifyConnectResult.UNREACHABLE, r.connect(creds))
+        assertNull(r.current())
+    }
+
+    @Test fun grantedCredentialsAreStoredOnlyAsCiphertextAndReadBack() = runTest {
+        val r = repo(SpotifyWeb(*noApi))
+        assertEquals(SpotifyConnectResult.CONNECTED, r.connect(creds))
+        assertTrue(r.connected.first())
+        assertEquals(creds, r.current())
+        val bytes = String(file.readBytes(), Charsets.ISO_8859_1)
+        assertFalse(bytes.contains("fake-client-id"))
+        assertFalse(bytes.contains("fake-client-secret"))
+        assertFalse(bytes.contains("fake-token"))
+    }
+
+    @Test fun disconnectDeletesTheCredentialsAndTheTokenInMemory() = runTest {
+        val web = SpotifyWeb(*noApi)
+        val auth = SpotifyAuth(web.http, { 0L })
+        file = File(tmp.root, "s.preferences_pb")
+        val r = SpotifyCredentialsRepositoryImpl(PreferenceDataStoreFactory.create(scope = scope) { file }, cipher, auth)
+        r.connect(creds)
+        auth.bearer(creds)
+        assertEquals(1, web.tokenRequests.size) // connect's token is cached
+        r.disconnect()
+        assertNull(r.current())
+        assertFalse(r.connected.first())
+        auth.bearer(creds)
+        assertEquals(2, web.tokenRequests.size) // the cached token was dropped
+    }
+
+    @Test fun credentialsThatCannotBeDecryptedCountAsNotConnected() = runTest {
+        val r = repo(SpotifyWeb(*noApi))
+        r.connect(creds)
+        cipher.broken = true
+        assertNull(r.current())
+    }
+}

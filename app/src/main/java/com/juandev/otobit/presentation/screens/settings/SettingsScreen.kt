@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +75,9 @@ fun SettingsScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val readingMode by viewModel.readingMode.collectAsStateWithLifecycle()
     val lyricsAnimation by viewModel.lyricsAnimation.collectAsStateWithLifecycle()
+    val spotifyConnected by viewModel.spotifyConnected.collectAsStateWithLifecycle()
+    val spotifyAttempt by viewModel.spotifyAttempt.collectAsStateWithLifecycle()
+    var spotifySheet by rememberSaveable { mutableStateOf(false) }
     val colorSources = ColorSource.entries.filter {
         it != ColorSource.WALLPAPER || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
@@ -148,6 +152,19 @@ fun SettingsScreen(
                         }
                     }
                 }
+                Section("Spotify (optional)") {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(R.drawable.ic_chunky_globe)
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text(spotifyStatus(spotifyConnected, spotifyAttempt), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Use your own Spotify app for extra matches and artist links", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                        if (spotifyConnected) Pill("Disconnect", Modifier.weight(1f), selected = false, onClick = viewModel::disconnectSpotify)
+                        else Pill("Connect", Modifier.weight(1f), selected = true) { viewModel.resetSpotifyAttempt(); spotifySheet = true }
+                    }
+                }
                 Section("Song files") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconBubble(R.drawable.ic_chunky_edit)
@@ -176,6 +193,8 @@ fun SettingsScreen(
         OtobitMessageHost(tagWriter.messages, Modifier.align(Alignment.BottomCenter))
     }
 
+    LaunchedEffect(spotifyConnected) { if (spotifyConnected) spotifySheet = false }
+    if (spotifySheet) SpotifySheet(spotifyAttempt, viewModel::connectSpotify) { spotifySheet = false }
     if (editingName) NameDialog(profile.name, onSave = { viewModel.setName(it); editingName = false }, onDismiss = { editingName = false })
 }
 

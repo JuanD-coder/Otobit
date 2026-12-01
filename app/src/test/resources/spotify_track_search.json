@@ -1,0 +1,57 @@
+{
+  "tracks": {
+    "href": "https://api.spotify.com/v1/search?query=track%3A%22Yume+Utsutsu%22&type=track&offset=0&limit=10",
+    "limit": 10,
+    "offset": 0,
+    "total": 2,
+    "items": [
+      {
+        "id": "5FAKETRACKID000000001",
+        "name": "Yume Utsutsu",
+        "type": "track",
+        "track_number": 7,
+        "disc_number": 1,
+        "duration_ms": 315000,
+        "explicit": false,
+        "external_ids": {"isrc": "JPFAKE0800001"},
+        "external_urls": {"spotify": "https://open.spotify.com/track/5FAKETRACKID000000001"},
+        "artists": [
+          {"id": "0FAKEARTISTID00000001", "name": "Lamp", "type": "artist"},
+          {"id": "0FAKEARTISTID00000002", "name": "Guest", "type": "artist"}
+        ],
+        "album": {
+          "id": "1FAKEALBUMID000000001",
+          "name": "Lamp Genso",
+          "album_type": "album",
+          "release_date": "2008-12-03",
+          "release_date_precision": "day",
+          "total_tracks": 11,
+          "images": [
+            {"url": "https://i.scdn.co/image/ab67616d0000b273fake640", "height": 640, "width": 640},
+            {"url": "https://i.scdn.co/image/ab67616d00001e02fake300", "height": 300, "width": 300},
+            {"url": "https://i.scdn.co/image/ab67616d00004851fake064", "height": 64, "width": 64}
+          ]
+        }
+      },
+      {
+        "id": "5FAKETRACKID000000002",
+        "name": "Yume Utsutsu (Cover)",
+        "type": "track",
+        "track_number": 1,
+        "disc_number": 1,
+        "duration_ms": 200000,
+        "external_ids": {},
+        "external_urls": {"spotify": "https://open.spotify.com/track/5FAKETRACKID000000002"},
+        "artists": [{"id": "0FAKEARTISTID00000009", "name": "Somebody Else", "type": "artist"}],
+        "album": {
+          "id": "1FAKEALBUMID000000002",
+          "name": "Covers",
+          "album_type": "single",
+          "release_date": "2015",
+          "total_tracks": 1,
+          "images": []
+        }
+      }
+    ]
+  }
+}

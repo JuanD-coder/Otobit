@@ -20,7 +20,8 @@ class SettingsViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private val repo = FakeAppSettingsRepository()
-    private fun vm() = SettingsViewModel(repo)
+    private val spotify = FakeSpotifyCredentials()
+    private fun vm() = SettingsViewModel(repo, spotify)
 
     @Test fun profileUpdates_reachTheRepository() {
         val vm = vm()
@@ -53,5 +54,20 @@ class SettingsViewModelTest {
         assertEquals(com.juandev.otobit.domain.model.LyricsAnimation.FOCUS, repo.lyricsAnimation.value)
         vm.setLyricsAnimation(com.juandev.otobit.domain.model.LyricsAnimation.KARAOKE)
         assertEquals(com.juandev.otobit.domain.model.LyricsAnimation.KARAOKE, repo.lyricsAnimation.value)
+    }
+
+    @Test fun spotifyConnect_trimsAndStoresOnlyWhenGranted() = runTest {
+        val vm = vm()
+        spotify.result = com.juandev.otobit.domain.repository.SpotifyConnectResult.INVALID
+        vm.connectSpotify(" fake-id ", " fake-secret ")
+        assertEquals(SettingsViewModel.SpotifyAttempt.INVALID, vm.spotifyAttempt.value)
+        assertEquals(null, spotify.stored.value)
+        assertEquals("fake-id", spotify.connectCalls.single().clientId)
+        spotify.result = com.juandev.otobit.domain.repository.SpotifyConnectResult.CONNECTED
+        vm.connectSpotify("fake-id", "fake-secret")
+        assertEquals(SettingsViewModel.SpotifyAttempt.IDLE, vm.spotifyAttempt.value)
+        assertEquals("fake-secret", spotify.stored.value!!.clientSecret)
+        vm.disconnectSpotify()
+        assertEquals(null, spotify.stored.value)
     }
 }

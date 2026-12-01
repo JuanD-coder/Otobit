@@ -8,6 +8,10 @@ import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.model.UserProfile
 import com.juandev.otobit.presentation.ui.components.IMAGE_ERROR_MESSAGE
 import com.juandev.otobit.domain.repository.AppSettingsRepository
+import com.juandev.otobit.domain.repository.SpotifyConnectResult
+import com.juandev.otobit.domain.repository.SpotifyCredentials
+import com.juandev.otobit.domain.repository.SpotifyCredentialsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -22,6 +26,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: AppSettingsRepository,
+    private val spotify: SpotifyCredentialsRepository,
 ) : ViewModel() {
 
     val settings: StateFlow<ThemeSettings> = settingsRepository.getThemeSettings()
@@ -69,5 +74,33 @@ class SettingsViewModel @Inject constructor(
 
     fun removeAvatar() {
         viewModelScope.launch { settingsRepository.removeAvatar() }
+    }
+
+    /** Last "Test & save" outcome; the status line reads Invalid credentials after a rejection. */
+    enum class SpotifyAttempt { IDLE, TESTING, INVALID, UNREACHABLE }
+
+    val spotifyConnected: StateFlow<Boolean> = spotify.connected
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val _spotifyAttempt = MutableStateFlow(SpotifyAttempt.IDLE)
+    val spotifyAttempt: StateFlow<SpotifyAttempt> = _spotifyAttempt
+
+    fun resetSpotifyAttempt() { _spotifyAttempt.value = SpotifyAttempt.IDLE }
+
+    /** Stores the credentials only if Spotify grants a token for them. */
+    fun connectSpotify(clientId: String, clientSecret: String) {
+        if (_spotifyAttempt.value == SpotifyAttempt.TESTING) return
+        _spotifyAttempt.value = SpotifyAttempt.TESTING
+        viewModelScope.launch {
+            _spotifyAttempt.value = when (spotify.connect(SpotifyCredentials(clientId.trim(), clientSecret.trim()))) {
+                SpotifyConnectResult.CONNECTED -> SpotifyAttempt.IDLE
+                SpotifyConnectResult.INVALID -> SpotifyAttempt.INVALID
+                SpotifyConnectResult.UNREACHABLE -> SpotifyAttempt.UNREACHABLE
+            }
+        }
+    }
+
+    fun disconnectSpotify() {
+        viewModelScope.launch { spotify.disconnect(); _spotifyAttempt.value = SpotifyAttempt.IDLE }
     }
 }

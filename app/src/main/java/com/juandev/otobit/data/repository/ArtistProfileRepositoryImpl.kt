@@ -6,6 +6,7 @@ import com.juandev.otobit.data.local.db.ArtistProfileDao
 import com.juandev.otobit.data.local.db.ArtistProfileEntity
 import com.juandev.otobit.data.local.db.SongMetadataDao
 import com.juandev.otobit.data.remote.DeezerClient
+import com.juandev.otobit.data.remote.SpotifyClient
 import com.juandev.otobit.data.remote.WikidataClient
 import com.juandev.otobit.data.remote.WikipediaClient
 import com.juandev.otobit.data.remote.download
@@ -43,6 +44,7 @@ class ArtistProfileRepositoryImpl internal constructor(
     private val dao: ArtistProfileDao,
     private val overlays: SongMetadataDao,
     private val deezer: DeezerClient,
+    private val spotify: SpotifyClient,
     private val wikidata: WikidataClient,
     private val wikipedia: WikipediaClient,
     private val http: OkHttpClient,
@@ -56,12 +58,13 @@ class ArtistProfileRepositoryImpl internal constructor(
         dao: ArtistProfileDao,
         overlays: SongMetadataDao,
         deezer: DeezerClient,
+        spotify: SpotifyClient,
         wikidata: WikidataClient,
         wikipedia: WikipediaClient,
         http: OkHttpClient,
         @ApplicationContext context: Context,
     ) : this(
-        dao, overlays, deezer, wikidata, wikipedia, http, File(context.filesDir, "artists"),
+        dao, overlays, deezer, spotify, wikidata, wikipedia, http, File(context.filesDir, "artists"),
         { listOf(Locale.getDefault().language, "en").distinct() }, System::currentTimeMillis,
     )
 
@@ -87,12 +90,14 @@ class ArtistProfileRepositoryImpl internal constructor(
                 null
             }
 
+            // Only when the user connected Spotify; otherwise no Spotify request is made.
+            val sp = if (spotify.isConnected()) attempt { spotify.findArtist(artistName) } else null
             val dz = attempt { deezer.findArtist(artistName) }
             val mbId = old?.mbArtistId ?: overlays.observeAll().first().firstOrNull {
                 it.mbArtistId != null && it.artist?.let(::artistKey) == key
             }?.mbArtistId
             val wd = attempt { wikidata.find(mbId, dz?.id, artistName) }
-            val imageUrl = dz?.imageUrl ?: wd?.imageUrl
+            val imageUrl = sp?.imageUrl ?: dz?.imageUrl ?: wd?.imageUrl
             val image = imageUrl?.let { url -> attempt { downloadImage(key, url) } }
             val about = wd?.let { w ->
                 languages().firstNotNullOfOrNull { lang ->
@@ -106,7 +111,7 @@ class ArtistProfileRepositoryImpl internal constructor(
                 ArtistProfileEntity(
                     artistKey = key,
                     imagePath = image ?: old?.imagePath,
-                    spotifyUrl = wd?.spotifyUrl ?: old?.spotifyUrl,
+                    spotifyUrl = sp?.url ?: wd?.spotifyUrl ?: old?.spotifyUrl,
                     youtubeMusicUrl = wd?.youtubeMusicUrl ?: old?.youtubeMusicUrl,
                     mbArtistId = mbId,
                     wikidataId = wd?.id ?: old?.wikidataId,

@@ -17,7 +17,7 @@ import java.io.IOException
 
 class EnrichRepositoryTest {
     private fun repo(web: FakeWeb) =
-        MetadataSearchRepositoryImpl(MusicBrainzClient(web.http, { 0L }, {}), DeezerClient(web.http), CoverArtChecker(web.http))
+        MetadataSearchRepositoryImpl(MusicBrainzClient(web.http, { 0L }, {}), DeezerClient(web.http), CoverArtChecker(web.http), com.juandev.otobit.presentation.fakeSpotifyClient(web.http))
 
     private val mb = MetadataCandidate(
         title = "恋人と雨雲", artist = "Lamp", album = "東京ユウトピア通信", year = 2011,

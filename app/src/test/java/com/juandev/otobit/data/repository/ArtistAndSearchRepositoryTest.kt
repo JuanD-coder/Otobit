@@ -67,7 +67,7 @@ class ArtistAndSearchRepositoryTest {
 
     private fun repo(web: FakeWeb, dao: FakeProfileDao, now: () -> Long = { 1_000L }, overlays: SongMetadataDao = FakeOverlayDao()) =
         ArtistProfileRepositoryImpl(
-            dao, overlays, DeezerClient(web.http), WikidataClient(web.http), WikipediaClient(web.http), web.http,
+            dao, overlays, DeezerClient(web.http), com.juandev.otobit.presentation.fakeSpotifyClient(web.http), WikidataClient(web.http), WikipediaClient(web.http), web.http,
             tmp.root, { listOf("es", "en") }, now,
         )
 
@@ -137,7 +137,7 @@ class ArtistAndSearchRepositoryTest {
     private fun search(vararg a: Pair<String, Pair<Int, String>>): Pair<MetadataSearchRepositoryImpl, FakeWeb> {
         val web = FakeWeb(a.toMap())
         val mb = MusicBrainzClient(web.http, { 0L }, {})
-        return MetadataSearchRepositoryImpl(mb, DeezerClient(web.http), com.juandev.otobit.data.remote.CoverArtChecker(web.http)) to web
+        return MetadataSearchRepositoryImpl(mb, DeezerClient(web.http), com.juandev.otobit.data.remote.CoverArtChecker(web.http), com.juandev.otobit.presentation.fakeSpotifyClient(web.http)) to web
     }
 
     private val mbAnswer = "musicbrainz.org" to (200 to resource("musicbrainz_recordings.json"))

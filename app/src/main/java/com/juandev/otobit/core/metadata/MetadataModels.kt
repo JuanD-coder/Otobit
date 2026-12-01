@@ -16,6 +16,7 @@ data class MetadataIds(
     /** Deezer ids, used by the enrichment lookup. */
     val deezerTrack: Long? = null,
     val deezerAlbum: Long? = null,
+    val spotifyTrack: String? = null,
 )
 
 /** One possible set of tags for a song, from one source. [score] is 0..100 against the query. */

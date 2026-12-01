@@ -1,0 +1,27 @@
+{
+  "artists": {
+    "limit": 10,
+    "offset": 0,
+    "total": 2,
+    "items": [
+      {
+        "id": "0FAKEARTISTID00000010",
+        "name": "Lamp Of Doom",
+        "type": "artist",
+        "external_urls": {"spotify": "https://open.spotify.com/artist/0FAKEARTISTID00000010"},
+        "images": [{"url": "https://i.scdn.co/image/fakedoom", "height": 640, "width": 640}]
+      },
+      {
+        "id": "0FAKEARTISTID00000001",
+        "name": "Lamp",
+        "type": "artist",
+        "external_urls": {"spotify": "https://open.spotify.com/artist/0FAKEARTISTID00000001"},
+        "images": [
+          {"url": "https://i.scdn.co/image/fakelamp160", "height": 160, "width": 160},
+          {"url": "https://i.scdn.co/image/fakelamp640", "height": 640, "width": 640},
+          {"url": "http://insecure.example/lamp1000.jpg", "height": 1000, "width": 1000}
+        ]
+      }
+    ]
+  }
+}

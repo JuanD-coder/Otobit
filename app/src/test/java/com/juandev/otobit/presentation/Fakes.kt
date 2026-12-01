@@ -247,3 +247,25 @@ class FakeCoverCatalog : com.juandev.otobit.domain.repository.CoverCatalog {
         return result
     }
 }
+
+class FakeSpotifyCredentials(
+    initial: com.juandev.otobit.domain.repository.SpotifyCredentials? = null,
+    var result: com.juandev.otobit.domain.repository.SpotifyConnectResult = com.juandev.otobit.domain.repository.SpotifyConnectResult.CONNECTED,
+) : com.juandev.otobit.domain.repository.SpotifyCredentialsRepository {
+    val stored = kotlinx.coroutines.flow.MutableStateFlow(initial)
+    val connectCalls = mutableListOf<com.juandev.otobit.domain.repository.SpotifyCredentials>()
+    override val connected = stored.map { it != null }
+    override suspend fun current() = stored.value
+    override suspend fun connect(credentials: com.juandev.otobit.domain.repository.SpotifyCredentials): com.juandev.otobit.domain.repository.SpotifyConnectResult {
+        connectCalls += credentials
+        if (result == com.juandev.otobit.domain.repository.SpotifyConnectResult.CONNECTED) stored.value = credentials
+        return result
+    }
+    override suspend fun disconnect() { stored.value = null }
+}
+
+/** A Spotify client over [http]; not connected unless [creds] holds credentials. */
+fun fakeSpotifyClient(
+    http: okhttp3.OkHttpClient,
+    creds: com.juandev.otobit.domain.repository.SpotifyCredentialsRepository = FakeSpotifyCredentials(),
+) = com.juandev.otobit.data.remote.SpotifyClient(com.juandev.otobit.data.remote.SpotifyAuth(http), http, creds)
