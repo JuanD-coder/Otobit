@@ -2,15 +2,20 @@ package com.juandev.otobit.presentation.screens.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.juandev.otobit.core.lyrics.JapaneseReadings
 import com.juandev.otobit.core.lyrics.activeLineIndex
 import com.juandev.otobit.domain.model.LyricLine
 import com.juandev.otobit.domain.model.Lyrics
 import com.juandev.otobit.domain.model.LyricsCandidate
+import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.player.MusicPlayer
+import com.juandev.otobit.domain.repository.AppSettingsRepository
 import com.juandev.otobit.domain.repository.LyricsRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +23,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
 
@@ -38,27 +45,57 @@ data class LyricsUiState(
     /** Manual search results; null while no search is open. */
     val candidates: List<LyricsCandidate>? = null,
     val searchQuery: String = "",
+    /** Reading under each line (synced lines, or plain lines); empty when not Japanese or OFF. */
+    val readings: List<String?> = emptyList(),
+    val readingMode: ReadingMode = ReadingMode.ROMAJI,
+    val isJapanese: Boolean = false,
 )
 
 /** Lyrics of the playing song, scoped to the player screen. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class LyricsViewModel @Inject constructor(
     private val player: MusicPlayer,
     private val songRepository: SongRepository,
     private val lyricsRepository: LyricsRepository,
+    private val settingsRepository: AppSettingsRepository,
+    private val japaneseReadings: JapaneseReadings,
 ) : ViewModel() {
 
     private val status = MutableStateFlow<LyricsStatus>(LyricsStatus.Idle)
     private val candidates = MutableStateFlow<List<LyricsCandidate>?>(null)
     private var song: SongData? = null
 
-    val uiState: StateFlow<LyricsUiState> = combine(status, player.positionMs, candidates) { status, position, candidates ->
+    private val readingMode = settingsRepository.getReadingMode()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ReadingMode.ROMAJI)
+
+    /** Lines of the current lyrics; offset changes do not count as new lines. */
+    private val lines = status
+        .map { (it as? LyricsStatus.Ready)?.lyrics?.let(::linesOf).orEmpty() }
+        .distinctUntilChanged()
+
+    private val readings: StateFlow<Pair<Boolean, List<String?>>> = combine(lines, readingMode) { lines, mode -> lines to mode }
+        .mapLatest { (lines, mode) ->
+            // Kuromoji loads its dictionary on first use: keep it off the main thread.
+            withContext(Dispatchers.Default) {
+                val japanese = japaneseReadings.isJapanese(lines)
+                japanese to if (japanese && mode != ReadingMode.OFF) lines.map { japaneseReadings.reading(it, mode) } else emptyList()
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false to emptyList())
+
+    val uiState: StateFlow<LyricsUiState> = combine(
+        status, player.positionMs, candidates, readings, readingMode
+    ) { status, position, candidates, readings, mode ->
         val ready = status as? LyricsStatus.Ready
         LyricsUiState(
             status = status,
             activeIndex = ready?.let { activeLineIndex(it.lyrics.synced, position + it.lyrics.offsetMs) } ?: -1,
             candidates = candidates,
             searchQuery = song?.let { "${it.artist} ${it.title}" }.orEmpty(),
+            readings = readings.second,
+            readingMode = mode,
+            isJapanese = readings.first,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsUiState())
 
@@ -70,6 +107,12 @@ class LyricsViewModel @Inject constructor(
                 load()
             }
         }
+    }
+
+    /** Romaji -> hiragana -> katakana -> off -> romaji. */
+    fun cycleReadingMode() {
+        val next = ReadingMode.entries[(readingMode.value.ordinal + 1) % ReadingMode.entries.size]
+        viewModelScope.launch { settingsRepository.setReadingMode(next) }
     }
 
     fun retry() {
@@ -121,3 +164,7 @@ class LyricsViewModel @Inject constructor(
         }
     }
 }
+
+/** Lines a reading is shown for: synced lines, or the plain text split by line. */
+fun linesOf(lyrics: Lyrics): List<String> =
+    if (lyrics.isSynced) lyrics.synced.map { it.text } else lyrics.plain.orEmpty().lines()

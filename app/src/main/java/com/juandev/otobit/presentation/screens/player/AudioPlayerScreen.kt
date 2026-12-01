@@ -87,6 +87,7 @@ fun AudioPlayerScreen(
                 onSearch = lyricsViewModel::search,
                 onChoose = lyricsViewModel::choose,
                 onCloseSearch = lyricsViewModel::closeSearch,
+                onCycleReadingMode = lyricsViewModel::cycleReadingMode,
                 modifier = modifier,
             )
         },

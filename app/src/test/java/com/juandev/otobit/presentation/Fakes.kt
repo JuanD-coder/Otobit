@@ -4,6 +4,7 @@ import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
 import com.juandev.otobit.domain.model.Playlist
+import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.player.MusicPlayer
@@ -73,6 +74,9 @@ class FakeAppSettingsRepository : AppSettingsRepository {
     override suspend fun savePermissionStatus(state: PermissionsPreferenceState) = Unit
     override fun getThemeSettings(): Flow<ThemeSettings> = theme
     override suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) { theme.value = transform(theme.value) }
+    val readingMode = MutableStateFlow(ReadingMode.ROMAJI)
+    override fun getReadingMode(): Flow<ReadingMode> = readingMode
+    override suspend fun setReadingMode(mode: ReadingMode) { readingMode.value = mode }
 }
 
 /** In-memory playlists: name -> song ids in order. */

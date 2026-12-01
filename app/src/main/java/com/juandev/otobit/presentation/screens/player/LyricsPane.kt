@@ -40,6 +40,7 @@ import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.domain.model.LyricLine
 import com.juandev.otobit.domain.model.Lyrics
 import com.juandev.otobit.domain.model.LyricsCandidate
+import com.juandev.otobit.domain.model.ReadingMode
 import java.util.Locale
 
 /** The lyrics area of the player; replaces the artwork while lyrics are shown. */
@@ -52,8 +53,8 @@ fun LyricsPane(
     onSearch: (String) -> Unit,
     onChoose: (LyricsCandidate) -> Unit,
     onCloseSearch: () -> Unit,
+    onCycleReadingMode: () -> Unit,
     modifier: Modifier = Modifier,
-    secondaryLine: (LyricLine) -> String? = { null },
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
 
@@ -64,8 +65,8 @@ fun LyricsPane(
                 LyricsStatus.NotFound -> Message("No lyrics found", "Search") { searching = true }
                 LyricsStatus.Offline -> Message("Couldn't reach LRCLIB", "Retry", onRetry)
                 is LyricsStatus.Ready ->
-                    if (status.lyrics.isSynced) SyncedLyrics(status.lyrics, state.activeIndex, onLineClick, secondaryLine)
-                    else PlainLyrics(status.lyrics.plain.orEmpty())
+                    if (status.lyrics.isSynced) SyncedLyrics(status.lyrics, state.activeIndex, onLineClick, state.readings)
+                    else PlainLyrics(linesOf(status.lyrics), state.readings)
             }
         }
         Row(
@@ -80,7 +81,8 @@ fun LyricsPane(
                 TextButton(onClick = { onAdjustOffset(OFFSET_STEP_MS) }) { Text("+0.5s") }
             }
             Box(Modifier.weight(1f))
-            TextButton(onClick = { searching = true }) { Text("Search lyrics") }
+            if (state.isJapanese) TextButton(onClick = onCycleReadingMode) { Text(state.readingMode.label) }
+            TextButton(onClick = { searching = true }) { Text("Search") }
         }
     }
 
@@ -100,7 +102,7 @@ private fun SyncedLyrics(
     lyrics: Lyrics,
     activeIndex: Int,
     onLineClick: (LyricLine) -> Unit,
-    secondaryLine: (LyricLine) -> String?,
+    readings: List<String?>,
 ) {
     val listState = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -116,7 +118,7 @@ private fun SyncedLyrics(
             modifier = Modifier.fillMaxSize(),
         ) {
             itemsIndexed(lyrics.synced) { index, line ->
-                LyricLineItem(line, active = index == activeIndex, secondary = secondaryLine(line), onClick = { onLineClick(line) })
+                LyricLineItem(line, active = index == activeIndex, secondary = readings.getOrNull(index), onClick = { onLineClick(line) })
             }
         }
     }
@@ -140,12 +142,17 @@ private fun LyricLineItem(line: LyricLine, active: Boolean, secondary: String?, 
 }
 
 @Composable
-private fun PlainLyrics(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-    )
+private fun PlainLyrics(lines: List<String>, readings: List<String?>) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        lines.forEachIndexed { index, line ->
+            Column {
+                Text(line, style = MaterialTheme.typography.titleMedium)
+                readings.getOrNull(index)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -201,3 +208,11 @@ private fun LyricsSearchDialog(
 private const val OFFSET_STEP_MS = 500L
 
 private fun formatOffset(offsetMs: Long) = String.format(Locale.ROOT, "%+.1fs", offsetMs / 1000.0)
+
+private val ReadingMode.label
+    get() = when (this) {
+        ReadingMode.ROMAJI -> "Romaji"
+        ReadingMode.HIRAGANA -> "ひらがな"
+        ReadingMode.KATAKANA -> "カタカナ"
+        ReadingMode.OFF -> "Reading off"
+    }

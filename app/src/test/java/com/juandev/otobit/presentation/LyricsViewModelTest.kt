@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.core.lyrics.JapaneseReadings
 import com.juandev.otobit.domain.model.LyricLine
 import com.juandev.otobit.domain.model.Lyrics
 import com.juandev.otobit.domain.model.LyricsCandidate
@@ -43,7 +44,7 @@ class LyricsViewModelTest {
     private suspend fun setup(lyrics: FakeLyrics): Pair<FakeMusicPlayer, LyricsViewModel> {
         val player = FakeMusicPlayer()
         val songs = FakeSongRepository(mediaStore = listOf(song(1))).also { it.refreshLibrary() }
-        val vm = LyricsViewModel(player, songs, lyrics)
+        val vm = LyricsViewModel(player, songs, lyrics, FakeAppSettingsRepository(), JapaneseReadings())
         player.state.value = PlaybackState(currentSongId = 1)
         return player to vm
     }

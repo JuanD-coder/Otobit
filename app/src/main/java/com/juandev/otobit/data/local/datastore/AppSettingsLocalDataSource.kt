@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.juandev.otobit.domain.model.ColorSource
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
 import com.juandev.otobit.domain.model.PlayerBackground
+import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeMode
 import com.juandev.otobit.domain.model.ThemeSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,6 +36,7 @@ class AppSettingsLocalDataSource @Inject constructor(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val COLOR_SOURCE = stringPreferencesKey("color_source")
         val PLAYER_BACKGROUND = stringPreferencesKey("player_background")
+        val LYRICS_READING_MODE = stringPreferencesKey("lyrics_reading_mode")
     }
 
     private val preferences: Flow<Preferences> = context.dataStore.data
@@ -47,6 +49,12 @@ class AppSettingsLocalDataSource @Inject constructor(
         }
 
     val themeSettings: Flow<ThemeSettings> = preferences.map { it.toThemeSettings() }
+
+    val readingMode: Flow<ReadingMode> = preferences.map { enumOrDefault(it[PreferencesKeys.LYRICS_READING_MODE], ReadingMode.ROMAJI) }
+
+    suspend fun setReadingMode(mode: ReadingMode) {
+        context.dataStore.edit { it[PreferencesKeys.LYRICS_READING_MODE] = mode.name }
+    }
 
     /** Read-modify-write inside one DataStore transaction, so quick consecutive changes never undo each other. */
     suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) {

@@ -42,6 +42,10 @@ android {
     buildFeatures {
         compose = true
     }
+    packaging {
+        // kuromoji-core and kuromoji-ipadic ship the same META-INF docs: keep one copy.
+        resources.pickFirsts += setOf("META-INF/CONTRIBUTORS.md", "META-INF/LICENSE.md", "META-INF/NOTICE.md")
+    }
 }
 
 room {
@@ -89,6 +93,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.okhttp)
+    // Japanese morphological analysis: readings for kanji in lyrics (IPADIC, ~13 MB).
+    implementation(libs.kuromoji.ipadic)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

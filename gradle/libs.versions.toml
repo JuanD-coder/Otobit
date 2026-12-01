@@ -21,6 +21,7 @@ room = "2.8.5"
 coroutines = "1.10.2"
 materialKolor = "5.0.1"
 okhttp = "4.12.0"
+kuromoji = "0.9.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -62,6 +63,7 @@ androidx-media3-ui-compose = { module = "androidx.media3:media3-ui-compose", ver
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+kuromoji-ipadic = { module = "com.atilika.kuromoji:kuromoji-ipadic", version.ref = "kuromoji" }
 material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 # room
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
