@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.player.MusicPlayer
+import com.juandev.otobit.domain.repository.ListeningRepository
 import com.juandev.otobit.domain.repository.PlaylistRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +23,7 @@ import javax.inject.Inject
 class CollectionViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     songRepository: SongRepository,
+    listeningRepository: ListeningRepository,
     private val playlistRepository: PlaylistRepository,
     private val player: MusicPlayer,
 ) : ViewModel() {
@@ -29,12 +31,23 @@ class CollectionViewModel @Inject constructor(
     private val route = savedStateHandle.toRoute<SongCollection>()
     val title: String = route.title
     private val playlistId: Long? = route.key.toLongOrNull()?.takeIf { route.kind == SongCollection.PLAYLIST }
+    /** Shown when the list is empty; history-style lists explain how they fill up. */
+    val emptyMessage: String = when (route.kind) {
+        SongCollection.RECENT, SongCollection.MOST_PLAYED, SongCollection.FORGOTTEN -> "Play some songs to see them here."
+        SongCollection.FAVORITES -> "Tap the heart on a song to add it here."
+        else -> "No songs here yet."
+    }
     val isPlaylist: Boolean = playlistId != null
 
     val songs: StateFlow<List<SongData>> = when (route.kind) {
         SongCollection.ARTIST -> songRepository.observeSongsByArtist(route.key)
         SongCollection.ALBUM -> route.key.toLongOrNull()?.let(songRepository::observeSongsByAlbum) ?: flowOf(emptyList())
         SongCollection.PLAYLIST -> playlistId?.let(playlistRepository::observeSongs) ?: flowOf(emptyList())
+        SongCollection.RECENT -> listeningRepository.observeRecentlyPlayed(SongCollection.LIMIT)
+        SongCollection.FAVORITES -> listeningRepository.observeFavorites()
+        SongCollection.MOST_PLAYED -> listeningRepository.observeMostPlayed(SongCollection.LIMIT)
+        SongCollection.RECENT_ADDED -> listeningRepository.observeRecentlyAdded(SongCollection.LIMIT)
+        SongCollection.FORGOTTEN -> listeningRepository.observeForgotten(SongCollection.LIMIT)
         else -> flowOf(emptyList())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 

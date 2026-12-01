@@ -9,6 +9,12 @@ sealed interface RouteDestination
 data object Home: RouteDestination
 
 @Serializable
+data object Albums: RouteDestination
+
+@Serializable
+data object Search: RouteDestination
+
+@Serializable
 data object Artists: RouteDestination
 
 @Serializable
@@ -33,5 +39,11 @@ data class SongCollection(val kind: String, val key: String, val title: String) 
         const val ARTIST = "artist"
         const val ALBUM = "album"
         const val PLAYLIST = "playlist"
+        const val RECENT = "recent"
+        const val FAVORITES = "favorites"
+        const val MOST_PLAYED = "mostPlayed"
+        const val RECENT_ADDED = "recentAdded"
+        const val FORGOTTEN = "forgotten"
+        const val LIMIT = 100
     }
 }

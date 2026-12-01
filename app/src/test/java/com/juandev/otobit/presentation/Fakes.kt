@@ -44,7 +44,8 @@ class FakeSongRepository(
 
     override suspend fun getSongDataById(songId: Long): SongData? = stored.value.find { it.id == songId }
     override fun observeArtists(): Flow<List<Artist>> = MutableStateFlow(emptyList())
-    override fun observeAlbums(): Flow<List<Album>> = MutableStateFlow(emptyList())
+    val albums = MutableStateFlow<List<Album>>(emptyList())
+    override fun observeAlbums(): Flow<List<Album>> = albums
     override fun observeSongsByArtist(artist: String): Flow<List<SongData>> = MutableStateFlow(emptyList())
     override fun observeSongsByAlbum(albumId: Long): Flow<List<SongData>> = MutableStateFlow(emptyList())
 }
@@ -100,19 +101,24 @@ class FakePlaylistRepository : PlaylistRepository {
     }
 }
 
-/** Favorites are kept in memory; history queries are empty. */
+/** Favorites are kept in memory; the history lists are plain flows tests can set (limits are ignored). */
 class FakeListeningRepository : ListeningRepository {
     val favoriteIds = MutableStateFlow<Set<Long>>(emptySet())
+    val favorites = MutableStateFlow<List<SongData>>(emptyList())
+    val recentlyPlayed = MutableStateFlow<List<SongData>>(emptyList())
+    val mostPlayed = MutableStateFlow<List<SongData>>(emptyList())
+    val forgotten = MutableStateFlow<List<SongData>>(emptyList())
+    val recentlyAdded = MutableStateFlow<List<SongData>>(emptyList())
     override fun observeFavoriteIds(): Flow<Set<Long>> = favoriteIds
-    override fun observeFavorites(): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override fun observeFavorites(): Flow<List<SongData>> = favorites
     override suspend fun toggleFavorite(songId: Long) {
         favoriteIds.value = if (songId in favoriteIds.value) favoriteIds.value - songId else favoriteIds.value + songId
     }
     override suspend fun addFavorite(songId: Long) { favoriteIds.value += songId }
     override suspend fun removeFavorite(songId: Long) { favoriteIds.value -= songId }
     override suspend fun recordPlay(songId: Long) = Unit
-    override fun observeRecentlyPlayed(limit: Int): Flow<List<SongData>> = MutableStateFlow(emptyList())
-    override fun observeMostPlayed(limit: Int): Flow<List<SongData>> = MutableStateFlow(emptyList())
-    override fun observeForgotten(limit: Int): Flow<List<SongData>> = MutableStateFlow(emptyList())
-    override fun observeRecentlyAdded(limit: Int): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override fun observeRecentlyPlayed(limit: Int): Flow<List<SongData>> = recentlyPlayed
+    override fun observeMostPlayed(limit: Int): Flow<List<SongData>> = mostPlayed
+    override fun observeForgotten(limit: Int): Flow<List<SongData>> = forgotten
+    override fun observeRecentlyAdded(limit: Int): Flow<List<SongData>> = recentlyAdded
 }

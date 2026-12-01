@@ -5,6 +5,9 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.juandev.otobit.domain.model.Album
+import com.juandev.otobit.presentation.screens.albums.AlbumsScreen
+import com.juandev.otobit.presentation.screens.search.SearchScreen
 import com.juandev.otobit.presentation.screens.allsongs.AllSongsScreen
 import com.juandev.otobit.presentation.screens.artists.ArtistsScreen
 import com.juandev.otobit.presentation.screens.collection.CollectionScreen
@@ -20,6 +23,9 @@ fun NavigationWrapper(
     modifier: Modifier
 ) {
 
+    val openAlbum: (Album) -> Unit = { album ->
+        navController.navigate(SongCollection(SongCollection.ALBUM, album.id.toString(), album.title.ifBlank { "Album" }))
+    }
     NavHost(
         navController = navController,
         startDestination = Splash,
@@ -36,9 +42,18 @@ fun NavigationWrapper(
         composable<Home> {
             HomeScreen(
                 onOpenSettings = { navController.navigate(Settings) },
-                onAlbumClick = { album ->
-                    navController.navigate(SongCollection(SongCollection.ALBUM, album.id.toString(), album.title.ifBlank { "Album" }))
-                },
+                onOpenSearch = { navController.navigate(Search) },
+                onAlbumClick = openAlbum,
+                onOpenAlbums = { navController.navigate(Albums) },
+                onOpenCollection = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
+            )
+        }
+        composable<Albums> { AlbumsScreen(onAlbumClick = openAlbum) }
+        composable<Search> {
+            SearchScreen(
+                onBack = { navController.popBackStack() },
+                onAlbumClick = openAlbum,
+                onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) },
             )
         }
         composable<AllSongs> {

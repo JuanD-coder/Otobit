@@ -1,0 +1,75 @@
+package com.juandev.otobit.presentation
+
+import com.juandev.otobit.domain.model.Album
+import com.juandev.otobit.presentation.screens.home.HomeViewModel
+import com.juandev.otobit.presentation.screens.home.TimeOfDay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModelTest {
+    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private val songs = FakeSongRepository()
+    private val listening = FakeListeningRepository()
+    private val player = FakeMusicPlayer()
+    private fun vm(hour: Int = 9) = HomeViewModel(songs, listening, player) { hour }
+
+    @Test fun timeOfDay_coversTheWholeDay() {
+        assertEquals(TimeOfDay.MORNING, TimeOfDay.of(5))
+        assertEquals(TimeOfDay.MORNING, TimeOfDay.of(11))
+        assertEquals(TimeOfDay.AFTERNOON, TimeOfDay.of(12))
+        assertEquals(TimeOfDay.EVENING, TimeOfDay.of(18))
+        assertEquals(TimeOfDay.NIGHT, TimeOfDay.of(22))
+        assertEquals(TimeOfDay.NIGHT, TimeOfDay.of(3))
+    }
+
+    @Test fun greetingAndMixTitle_followTheHour() {
+        assertEquals("Good morning", vm(8).greeting)
+        assertEquals("Morning mix", vm(8).mixTitle)
+        assertEquals("Night mix", vm(23).mixTitle)
+        assertEquals("Afternoon mix", vm(14).mixTitle)
+    }
+
+    @Test fun exposesTheSections() {
+        songs.albums.value = listOf(Album(1, "A", "x", 1, null))
+        listening.recentlyPlayed.value = listOf(song(1))
+        listening.recentlyAdded.value = listOf(song(2))
+        listening.forgotten.value = listOf(song(3))
+        val vm = vm()
+        assertEquals(1, vm.albums.value.size)
+        assertEquals(listOf(1L), vm.recentlyPlayed.value.map { it.id })
+        assertEquals(listOf(2L), vm.recentlyAdded.value.map { it.id })
+        assertEquals(listOf(3L), vm.forgotten.value.map { it.id })
+    }
+
+    @Test fun playMix_shufflesMostPlayedPlusRecentlyAdded_withoutDuplicates() {
+        listening.mostPlayed.value = listOf(song(1), song(2))
+        listening.recentlyAdded.value = listOf(song(2), song(3))
+        val vm = vm()
+        vm.playMix()
+        val cmd = player.commands.single()
+        assertTrue(cmd, cmd.startsWith("playSongs([1, 2, 3], ") && cmd.endsWith(", true)"))
+    }
+
+    @Test fun playMix_withNothingPlayed_doesNothing() {
+        vm().playMix()
+        assertTrue(player.commands.isEmpty())
+    }
+
+    @Test fun shuffleAll_playsTheWholeLibraryShuffled() {
+        songs.stored.value = listOf(song(1), song(2))
+        val vm = vm()
+        vm.shuffleAll()
+        assertTrue(player.commands.single().startsWith("playSongs([1, 2], "))
+    }
+}

@@ -43,6 +43,7 @@ import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.presentation.screens.allsongs.SongItem
 import com.juandev.otobit.presentation.screens.allsongs.SongMenuItem
 import com.juandev.otobit.presentation.screens.playlist.AddToPlaylistDialog
+import com.juandev.otobit.presentation.ui.components.EmptyHint
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,6 +101,7 @@ fun CollectionScreen(
                     }
                 }
             }
+            if (songs.isEmpty()) item { EmptyHint(viewModel.emptyMessage, Modifier.padding(horizontal = 16.dp)) }
             items(songs, key = { it.id }) { song ->
                 SongItem(
                     song = song,

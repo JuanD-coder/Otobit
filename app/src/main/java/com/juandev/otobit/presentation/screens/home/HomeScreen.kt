@@ -1,108 +1,238 @@
 package com.juandev.otobit.presentation.screens.home
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.juandev.otobit.R
+import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.domain.model.Album
+import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.presentation.ui.components.AlbumCard
+import com.juandev.otobit.presentation.ui.components.ArtworkImage
+import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
+import com.juandev.otobit.presentation.ui.components.EmptyHint
+import com.juandev.otobit.presentation.ui.components.bounceClickable
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onOpenSettings: () -> Unit,
+    onOpenSearch: () -> Unit,
     onAlbumClick: (Album) -> Unit,
+    onOpenAlbums: () -> Unit,
+    onOpenCollection: (kind: String, title: String) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
+    val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
+    val forgotten by viewModel.forgotten.collectAsStateWithLifecycle()
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text("Otobit") },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .bounceClickable(onOpenSearch)
+                        .padding(horizontal = 18.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_chunky_search), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Search", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                }
+                ChunkyIconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
+            }
+        }
+        item { WelcomeBanner(viewModel.greeting, (recentlyPlayed + recentlyAdded).mapNotNull { it.artworkImgUri }.distinct().take(4)) }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                QuickAction("History", R.drawable.ic_chunky_queue, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) {
+                    onOpenCollection(SongCollection.RECENT, "History")
+                }
+                QuickAction("Liked", R.drawable.ic_chunky_favorite, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer) {
+                    onOpenCollection(SongCollection.FAVORITES, "Liked songs")
+                }
+                QuickAction("Top played", R.drawable.ic_chunky_songs, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer) {
+                    onOpenCollection(SongCollection.MOST_PLAYED, "Most played")
+                }
+                QuickAction("Shuffle", R.drawable.ic_chunky_shuffle, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, viewModel::shuffleAll)
+            }
+        }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    MixCard(
+                        title = "Rediscover", subtitle = "FROM YOUR PAST", artworks = forgotten.mapNotNull { it.artworkImgUri }.distinct().take(4),
+                        container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) { onOpenCollection(SongCollection.FORGOTTEN, "Rediscover") }
+                }
+                item {
+                    MixCard(
+                        title = viewModel.mixTitle, subtitle = "FOR THIS HOUR", artworks = recentlyAdded.mapNotNull { it.artworkImgUri }.distinct().take(4),
+                        container = MaterialTheme.colorScheme.tertiaryContainer, content = MaterialTheme.colorScheme.onTertiaryContainer,
+                        onClick = viewModel::playMix,
+                    )
+                }
+            }
+        }
+        item { SectionHeader("Listen again") { onOpenCollection(SongCollection.RECENT, "History") } }
+        item {
+            if (recentlyPlayed.isEmpty()) EmptyHint("Play some songs to see them here.", Modifier.padding(horizontal = 16.dp))
+            else LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(recentlyPlayed, key = { it.id }) { song ->
+                    Column(Modifier.width(140.dp).clip(RoundedCornerShape(20.dp)).bounceClickable { viewModel.playFrom(recentlyPlayed, song.id) }.padding(bottom = 8.dp)) {
+                        ArtworkImage(song.artworkImgUri, Modifier.size(140.dp))
+                        Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 6.dp, end = 6.dp))
+                        Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
                     }
                 }
-            )
+            }
         }
-    ) { padding ->
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 160.dp),
-            modifier = Modifier.padding(padding).fillMaxSize(),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    "Albums",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+        item { SectionHeader("Recently added") { onOpenCollection(SongCollection.RECENT_ADDED, "Recently added") } }
+        item {
+            if (recentlyAdded.isEmpty()) EmptyHint("New songs on your device show up here.", Modifier.padding(horizontal = 16.dp))
+            else LazyHorizontalGrid(
+                rows = GridCells.Fixed(2),
+                modifier = Modifier.height(136.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(recentlyAdded, key = { it.id }) { song -> SongTile(song) { viewModel.playFrom(recentlyAdded, song.id) } }
             }
-            items(albums, key = { it.id }) { album ->
-                Column(
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable { onAlbumClick(album) }
-                        .padding(8.dp),
-                ) {
-                    AsyncImage(
-                        model = album.artworkUri,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        error = painterResource(R.drawable.ic_music_note),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    )
-                    Text(
-                        album.title.ifBlank { "Unknown album" },
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    Text(
-                        album.artist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+        }
+        item { SectionHeader("Albums for you", onOpenAlbums) }
+        item {
+            if (albums.isEmpty()) EmptyHint("Albums from your music appear here.", Modifier.padding(horizontal = 16.dp))
+            else LazyRow(contentPadding = PaddingValues(horizontal = 8.dp)) {
+                items(albums, key = { it.id }) { album -> AlbumCard(album, { onAlbumClick(album) }, Modifier.width(160.dp)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun WelcomeBanner(greeting: String, artworks: List<String>) {
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .height(150.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Row(Modifier.fillMaxSize()) {
+            artworks.forEach { ArtworkImage(it, Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp)) }
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)))))
+        Row(Modifier.fillMaxSize().padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(greeting, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("Welcome back", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                Text("O", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickAction(label: String, @DrawableRes icon: Int, container: Color, content: Color, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp).clip(RoundedCornerShape(20.dp)).bounceClickable(onClick).padding(vertical = 4.dp)) {
+        Box(Modifier.size(64.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = content, modifier = Modifier.size(28.dp))
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun MixCard(title: String, subtitle: String, artworks: List<String>, container: Color, content: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(280.dp)
+            .height(168.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(container)
+            .bounceClickable(onClick),
+    ) {
+        Row(Modifier.fillMaxSize()) { artworks.forEach { ArtworkImage(it, Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp)) } }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(container.copy(alpha = 0.35f), container))))
+        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            Text(subtitle, style = MaterialTheme.typography.labelMedium, color = content.copy(alpha = 0.8f))
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp).clip(RoundedCornerShape(12.dp)).bounceClickable(onClick).padding(horizontal = 4.dp, vertical = 4.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("  →", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun SongTile(song: SongData, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.width(280.dp).clip(RoundedCornerShape(16.dp)).bounceClickable(onClick),
+    ) {
+        ArtworkImage(song.artworkImgUri, Modifier.size(64.dp), RoundedCornerShape(14.dp))
+        Column {
+            Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
