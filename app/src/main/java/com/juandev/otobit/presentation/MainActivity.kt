@@ -96,10 +96,13 @@ fun BottomNavScreen() {
                         MiniPlayer(
                             song = playerState.currentSelectedSong,
                             isPlaying = playerState.isPlaying,
+                            isFavorite = playerState.isFavorite,
                             progress = playerState.progress,
                             onOpen = { navController.navigate(PlayerNow) },
                             onPlayPause = { playerViewModel.onUIEvents(UIEventsPlayer.PlayPause) },
                             onNext = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToNext) },
+                            onPrevious = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToPrevious) },
+                            onToggleFavorite = { playerViewModel.onUIEvents(UIEventsPlayer.ToggleFavorite) },
                             // Without a NavigationBar below it, keep clear of the system navigation bar.
                             modifier = if (currentNavItem == null) Modifier.navigationBarsPadding() else Modifier,
                         )
