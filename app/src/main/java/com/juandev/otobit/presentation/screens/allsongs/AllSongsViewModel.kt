@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,7 +25,8 @@ class AllSongsViewModel @Inject constructor(
     private val songRepository: SongRepository,
 ) : ViewModel() {
 
-    private val songs = MutableStateFlow<List<SongData>>(emptyList())
+    private val songs = songRepository.observeSongs()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val loadState = MutableStateFlow<ScreenLoadState>(ScreenLoadState.Initial)
 
     val uiState: StateFlow<AllSongsScreenUiState> = combine(
@@ -61,8 +63,10 @@ class AllSongsViewModel @Inject constructor(
         viewModelScope.launch {
             loadState.value = ScreenLoadState.Loading
             loadState.value = try {
-                songs.value = songRepository.getAllSongs()
-                if (songs.value.isEmpty()) ScreenLoadState.Error("No songs found") else ScreenLoadState.Ready
+                songRepository.refreshLibrary()
+                // Room has committed the sync; the stored library is the source of truth.
+                if (songRepository.observeSongs().first().isEmpty()) ScreenLoadState.Error("No songs found")
+                else ScreenLoadState.Ready
             } catch (e: Exception) {
                 ScreenLoadState.Error("Failed to load songs: ${e.message}")
             }

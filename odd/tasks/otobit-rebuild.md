@@ -18,10 +18,10 @@ Branch: `feat/f0-foundations` (one branch per phase) · Delivery: ask-on-risk ·
 | ID | Specs | Route | Status | Evidence |
 |----|-------|-------|--------|----------|
 | T0 | — | inline | done | 7d2960c toolchain upgrade committed apart (L5) |
-| T1 | S7 | inline | done | minSdk 30, WRITE_EXTERNAL_STORAGE removed; build green |
-| T2 | S7 | inline | done | PlayerConnection + service-owned player; PlaybackFormatTest 3/3; emulator: play, next, seek, pause, Media3 notification, background/resume OK |
-| T3 | S1, S7 | inline | pending | Room library cache + MediaStore sync |
-| T4 | S7 | inline | pending | emulator check: list, play, next, seek, notification |
+| T1 | S7 | inline | done | 08d5365 · minSdk 30, WRITE_EXTERNAL_STORAGE removed; build green |
+| T2 | S7 | inline | done | 13d62de · PlayerConnection + service-owned player; PlaybackFormatTest 3/3; emulator: play, next, seek, pause, Media3 notification, background/resume OK |
+| T3 | S1, S7 | inline | done | Room 2.8.5 `songs` cache, chunked sync; SongDaoTest 2/2 on emulator (chunk test RED without chunking, GREEN with); emulator: add/remove file reflected, playback from Room list OK. Tests written after code (no RED for the first case) |
+| T4 | S7 | inline | done | covered by T2/T3 emulator checks |
 | F1 | S5, S6 | — | pending | player/UI (Metrolist-like now playing, mini-player, queue, sleep timer, dynamic color) |
 | F2 | S3, S4 | — | pending | LRCLIB synced lyrics, Kuromoji readings, letras.com Custom Tab |
 | F3 | S2 | — | pending | metadata matching, Room overlay, optional tag write, optional Spotify |
@@ -36,3 +36,4 @@ Branch: `feat/f0-foundations` (one branch per phase) · Delivery: ask-on-risk ·
 - **L6:** Metrolist screenshot reference: artwork-derived gradient + palette, active lyric line large/highlighted, inactive dimmed, romaji below in smaller type; track row with artwork, title, artist, tonal pill buttons; wide pill play button with label; bottom row of tonal icon buttons (queue, sleep, shuffle, lyrics, repeat, more). Oto Music / Retro Music not yet observed (screenshots pending from user).
 - **L7 (user, verbatim):** "No pudes buscar en internet como es la interfaz de esas app, por ejemplo agunos tiene repo de git o plataforma web o las que aprecen en la play store, de ahi puedes sacar las rreferecniaas visuales". Research (2026-12-01): Metrolist (fork screenshots, pre-Expressive): active lyric line bright/semi-bold, inactive dim, edge fade; pill slider; circular filled play; tonal round action buttons; bottom actions Queue/Sleep/Lyrics; 3-item bottom bar; queue highlights current row with tonal container; customizable player/thumbnail/miniplayer/background styles, fonts, icons. Retro Music: 10 now-playing styles (Normal, Adaptive, Blur, Material...), ~28dp rounded cover, squircle tonal play button, blurred-artwork background mode, lyrics "over cover" vs "replace cover", themes white/dark/black + accent + Material You. Oto Music: no screenshots found; text only: light/dark/AMOLED, accent colors, several now-playing themes (blur, glow, Material You), widgets, synced lyrics editing, tag editing. F1 direction: player style as a setting, background modes (surface / blur / artwork color), large primary play button, lyrics over/replace cover.
 - **L8:** F0 found pre-existing UI bugs left for F1: player time labels swapped (duration left, percent shown as time right); AllSongs bottom-bar next button called previous (fixed in T2).
+- **L9:** T3 notes: library refresh runs when the Songs screen opens (no ContentObserver yet; add when F1 needs live updates). Instrumented tests uninstall the app, so permissions/onboarding must be redone after `connectedDebugAndroidTest`.

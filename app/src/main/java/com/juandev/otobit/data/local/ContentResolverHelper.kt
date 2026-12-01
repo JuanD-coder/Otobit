@@ -49,53 +49,10 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
     }
 
     @WorkerThread
-    fun getAudioDataById(songId: Long): SongData? {
-        val selection = "${MediaStore.Audio.AudioColumns._ID} = ?"
-        val selectionArgs = arrayOf(songId.toString())
-
-        return queryAudio(
-            selection = selection,
-            selectionArgs = selectionArgs,
-            sortOrder = null,
-            limit = 1
-        ).firstOrNull()
-    }
-
-    @WorkerThread
-    fun searchAudioByTitle(query: String): List<SongData> {
-        val selection = "${MediaStore.Audio.AudioColumns.TITLE} LIKE ?"
-        val selectionArgs = arrayOf("%$query%")
-
-        return queryAudio(
-            selection = selection,
-            selectionArgs = selectionArgs,
-            sortOrder = defaultSortOrder
-        )
-    }
-
-    @WorkerThread
-    fun getAudioDataByArtist(artistName: String): List<SongData> {
-        // Usamos LIKE para búsquedas parciales del nombre del artista, si se desea
-        // O '=' para coincidencias exactas.
-        val selection = "${MediaStore.Audio.AudioColumns.ARTIST} LIKE ?"
-        val selectionArgs = arrayOf("%$artistName%") // El % es comodín en SQL LIKE
-        // Alternativa para coincidencia exacta:
-        // val selection = "${MediaStore.Audio.AudioColumns.ARTIST} = ?"
-        // val selectionArgs = arrayOf(artistName)
-
-        return queryAudio(
-            selection = selection,
-            selectionArgs = selectionArgs,
-            sortOrder = defaultSortOrder // O podrías ordenar por título, fecha, etc.
-        )
-    }
-
-    @WorkerThread
     private fun queryAudio(
         selection: String?,
         selectionArgs: Array<String>?,
-        sortOrder: String?,
-        limit: Int? = null
+        sortOrder: String?
     ): List<SongData> {
         val songList = mutableListOf<SongData>()
         val queryUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
@@ -114,10 +71,6 @@ class ContentResolverHelper @Inject constructor(@ApplicationContext val context:
 
             while (cursor.moveToNext()) {
                 songList.add(cursorToSongData(cursor))
-
-                if (limit != null && songList.size >= limit) {
-                    break
-                }
             }
         }
         return songList
