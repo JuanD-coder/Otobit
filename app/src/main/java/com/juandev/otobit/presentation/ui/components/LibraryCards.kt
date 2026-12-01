@@ -21,6 +21,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.juandev.otobit.R
 import com.juandev.otobit.domain.model.Album
 
@@ -33,8 +36,11 @@ fun Modifier.bounceClickable(onClick: () -> Unit): Modifier = composed {
 /** Square artwork with the note placeholder; shared by Home, Albums and Search. */
 @Composable
 fun ArtworkImage(model: Any?, modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp)) {
+    // Artwork fades in when it loads instead of popping.
+    val context = LocalPlatformContext.current
+    val request = remember(model) { ImageRequest.Builder(context).data(model).crossfade(true).build() }
     AsyncImage(
-        model = model,
+        model = request,
         contentDescription = null,
         contentScale = ContentScale.Crop,
         error = painterResource(R.drawable.ic_music_note),

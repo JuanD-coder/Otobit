@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -52,6 +53,7 @@ import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
 import com.juandev.otobit.presentation.ui.components.EmptyHint
 import com.juandev.otobit.presentation.ui.components.ProfileAvatar
+import com.juandev.otobit.presentation.ui.components.appearStaggered
 import com.juandev.otobit.presentation.ui.components.bounceClickable
 
 @Composable
@@ -61,6 +63,7 @@ fun HomeScreen(
     onAlbumClick: (Album) -> Unit,
     onOpenAlbums: () -> Unit,
     onOpenCollection: (kind: String, title: String) -> Unit,
+    searchPillModifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
@@ -74,13 +77,14 @@ fun HomeScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
+        staged(0) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .weight(1f)
+                        .then(searchPillModifier)
                         .height(52.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -93,8 +97,8 @@ fun HomeScreen(
                 ChunkyIconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
             }
         }
-        item { WelcomeBanner(viewModel.greeting, profile, onOpenSettings, (recentlyPlayed + recentlyAdded).mapNotNull { it.artworkImgUri }.distinct().take(4)) }
-        item {
+        staged(1) { WelcomeBanner(viewModel.greeting, profile, onOpenSettings, (recentlyPlayed + recentlyAdded).mapNotNull { it.artworkImgUri }.distinct().take(4)) }
+        staged(2) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 QuickAction("History", R.drawable.ic_chunky_history, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) {
                     onOpenCollection(SongCollection.RECENT, "History")
@@ -108,7 +112,7 @@ fun HomeScreen(
                 QuickAction("Shuffle", R.drawable.ic_chunky_shuffle, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, viewModel::shuffleAll)
             }
         }
-        item {
+        staged(3) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     MixCard(
@@ -125,12 +129,12 @@ fun HomeScreen(
                 }
             }
         }
-        item { SectionHeader("Listen again") { onOpenCollection(SongCollection.RECENT, "History") } }
-        item {
+        staged(4) { SectionHeader("Listen again") { onOpenCollection(SongCollection.RECENT, "History") } }
+        staged(5) {
             if (recentlyPlayed.isEmpty()) EmptyHint("Play some songs to see them here.", Modifier.padding(horizontal = 16.dp))
             else LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(recentlyPlayed, key = { it.id }) { song ->
-                    Column(Modifier.width(140.dp).clip(RoundedCornerShape(20.dp)).bounceClickable { viewModel.playFrom(recentlyPlayed, song.id) }.padding(bottom = 8.dp)) {
+                    Column(Modifier.animateItem().width(140.dp).clip(RoundedCornerShape(20.dp)).bounceClickable { viewModel.playFrom(recentlyPlayed, song.id) }.padding(bottom = 8.dp)) {
                         ArtworkImage(song.artworkImgUri, Modifier.size(140.dp))
                         Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 6.dp, end = 6.dp))
                         Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
@@ -138,8 +142,8 @@ fun HomeScreen(
                 }
             }
         }
-        item { SectionHeader("Recently added") { onOpenCollection(SongCollection.RECENT_ADDED, "Recently added") } }
-        item {
+        staged(6) { SectionHeader("Recently added") { onOpenCollection(SongCollection.RECENT_ADDED, "Recently added") } }
+        staged(7) {
             if (recentlyAdded.isEmpty()) EmptyHint("New songs on your device show up here.", Modifier.padding(horizontal = 16.dp))
             else LazyHorizontalGrid(
                 rows = GridCells.Fixed(2),
@@ -148,17 +152,22 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(recentlyAdded, key = { it.id }) { song -> SongTile(song) { viewModel.playFrom(recentlyAdded, song.id) } }
+                items(recentlyAdded, key = { it.id }) { song -> SongTile(song, Modifier.animateItem()) { viewModel.playFrom(recentlyAdded, song.id) } }
             }
         }
-        item { SectionHeader("Albums for you", onOpenAlbums) }
-        item {
+        staged(8) { SectionHeader("Albums for you", onOpenAlbums) }
+        staged(9) {
             if (albums.isEmpty()) EmptyHint("Albums from your music appear here.", Modifier.padding(horizontal = 16.dp))
             else LazyRow(contentPadding = PaddingValues(horizontal = 8.dp)) {
-                items(albums, key = { it.id }) { album -> AlbumCard(album, { onAlbumClick(album) }, Modifier.width(160.dp)) }
+                items(albums, key = { it.id }) { album -> AlbumCard(album, { onAlbumClick(album) }, Modifier.animateItem().width(160.dp)) }
             }
         }
     }
+}
+
+/** A Home section whose first appearance fades and slides up, [index] x 40 ms after the screen opens. */
+private fun LazyListScope.staged(index: Int, content: @Composable () -> Unit) {
+    item { Box(Modifier.appearStaggered(index, "home$index")) { content() } }
 }
 
 @Composable
@@ -230,11 +239,11 @@ private fun SectionHeader(title: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SongTile(song: SongData, onClick: () -> Unit) {
+private fun SongTile(song: SongData, modifier: Modifier, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.width(280.dp).clip(RoundedCornerShape(16.dp)).bounceClickable(onClick),
+        modifier = modifier.width(280.dp).clip(RoundedCornerShape(16.dp)).bounceClickable(onClick),
     ) {
         ArtworkImage(song.artworkImgUri, Modifier.size(64.dp), RoundedCornerShape(14.dp))
         Column {

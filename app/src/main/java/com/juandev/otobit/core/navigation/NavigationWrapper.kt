@@ -3,8 +3,22 @@ package com.juandev.otobit.core.navigation
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import com.juandev.otobit.presentation.ui.components.rememberEffectsSpec
 import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
+import androidx.compose.ui.unit.dp
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.animation.BoundsTransform
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -29,7 +43,7 @@ import com.juandev.otobit.presentation.screens.playlist.PlaylistsScreen
 import com.juandev.otobit.presentation.screens.settings.SettingsScreen
 import com.juandev.otobit.presentation.screens.splash.SplashScreen
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun NavigationWrapper(
     navController: NavHostController,
@@ -44,10 +58,56 @@ fun NavigationWrapper(
     val openAlbum: (Album) -> Unit = { album ->
         navController.navigate(SongCollection(SongCollection.ALBUM, album.id.toString(), album.title.ifBlank { "Album" }))
     }
+    // Screen motion: fade-through between tabs, shared-axis X (1/10 width + fade) for drill-downs and reversed on pop,
+    // plain fade around overlays. Exits are faster than enters; the player keeps its own slide-up below.
+    val motion = MaterialTheme.motionScheme
+    val fadeInSpec = rememberEffectsSpec()
+    val fadeOutSpec: FiniteAnimationSpec<Float> = if (reduced) snap() else motion.fastEffectsSpec()
+    val scaleSpec: FiniteAnimationSpec<Float> = if (reduced) snap() else motion.defaultSpatialSpec()
+    val slideIn: FiniteAnimationSpec<IntOffset> = if (reduced) snap() else motion.defaultSpatialSpec()
+    val slideOut: FiniteAnimationSpec<IntOffset> = if (reduced) snap() else motion.fastSpatialSpec()
+    val boundsSpec: FiniteAnimationSpec<Rect> = if (reduced) snap() else motion.defaultSpatialSpec()
+
+    fun enter(from: NavDestination, to: NavDestination, forward: Boolean): EnterTransition = when {
+        reduced -> EnterTransition.None
+        // Under or out of the player: nothing fades, so the screen below stays put while the player slides.
+        from.hasRoute<PlayerNow>() -> EnterTransition.None
+        else -> when (screenMotion(from.kind(), to.kind())) {
+            ScreenMotion.FADE_THROUGH -> fadeIn(fadeInSpec) + scaleIn(scaleSpec, initialScale = 0.96f)
+            ScreenMotion.SHARED_AXIS -> slideInHorizontally(slideIn) { if (forward) it / 10 else -it / 10 } + fadeIn(fadeInSpec)
+            ScreenMotion.FADE -> fadeIn(fadeInSpec)
+        }
+    }
+
+    fun exit(from: NavDestination, to: NavDestination, forward: Boolean): ExitTransition = when {
+        reduced -> ExitTransition.None
+        to.hasRoute<PlayerNow>() -> ExitTransition.None
+        else -> when (screenMotion(from.kind(), to.kind())) {
+            ScreenMotion.FADE_THROUGH -> fadeOut(fadeOutSpec)
+            ScreenMotion.SHARED_AXIS -> slideOutHorizontally(slideOut) { if (forward) -it / 10 else it / 10 } + fadeOut(fadeOutSpec)
+            ScreenMotion.FADE -> fadeOut(fadeOutSpec)
+        }
+    }
+
+    // The Home search pill grows into the Search field (bounds shared across the NavHost). The mini player lives
+    // outside the NavHost and is not involved.
+    SharedTransitionLayout(modifier) {
+    val searchBounds: @Composable (androidx.compose.animation.AnimatedVisibilityScope) -> Modifier = { scope ->
+        Modifier.sharedBounds(
+            sharedContentState = rememberSharedContentState("search-field"),
+            animatedVisibilityScope = scope,
+            boundsTransform = BoundsTransform { _, _ -> boundsSpec },
+            resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds,
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(28.dp)),
+        )
+    }
     NavHost(
         navController = navController,
         startDestination = Splash,
-        modifier = modifier
+        enterTransition = { enter(initialState.destination, targetState.destination, true) },
+        exitTransition = { exit(initialState.destination, targetState.destination, true) },
+        popEnterTransition = { enter(initialState.destination, targetState.destination, false) },
+        popExitTransition = { exit(initialState.destination, targetState.destination, false) },
     ) {
         composable<Splash> {
             SplashScreen {
@@ -61,6 +121,7 @@ fun NavigationWrapper(
             HomeScreen(
                 onOpenSettings = { navController.navigate(Settings) },
                 onOpenSearch = { navController.navigate(Search) },
+                searchPillModifier = searchBounds(this@composable),
                 onAlbumClick = openAlbum,
                 onOpenAlbums = { navController.navigate(Albums) },
                 onOpenCollection = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
@@ -72,6 +133,7 @@ fun NavigationWrapper(
                 onBack = { navController.popBackStack() },
                 onAlbumClick = openAlbum,
                 onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) },
+                sharedModifier = searchBounds(this@composable),
             )
         }
         composable<AllSongs> {
@@ -117,4 +179,12 @@ fun NavigationWrapper(
         }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
     }
+    }
 }
+
+private val ROUTE_CLASSES = listOf(
+    Home::class, AllSongs::class, Albums::class, Artists::class, PlayList::class,
+    SongCollection::class, PlaylistDetail::class, Settings::class,
+)
+
+private fun NavDestination.kind(): RouteKind = routeKind(ROUTE_CLASSES.firstOrNull { hasRoute(it) })

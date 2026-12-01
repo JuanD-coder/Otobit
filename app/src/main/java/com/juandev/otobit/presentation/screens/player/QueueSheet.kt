@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import com.juandev.otobit.presentation.ui.components.rowClickable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -48,7 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.R
 import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.core.player.songCountLabel
@@ -118,7 +119,7 @@ fun QueueSheet(
                 modifier = Modifier.fillMaxSize().fadeTopEdge(24.dp),
             ) {
                 items(queue, key = { it.index }) { item ->
-                    QueueRow(item, item.index == currentIndex, isPlaying, onPlay, onRemove)
+                    QueueRow(item, item.index == currentIndex, isPlaying, onPlay, onRemove, Modifier.animateItem())
                 }
             }
             Surface(
@@ -169,26 +170,20 @@ private fun Modifier.fadeTopEdge(height: Dp): Modifier = this
     }
 
 @Composable
-private fun QueueRow(item: QueueItem, isCurrent: Boolean, isPlaying: Boolean, onPlay: (Int) -> Unit, onRemove: (Int) -> Unit) {
+private fun QueueRow(item: QueueItem, isCurrent: Boolean, isPlaying: Boolean, onPlay: (Int) -> Unit, onRemove: (Int) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val container = if (isCurrent) colors.primaryContainer else colors.surfaceContainerLow
     val content = if (isCurrent) colors.onPrimaryContainer else colors.onSurface
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (isCurrent) 32.dp else 16.dp))
             .background(container)
-            .clickable { onPlay(item.index) }
+            .rowClickable { onPlay(item.index) }
             .padding(8.dp),
     ) {
-        AsyncImage(
-            model = item.artworkUri,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            error = painterResource(R.drawable.ic_music_note),
-            modifier = Modifier.size(48.dp).clip(if (isCurrent) rememberCookieShape() else RoundedCornerShape(12.dp)),
-        )
+        ArtworkImage(item.artworkUri, Modifier.size(48.dp), if (isCurrent) rememberCookieShape() else RoundedCornerShape(12.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, color = content)
             val duration = if (item.durationMs > 0) " · ${formatDuration(item.durationMs)}" else ""

@@ -40,13 +40,16 @@ import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.presentation.screens.allsongs.SongItem
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.EmptyHint
-import com.juandev.otobit.presentation.ui.components.bounceClickable
+import androidx.compose.animation.Crossfade
+import com.juandev.otobit.presentation.ui.components.rememberEffectsSpec
+import com.juandev.otobit.presentation.ui.components.rowClickable
 
 @Composable
 fun SearchScreen(
     onBack: () -> Unit,
     onAlbumClick: (Album) -> Unit,
     onArtistClick: (String) -> Unit,
+    sharedModifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -75,27 +78,35 @@ fun SearchScreen(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ),
-                modifier = Modifier.weight(1f).focusRequester(focus),
+                modifier = Modifier.weight(1f).then(sharedModifier).focusRequester(focus),
             )
         }
-        when {
-            query.isBlank() -> EmptyHint("Search your library by title, artist or album.", Modifier.padding(16.dp))
-            results.isEmpty -> EmptyHint("No results for \"${query.trim()}\".", Modifier.padding(16.dp))
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                if (results.songs.isNotEmpty()) {
-                    item { Header("Songs") }
-                    items(results.songs, key = { "s${it.id}" }) { song -> SongItem(song = song, onItemClick = { viewModel.play(song.id) }) }
-                }
-                if (results.albums.isNotEmpty()) {
-                    item { Header("Albums") }
-                    items(results.albums, key = { "a${it.id}" }) { album ->
-                        ResultRow(album.artworkUri, album.title.ifBlank { "Unknown album" }, album.artist, RoundedCornerShape(12.dp)) { onAlbumClick(album) }
+        // 0 = hint, 1 = no results, 2 = results; they crossfade as the query changes.
+        val stage = when {
+            query.isBlank() -> 0
+            results.isEmpty -> 1
+            else -> 2
+        }
+        Crossfade(targetState = stage, animationSpec = rememberEffectsSpec(), label = "searchState") { target ->
+            when (target) {
+                0 -> EmptyHint("Search your library by title, artist or album.", Modifier.padding(16.dp))
+                1 -> EmptyHint("No results for \"${query.trim()}\".", Modifier.padding(16.dp))
+                else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    if (results.songs.isNotEmpty()) {
+                        item(key = "h-songs") { Header("Songs", Modifier.animateItem()) }
+                        items(results.songs, key = { "s${it.id}" }) { song -> SongItem(song = song, onItemClick = { viewModel.play(song.id) }, modifier = Modifier.animateItem()) }
                     }
-                }
-                if (results.artists.isNotEmpty()) {
-                    item { Header("Artists") }
-                    items(results.artists, key = { "r${it.name}" }) { artist ->
-                        ResultRow(artist.artworkUri, artist.name, songCountLabel(artist.songCount), CircleShape) { onArtistClick(artist.name) }
+                    if (results.albums.isNotEmpty()) {
+                        item(key = "h-albums") { Header("Albums", Modifier.animateItem()) }
+                        items(results.albums, key = { "a${it.id}" }) { album ->
+                            ResultRow(album.artworkUri, album.title.ifBlank { "Unknown album" }, album.artist, RoundedCornerShape(12.dp), Modifier.animateItem()) { onAlbumClick(album) }
+                        }
+                    }
+                    if (results.artists.isNotEmpty()) {
+                        item(key = "h-artists") { Header("Artists", Modifier.animateItem()) }
+                        items(results.artists, key = { "r${it.name}" }) { artist ->
+                            ResultRow(artist.artworkUri, artist.name, songCountLabel(artist.songCount), CircleShape, Modifier.animateItem()) { onArtistClick(artist.name) }
+                        }
                     }
                 }
             }
@@ -104,15 +115,15 @@ fun SearchScreen(
 }
 
 @Composable
-private fun Header(text: String) =
-    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+private fun Header(text: String, modifier: Modifier = Modifier) =
+    Text(text, style = MaterialTheme.typography.titleLarge, modifier = modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
 
 @Composable
-private fun ResultRow(artwork: String?, title: String, subtitle: String, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
+private fun ResultRow(artwork: String?, title: String, subtitle: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth().bounceClickable(onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth().rowClickable(onClick).padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
         ArtworkImage(artwork, Modifier.size(52.dp), shape)
         Column {

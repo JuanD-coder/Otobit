@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.lazy.LazyColumn
+import com.juandev.otobit.presentation.ui.components.rememberEffectsSpec
+import com.juandev.otobit.presentation.ui.components.rowClickable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -81,38 +84,45 @@ fun AllSongsScreenContent(
     menuFor: (SongData) -> List<SongMenuItem> = { emptyList() },
 ) {
     val songs = state.songsList
-    when {
+    // 0 = error, 1 = loading, 2 = list; the states crossfade instead of popping.
+    val stage = when {
         // An empty library shows why instead of an empty list; a cached library stays visible on errors.
-        songs.isEmpty() && state.loadState is ScreenLoadState.Error -> CenteredMessage(state.loadState.message.orEmpty())
-        songs.isEmpty() && state.loadState != ScreenLoadState.Ready -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-            CircularProgressIndicator()
-        }
-        else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-            item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = songCountLabel(songs.size),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    FilledTonalButton(onClick = onShuffleAll) {
-                        Icon(painterResource(R.drawable.shuffle), contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Shuffle")
+        songs.isEmpty() && state.loadState is ScreenLoadState.Error -> 0
+        songs.isEmpty() && state.loadState != ScreenLoadState.Ready -> 1
+        else -> 2
+    }
+    Crossfade(targetState = stage, animationSpec = rememberEffectsSpec(), label = "songsState") { target ->
+        when (target) {
+            0 -> CenteredMessage((state.loadState as? ScreenLoadState.Error)?.message.orEmpty())
+            1 -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                item(key = "header") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = songCountLabel(songs.size),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilledTonalButton(onClick = onShuffleAll) {
+                            Icon(painterResource(R.drawable.shuffle), contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Shuffle")
+                        }
                     }
                 }
-            }
-            items(songs, key = { it.id }) { song ->
-                SongItem(
-                    song = song,
-                    onItemClick = { onItemClick(song.id) },
-                    isSelected = song.id == state.currentSongId,
-                    isPlaying = state.isPlaying,
-                    menuItems = menuFor(song),
-                )
+                items(songs, key = { it.id }) { song ->
+                    SongItem(
+                        song = song,
+                        onItemClick = { onItemClick(song.id) },
+                        modifier = Modifier.animateItem(),
+                        isSelected = song.id == state.currentSongId,
+                        isPlaying = state.isPlaying,
+                        menuItems = menuFor(song),
+                    )
+                }
             }
         }
     }
@@ -152,7 +162,7 @@ fun SongItem(
             .padding(horizontal = 12.dp, vertical = 2.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(if (isSelected) colors.primaryContainer else Color.Transparent)
-            .clickable { onItemClick() }
+            .rowClickable(onItemClick)
             .padding(8.dp),
     ) {
         if (trackNumber != null) {

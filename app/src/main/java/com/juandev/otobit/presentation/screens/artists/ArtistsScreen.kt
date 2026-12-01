@@ -44,7 +44,7 @@ fun ArtistsScreen(
         items(artists, key = { it.name }) { artist ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.clip(RoundedCornerShape(24.dp)).bounceClickable { onArtistClick(artist.name) }.padding(8.dp),
+                modifier = Modifier.animateItem().clip(RoundedCornerShape(24.dp)).bounceClickable { onArtistClick(artist.name) }.padding(8.dp),
             ) {
                 ArtworkImage(artist.artworkUri, Modifier.fillMaxWidth().aspectRatio(1f), CircleShape)
                 Text(

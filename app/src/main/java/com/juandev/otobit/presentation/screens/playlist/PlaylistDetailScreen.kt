@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import com.juandev.otobit.presentation.ui.components.artworkEnter
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -129,7 +130,7 @@ fun PlaylistDetailScreen(
                         "No songs yet. Add some from a song's menu.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        modifier = Modifier.animateItem().fillMaxWidth().padding(24.dp),
                     )
                 }
                 itemsIndexed(order, key = { _, song -> song.id }) { _, song ->
@@ -137,6 +138,7 @@ fun PlaylistDetailScreen(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
+                            .then(if (dragging) Modifier else Modifier.animateItem())
                             .then(if (dragging) Modifier.zIndex(1f).graphicsLayer { translationY = dragDelta }.shadow(8.dp, RoundedCornerShape(16.dp)) else Modifier)
                             .fillMaxWidth(),
                     ) {
@@ -224,7 +226,7 @@ private fun Header(
     onShuffle: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(220.dp).shadow(16.dp, RoundedCornerShape(28.dp))) { cover() }
+        Box(Modifier.artworkEnter().size(220.dp).shadow(16.dp, RoundedCornerShape(28.dp))) { cover() }
         Text(
             name,
             style = MaterialTheme.typography.headlineSmall,

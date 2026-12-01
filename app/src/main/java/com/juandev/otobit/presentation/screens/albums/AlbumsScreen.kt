@@ -46,6 +46,6 @@ fun AlbumsScreen(onAlbumClick: (Album) -> Unit, viewModel: AlbumsViewModel = hil
         if (albums.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) { EmptyHint("No albums yet. Add some music to your device.", Modifier.padding(8.dp)) }
         }
-        items(albums, key = { it.id }) { album -> AlbumCard(album, onClick = { onAlbumClick(album) }) }
+        items(albums, key = { it.id }) { album -> AlbumCard(album, onClick = { onAlbumClick(album) }, modifier = Modifier.animateItem()) }
     }
 }

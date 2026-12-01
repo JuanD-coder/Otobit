@@ -60,6 +60,7 @@ import com.juandev.otobit.presentation.screens.playlist.AddToPlaylistDialog
 import com.juandev.otobit.presentation.ui.components.AlbumCard
 import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
+import com.juandev.otobit.presentation.ui.components.artworkEnter
 import com.juandev.otobit.presentation.ui.components.EmptyHint
 
 private val AUTO_KINDS = setOf(
@@ -104,7 +105,7 @@ fun CollectionScreen(
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-            item {
+            item(key = "header") {
                 CollectionHeader(
                     kind = kind,
                     title = viewModel.title,
@@ -117,21 +118,22 @@ fun CollectionScreen(
                 )
             }
             if (isArtist && albums.isNotEmpty()) {
-                item { SectionTitle("Albums") }
-                item {
+                item(key = "albums-title") { SectionTitle("Albums") }
+                item(key = "albums-row") {
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
                         items(albums, key = { it.id }) { album ->
-                            AlbumCard(album, onClick = { onAlbumClick(album) }, modifier = Modifier.width(150.dp))
+                            AlbumCard(album, onClick = { onAlbumClick(album) }, modifier = Modifier.animateItem().width(150.dp))
                         }
                     }
                 }
-                item { SectionTitle("Songs") }
+                item(key = "songs-title") { SectionTitle("Songs") }
             }
-            if (songs.isEmpty()) item { EmptyHint(viewModel.emptyMessage, Modifier.padding(horizontal = 16.dp)) }
+            if (songs.isEmpty()) item(key = "empty") { EmptyHint(viewModel.emptyMessage, Modifier.animateItem().padding(horizontal = 16.dp)) }
             itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
                 SongItem(
                     song = song,
                     onItemClick = { viewModel.play(song.id) },
+                    modifier = Modifier.animateItem(),
                     isSelected = song.id == currentSongId,
                     isPlaying = isPlaying,
                     trackNumber = if (isAlbum) index + 1 else null,
@@ -210,7 +212,7 @@ private fun CollectionHeader(
         ) {
             when {
                 isAuto -> Box(
-                    Modifier.size(200.dp).shadow(16.dp, RoundedCornerShape(24.dp))
+                    Modifier.artworkEnter().size(200.dp).shadow(16.dp, RoundedCornerShape(24.dp))
                         .clip(RoundedCornerShape(24.dp))
                         .background(Brush.linearGradient(listOf(colors.primary, colors.tertiary))),
                     contentAlignment = Alignment.Center,
@@ -219,12 +221,12 @@ private fun CollectionHeader(
                 }
                 kind == SongCollection.ARTIST -> ArtworkImage(
                     artworkUri,
-                    Modifier.size(180.dp).shadow(16.dp, CircleShape, clip = false),
+                    Modifier.artworkEnter().size(180.dp).shadow(16.dp, CircleShape, clip = false),
                     CircleShape,
                 )
                 else -> ArtworkImage(
                     artworkUri,
-                    Modifier.size(220.dp).shadow(16.dp, RoundedCornerShape(24.dp), clip = false),
+                    Modifier.artworkEnter().size(220.dp).shadow(16.dp, RoundedCornerShape(24.dp), clip = false),
                     RoundedCornerShape(24.dp),
                 )
             }

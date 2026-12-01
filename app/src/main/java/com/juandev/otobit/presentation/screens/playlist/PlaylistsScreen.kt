@@ -87,7 +87,7 @@ fun PlaylistsScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             gridItems(autoPlaylists, key = { it.kind }) { auto ->
-                GridCard(title = auto.title, subtitle = "Auto playlist", onClick = { onCollectionClick(auto.kind, auto.title) }) {
+                GridCard(title = auto.title, subtitle = "Auto playlist", modifier = Modifier.animateItem(), onClick = { onCollectionClick(auto.kind, auto.title) }) {
                     PatternCover(auto.seed, Modifier.fillMaxSize())
                     Icon(
                         painterResource(auto.icon),
@@ -99,7 +99,7 @@ fun PlaylistsScreen(
                 }
             }
             item(key = "new") {
-                GridCard(title = "New playlist", subtitle = "Create one", onClick = { creating = true }) {
+                GridCard(title = "New playlist", subtitle = "Create one", modifier = Modifier.animateItem(), onClick = { creating = true }) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer), Alignment.Center) {
                         Icon(
                             painterResource(R.drawable.ic_chunky_playlists),
@@ -112,7 +112,7 @@ fun PlaylistsScreen(
             }
             gridItems(playlists, key = { "p${it.id}" }) { playlist ->
                 var menu by remember { mutableStateOf(false) }
-                Box {
+                Box(Modifier.animateItem()) {
                     GridCard(
                         title = playlist.name,
                         subtitle = songCountLabel(playlist.songCount),
@@ -181,11 +181,12 @@ private fun GridCard(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     cover: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     val clickable = if (onLongClick == null) Modifier.bounceClickable(onClick) else Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick)
-    Column(Modifier.clip(RoundedCornerShape(24.dp)).then(clickable).padding(8.dp)) {
+    Column(modifier.clip(RoundedCornerShape(24.dp)).then(clickable).padding(8.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)), content = cover)
         Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
