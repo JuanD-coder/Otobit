@@ -10,6 +10,7 @@ import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.player.PlaybackState
 import com.juandev.otobit.domain.repository.AppSettingsRepository
+import com.juandev.otobit.domain.repository.ListeningRepository
 import com.juandev.otobit.domain.repository.PlaylistRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import kotlinx.coroutines.flow.Flow
@@ -97,4 +98,21 @@ class FakePlaylistRepository : PlaylistRepository {
         val (name, songs) = playlists.value.getValue(playlistId)
         playlists.value += playlistId to (name to songs - songId)
     }
+}
+
+/** Favorites are kept in memory; history queries are empty. */
+class FakeListeningRepository : ListeningRepository {
+    val favoriteIds = MutableStateFlow<Set<Long>>(emptySet())
+    override fun observeFavoriteIds(): Flow<Set<Long>> = favoriteIds
+    override fun observeFavorites(): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override suspend fun toggleFavorite(songId: Long) {
+        favoriteIds.value = if (songId in favoriteIds.value) favoriteIds.value - songId else favoriteIds.value + songId
+    }
+    override suspend fun addFavorite(songId: Long) { favoriteIds.value += songId }
+    override suspend fun removeFavorite(songId: Long) { favoriteIds.value -= songId }
+    override suspend fun recordPlay(songId: Long) = Unit
+    override fun observeRecentlyPlayed(limit: Int): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override fun observeMostPlayed(limit: Int): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override fun observeForgotten(limit: Int): Flow<List<SongData>> = MutableStateFlow(emptyList())
+    override fun observeRecentlyAdded(limit: Int): Flow<List<SongData>> = MutableStateFlow(emptyList())
 }

@@ -72,6 +72,9 @@ class LyricsViewModel @Inject constructor(
     private val searchFailed = MutableStateFlow(false)
     private var song: SongData? = null
     private val offsetWrites = Mutex()
+    private val visible = MutableStateFlow(false)
+    /** Song whose lookup finished; a hidden pane never looks anything up. */
+    private var loadedFor: Long? = null
 
     private val readingMode = settingsRepository.getReadingMode()
         .stateIn(viewModelScope, SharingStarted.Eagerly, ReadingMode.ROMAJI)
@@ -111,12 +114,24 @@ class LyricsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            player.state.map { it.currentSongId }.distinctUntilChanged().collectLatest { id ->
-                song = id?.let { songRepository.getSongDataById(it) }
-                candidates.value = null
-                load()
+            combine(player.state.map { it.currentSongId }.distinctUntilChanged(), visible, ::Pair).collectLatest { (id, shown) ->
+                if (song?.id != id) {
+                    song = id?.let { songRepository.getSongDataById(it) }
+                    candidates.value = null
+                    loadedFor = null
+                    status.value = LyricsStatus.Idle
+                }
+                if (shown && loadedFor != id) {
+                    load()
+                    if (song?.id == id) loadedFor = id
+                }
             }
         }
+    }
+
+    /** The lyrics lookup (and the Kuromoji dictionary behind the readings) runs only while the pane is shown. */
+    fun setVisible(shown: Boolean) {
+        visible.value = shown
     }
 
     /** Romaji -> hiragana -> katakana -> off -> romaji. */
@@ -126,6 +141,7 @@ class LyricsViewModel @Inject constructor(
     }
 
     fun retry() {
+        if (!visible.value) return
         viewModelScope.launch { load() }
     }
 

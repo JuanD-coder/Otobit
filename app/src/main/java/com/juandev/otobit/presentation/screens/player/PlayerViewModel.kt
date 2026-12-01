@@ -11,6 +11,7 @@ import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.player.QueueItem
 import com.juandev.otobit.domain.player.RepeatMode
 import com.juandev.otobit.domain.repository.AppSettingsRepository
+import com.juandev.otobit.domain.repository.ListeningRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** Shows whatever the session is playing; the queue is started from the library screens. */
@@ -26,6 +28,7 @@ import javax.inject.Inject
 class PlayerViewModel @Inject constructor(
     private val player: MusicPlayer,
     private val songRepository: SongRepository,
+    private val listeningRepository: ListeningRepository,
     settingsRepository: AppSettingsRepository,
 ) : ViewModel() {
 
@@ -35,8 +38,8 @@ class PlayerViewModel @Inject constructor(
         .map { id -> id?.let { songRepository.getSongDataById(it) } }
 
     val uiStatePlayer: StateFlow<PlayerScreenUiState> = combine(
-        currentSong, player.state, player.positionMs, settingsRepository.getThemeSettings()
-    ) { song, playback, position, settings ->
+        currentSong, player.state, player.positionMs, settingsRepository.getThemeSettings(), listeningRepository.observeFavoriteIds()
+    ) { song, playback, position, settings, favorites ->
         PlayerScreenUiState(
             duration = playback.durationMs,
             currentPosition = position,
@@ -51,6 +54,7 @@ class PlayerViewModel @Inject constructor(
             currentQueueIndex = playback.currentIndex,
             sleepTimerEndsAtMs = playback.sleepTimerEndsAtMs,
             background = settings.playerBackground,
+            isFavorite = playback.currentSongId?.let { it in favorites } == true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlayerScreenUiState())
 
@@ -66,6 +70,9 @@ class PlayerViewModel @Inject constructor(
             is UIEventsPlayer.SetSleepTimer -> player.setSleepTimer(uiEvent.minutes)
             is UIEventsPlayer.PlayQueueItem -> player.playQueueItem(uiEvent.index)
             is UIEventsPlayer.RemoveQueueItem -> player.removeQueueItem(uiEvent.index)
+            UIEventsPlayer.ToggleFavorite -> player.state.value.currentSongId?.let { id ->
+                viewModelScope.launch { listeningRepository.toggleFavorite(id) }
+            }
         }
     }
 }
@@ -88,6 +95,7 @@ data class PlayerScreenUiState(
     val currentQueueIndex: Int = -1,
     val sleepTimerEndsAtMs: Long? = null,
     val background: PlayerBackground = PlayerBackground.GRADIENT,
+    val isFavorite: Boolean = false,
 )
 
 sealed class UIEventsPlayer {
@@ -96,6 +104,7 @@ sealed class UIEventsPlayer {
     data object SeekToNext : UIEventsPlayer()
     data object ToggleShuffle : UIEventsPlayer()
     data object CycleRepeatMode : UIEventsPlayer()
+    data object ToggleFavorite : UIEventsPlayer()
     data class SeekToProgress(val progress: Float) : UIEventsPlayer() // 0..100
     data class SetSleepTimer(val minutes: Int?) : UIEventsPlayer() // null cancels
     data class PlayQueueItem(val index: Int) : UIEventsPlayer()

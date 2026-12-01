@@ -90,7 +90,7 @@ class ViewModelsTest {
         val player = FakeMusicPlayer()
         val repo = FakeSongRepository(mediaStore = listOf(song(1, "one"), song(2, "two")))
         repo.refreshLibrary()
-        val vm = PlayerViewModel(player, repo, FakeAppSettingsRepository())
+        val vm = PlayerViewModel(player, repo, FakeListeningRepository(), FakeAppSettingsRepository())
         backgroundScope.launch { vm.uiStatePlayer.collect {} }
 
         player.state.value = PlaybackState(currentSongId = 2, isPlaying = true, durationMs = 200_000, repeatMode = RepeatMode.ONE)
@@ -109,7 +109,7 @@ class ViewModelsTest {
     fun player_forwardsModeQueueAndSleepTimerCommands_andShowsBackgroundSetting() = runTest(UnconfinedTestDispatcher()) {
         val player = FakeMusicPlayer()
         val settings = FakeAppSettingsRepository()
-        val vm = PlayerViewModel(player, FakeSongRepository(), settings)
+        val vm = PlayerViewModel(player, FakeSongRepository(), FakeListeningRepository(), settings)
         backgroundScope.launch { vm.uiStatePlayer.collect {} }
         settings.updateThemeSettings { it.copy(playerBackground = PlayerBackground.BLUR) }
 
@@ -125,5 +125,27 @@ class ViewModelsTest {
             player.commands,
         )
         assertEquals(PlayerBackground.BLUR, vm.uiStatePlayer.value.background)
+    }
+
+    @Test
+    fun player_toggleFavorite_flipsIsFavoriteOfTheCurrentSong() = runTest(UnconfinedTestDispatcher()) {
+        val player = FakeMusicPlayer()
+        val repo = FakeSongRepository(mediaStore = listOf(song(1), song(2))).also { it.refreshLibrary() }
+        val listening = FakeListeningRepository()
+        val vm = PlayerViewModel(player, repo, listening, FakeAppSettingsRepository())
+        backgroundScope.launch { vm.uiStatePlayer.collect {} }
+        player.state.value = PlaybackState(currentSongId = 2)
+        assertEquals(false, vm.uiStatePlayer.value.isFavorite)
+
+        vm.onUIEvents(UIEventsPlayer.ToggleFavorite)
+        assertEquals(setOf(2L), listening.favoriteIds.value)
+        assertEquals(true, vm.uiStatePlayer.value.isFavorite)
+
+        player.state.value = PlaybackState(currentSongId = 1)
+        assertEquals(false, vm.uiStatePlayer.value.isFavorite)
+
+        player.state.value = PlaybackState(currentSongId = 2)
+        vm.onUIEvents(UIEventsPlayer.ToggleFavorite)
+        assertEquals(emptySet<Long>(), listening.favoriteIds.value)
     }
 }

@@ -46,6 +46,7 @@ class LyricsViewModelTest {
         val player = FakeMusicPlayer()
         val songs = FakeSongRepository(mediaStore = listOf(song(1))).also { it.refreshLibrary() }
         val vm = LyricsViewModel(player, songs, lyrics, FakeAppSettingsRepository(), JapaneseReadings())
+        vm.setVisible(true)
         player.state.value = PlaybackState(currentSongId = 1)
         return player to vm
     }
@@ -81,6 +82,7 @@ class LyricsViewModelTest {
         val player = FakeMusicPlayer()
         val songs = FakeSongRepository(mediaStore = listOf(song(1), song(2))).also { it.refreshLibrary() }
         val vm = LyricsViewModel(player, songs, repo, FakeAppSettingsRepository(), JapaneseReadings())
+        vm.setVisible(true)
         backgroundScope.launch { vm.uiState.collect {} }
         player.state.value = PlaybackState(currentSongId = 1)
 
@@ -104,6 +106,7 @@ class LyricsViewModelTest {
         val player = FakeMusicPlayer()
         val songs = FakeSongRepository(mediaStore = listOf(song(1), song(2))).also { it.refreshLibrary() }
         val vm = LyricsViewModel(player, songs, repo, FakeAppSettingsRepository(), JapaneseReadings())
+        vm.setVisible(true)
         backgroundScope.launch { vm.uiState.collect {} }
         player.state.value = PlaybackState(currentSongId = 1)
 
@@ -127,5 +130,32 @@ class LyricsViewModelTest {
         repo.result = { throw IOException("offline") }
         vm.retry()
         assertEquals(LyricsStatus.Offline, vm.uiState.value.status)
+    }
+
+    @Test
+    fun noLookupWhileHidden_oneWhenShown_andOnSongChangeOnlyWhileVisible() = runTest(UnconfinedTestDispatcher()) {
+        var lookups = 0
+        val repo = FakeLyrics { lookups++; null }
+        val player = FakeMusicPlayer()
+        // setup() made it visible and looked up song 1; start over hidden with a fresh VM.
+        lookups = 0
+        val songs = FakeSongRepository(mediaStore = listOf(song(1), song(2))).also { it.refreshLibrary() }
+        val hidden = LyricsViewModel(player, songs, repo, FakeAppSettingsRepository(), JapaneseReadings())
+        backgroundScope.launch { hidden.uiState.collect {} }
+
+        player.state.value = PlaybackState(currentSongId = 1)
+        player.state.value = PlaybackState(currentSongId = 2)
+        assertEquals(0, lookups)
+
+        hidden.setVisible(true)
+        assertEquals(1, lookups) // only the current song
+        assertEquals(LyricsStatus.NotFound, hidden.uiState.value.status)
+
+        player.state.value = PlaybackState(currentSongId = 1)
+        assertEquals(2, lookups)
+
+        hidden.setVisible(false)
+        player.state.value = PlaybackState(currentSongId = 2)
+        assertEquals(2, lookups)
     }
 }
