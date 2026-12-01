@@ -24,4 +24,4 @@ data object Splash: RouteDestination
 data object PlayerNow: RouteDestination
 
 @Serializable
-data object Settings
+data object Settings: RouteDestination

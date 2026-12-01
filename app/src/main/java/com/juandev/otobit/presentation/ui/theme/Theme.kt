@@ -2,13 +2,19 @@ package com.juandev.otobit.presentation.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.juandev.otobit.domain.model.ColorSource
+import com.juandev.otobit.domain.model.ThemeMode
+import com.juandev.otobit.domain.model.ThemeSettings
+import com.materialkolor.rememberDynamicColorScheme
 
 private val DarkColorScheme = darkColorScheme(
     primary = BlueNeon,
@@ -44,20 +50,38 @@ private val LightColorScheme = lightColorScheme(
     */
 )
 
+data class ThemeAppearance(val dark: Boolean, val amoled: Boolean)
+
+fun resolveAppearance(mode: ThemeMode, systemDark: Boolean) = ThemeAppearance(
+    dark = when (mode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK, ThemeMode.BLACK -> true
+    },
+    amoled = mode == ThemeMode.BLACK,
+)
+
+/**
+ * The app palette (Tokyo Night) stays the identity of the app: it is used for [ColorSource.APP],
+ * and for [ColorSource.ARTWORK] while nothing with artwork is playing.
+ */
 @Composable
 fun OtobitTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    settings: ThemeSettings = ThemeSettings(),
+    seedColor: Color? = null,
     content: @Composable () -> Unit
 ) {
+    val appearance = resolveAppearance(settings.themeMode, isSystemInDarkTheme())
+    val context = LocalContext.current
+    // ponytail: no color animation between songs; add animateColorAsState per role if the jump bothers.
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
+        settings.colorSource == ColorSource.ARTWORK && seedColor != null ->
+            rememberDynamicColorScheme(seedColor = seedColor, isDark = appearance.dark, isAmoled = appearance.amoled)
 
-        darkTheme -> DarkColorScheme
+        settings.colorSource == ColorSource.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            (if (appearance.dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).amoled(appearance.amoled)
+
+        appearance.dark -> DarkColorScheme.amoled(appearance.amoled)
         else -> LightColorScheme
     }
 
@@ -67,3 +91,6 @@ fun OtobitTheme(
         content = content
     )
 }
+
+private fun ColorScheme.amoled(enabled: Boolean) =
+    if (enabled) copy(background = Color.Black, surface = Color.Black) else this

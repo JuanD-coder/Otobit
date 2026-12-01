@@ -10,6 +10,7 @@ import com.juandev.otobit.presentation.screens.artists.ArtistsScreen
 import com.juandev.otobit.presentation.screens.home.HomeScreen
 import com.juandev.otobit.presentation.screens.player.AudioPlayerScreen
 import com.juandev.otobit.presentation.screens.playlist.PlaylistsScreen
+import com.juandev.otobit.presentation.screens.settings.SettingsScreen
 import com.juandev.otobit.presentation.screens.splash.SplashScreen
 
 @Composable
@@ -31,7 +32,7 @@ fun NavigationWrapper(
                 }
             }
         }
-        composable<Home> { HomeScreen() }
+        composable<Home> { HomeScreen(onOpenSettings = { navController.navigate(Settings) }) }
         composable<AllSongs> {
             AllSongsScreen(
                 onSongClicked = { songId ->
@@ -42,5 +43,6 @@ fun NavigationWrapper(
         composable<Artists> { ArtistsScreen() }
         composable<PlayList> { PlaylistsScreen() }
         composable<PlayerNow> { AudioPlayerScreen() }
+        composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
     }
 }

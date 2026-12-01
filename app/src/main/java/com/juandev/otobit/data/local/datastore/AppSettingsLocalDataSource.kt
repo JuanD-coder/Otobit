@@ -6,8 +6,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.juandev.otobit.domain.model.ColorSource
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
+import com.juandev.otobit.domain.model.PlayerBackground
+import com.juandev.otobit.domain.model.ThemeMode
+import com.juandev.otobit.domain.model.ThemeSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -27,9 +32,12 @@ class AppSettingsLocalDataSource @Inject constructor(
         val PERMISSIONS_READ_MEDIA_AUDIO = booleanPreferencesKey("permissions_read_media_audio")
         val PERMISSIONS_NOTIFICATION = booleanPreferencesKey("permissions_notification")
         val PERMISSIONS_READ_EXTERNAL_STORAGE = booleanPreferencesKey("permissions_read_external_storage") // Para compatibilidad con Android < 13
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val COLOR_SOURCE = stringPreferencesKey("color_source")
+        val PLAYER_BACKGROUND = stringPreferencesKey("player_background")
     }
 
-    val permissionsState: Flow<PermissionsPreferenceState> = context.dataStore.data
+    private val preferences: Flow<Preferences> = context.dataStore.data
         .catch { exception ->
             if (exception is IOException) {
                 emit(emptyPreferences()) // Emite preferencias vacías en caso de error
@@ -37,6 +45,25 @@ class AppSettingsLocalDataSource @Inject constructor(
                 throw exception // Vuelve a lanzar otras excepciones
             }
         }
+
+    val themeSettings: Flow<ThemeSettings> = preferences.map { prefs ->
+        val defaults = ThemeSettings()
+        ThemeSettings(
+            themeMode = enumOrDefault(prefs[PreferencesKeys.THEME_MODE], defaults.themeMode),
+            colorSource = enumOrDefault(prefs[PreferencesKeys.COLOR_SOURCE], defaults.colorSource),
+            playerBackground = enumOrDefault(prefs[PreferencesKeys.PLAYER_BACKGROUND], defaults.playerBackground),
+        )
+    }
+
+    suspend fun saveThemeSettings(settings: ThemeSettings) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.THEME_MODE] = settings.themeMode.name
+            prefs[PreferencesKeys.COLOR_SOURCE] = settings.colorSource.name
+            prefs[PreferencesKeys.PLAYER_BACKGROUND] = settings.playerBackground.name
+        }
+    }
+
+    val permissionsState: Flow<PermissionsPreferenceState> = preferences
         .map { preferences ->
             PermissionsPreferenceState(
                 mediaPermission = preferences[PreferencesKeys.PERMISSIONS_READ_MEDIA_AUDIO]
@@ -57,3 +84,7 @@ class AppSettingsLocalDataSource @Inject constructor(
     }
 
 }
+
+/** Unknown or missing values (e.g. a renamed enum) fall back to the default instead of crashing. */
+private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =
+    enumValues<T>().firstOrNull { it.name == name } ?: default

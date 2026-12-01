@@ -2,6 +2,7 @@ package com.juandev.otobit.data.repository
 
 import com.juandev.otobit.data.local.datastore.AppSettingsLocalDataSource
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
+import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.repository.AppSettingsRepository
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -19,5 +20,10 @@ class AppSettingsRepositoryImpl @Inject constructor(
     override suspend fun savePermissionStatus(state: PermissionsPreferenceState) {
         localDataSource.savePermissionsGrantedStatus(state)
     }
+
+    override fun getThemeSettings(): Flow<ThemeSettings> = localDataSource.themeSettings
+
+    override suspend fun saveThemeSettings(settings: ThemeSettings) =
+        localDataSource.saveThemeSettings(settings)
 
 }

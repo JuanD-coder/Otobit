@@ -1,6 +1,7 @@
 package com.juandev.otobit.domain.repository
 
 import com.juandev.otobit.domain.model.PermissionsPreferenceState
+import com.juandev.otobit.domain.model.ThemeSettings
 import kotlinx.coroutines.flow.Flow
 
 interface AppSettingsRepository {
@@ -8,5 +9,9 @@ interface AppSettingsRepository {
     fun getPermissionStatus(): Flow<PermissionsPreferenceState>
 
     suspend fun savePermissionStatus(state: PermissionsPreferenceState)
+
+    fun getThemeSettings(): Flow<ThemeSettings>
+
+    suspend fun saveThemeSettings(settings: ThemeSettings)
 
 }
