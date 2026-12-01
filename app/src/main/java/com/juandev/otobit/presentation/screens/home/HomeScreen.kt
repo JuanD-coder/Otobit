@@ -49,6 +49,7 @@ import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.model.UserProfile
+import com.juandev.otobit.presentation.screens.ranking.RankedSongRow
 import com.juandev.otobit.presentation.ui.components.AlbumCard
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
@@ -64,6 +65,7 @@ fun HomeScreen(
     onAlbumClick: (Album) -> Unit,
     onOpenAlbums: () -> Unit,
     onOpenCollection: (kind: String, title: String) -> Unit,
+    onOpenMonthlyTop: () -> Unit,
     searchPillModifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -72,6 +74,7 @@ fun HomeScreen(
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val forgotten by viewModel.forgotten.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val monthlyTop by viewModel.monthlyTop.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
@@ -127,6 +130,15 @@ fun HomeScreen(
                         container = MaterialTheme.colorScheme.tertiaryContainer, content = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = viewModel::playMix,
                     )
+                }
+            }
+        }
+        staged(10) { SectionHeader("Top this month", onOpenMonthlyTop) }
+        staged(11) {
+            if (monthlyTop.isEmpty()) EmptyHint("Play some songs this month to see your ranking", Modifier.padding(horizontal = 16.dp))
+            else Column(Modifier.padding(horizontal = 8.dp)) {
+                monthlyTop.forEach { entry ->
+                    RankedSongRow(entry, artworkSize = 48.dp) { viewModel.playFrom(monthlyTop.map { it.song }, entry.song.id) }
                 }
             }
         }

@@ -103,6 +103,43 @@ class ListeningDaoTest {
         assertEquals(listOf(2L), dao.observeForgotten(100 * DAY, 10).first().map { it.id })
     }
 
+    @Test
+    fun playsBetween_countsOnlyTheRange_hidesMissingSongs_andBreaksTiesByLatestPlay() = runBlocking {
+        songs.sync(listOf(song(1), song(2), song(3)))
+        play(1, 99); play(1, 100); play(1, 150)      // 2 in range [100, 200): 100, 150 (99 before, start inclusive)
+        play(2, 120); play(2, 130)                   // 2 in range, latest 130 < song 1's 150
+        play(3, 200); play(3, 300)                   // end is exclusive: out of range
+        play(9, 110); play(9, 111); play(9, 112)     // never synced (missing file): hidden
+
+        val rows = dao.observePlaysBetween(100, 200).first()
+        assertEquals(listOf(1L, 2L), rows.map { it.song.id })
+        assertEquals(listOf(2, 2), rows.map { it.plays })
+        assertEquals(emptyList<SongPlays>(), dao.observePlaysBetween(1_000, 2_000).first())
+    }
+
+    @Test
+    fun monthlyTop_appliesOverlays_andComparesWithThePreviousMonthInTheDeviceZone() = runBlocking {
+        val repo = com.juandev.otobit.data.repository.ListeningRepositoryImpl(dao, db.songMetadataDao()) { java.time.ZoneId.of("UTC") }
+        fun at(date: String) = java.time.Instant.parse("${date}T12:00:00Z").toEpochMilli()
+        songs.sync(listOf(song(1), song(2), song(3)))
+        db.songMetadataDao().upsert(SongMetadataEntity(1, "Edited", null, null, null, null, null, null, null, null, null, null, null, "manual", "", 0))
+        play(1, at("2026-11-05")); play(1, at("2026-11-06")); play(2, at("2026-11-07"))   // Nov: 1 then 2
+        play(2, at("2026-12-01")); play(2, at("2026-12-02")); play(1, at("2026-12-03")); play(3, at("2026-12-04"))
+
+        val top = repo.observeMonthlyTop(java.time.YearMonth.of(2026, 12)).first()
+        assertEquals(listOf(2L, 3L, 1L), top.map { it.song.id }) // 1 and 3 tie: the later play (3) ranks first
+        assertEquals("Edited", top[2].song.title)
+        assertEquals(listOf(2, 1, 1), top.map { it.plays })
+        assertEquals(
+            listOf(
+                com.juandev.otobit.domain.model.RankMovement.Up(1),
+                com.juandev.otobit.domain.model.RankMovement.New,
+                com.juandev.otobit.domain.model.RankMovement.Down(2),
+            ),
+            top.map { it.movement },
+        )
+    }
+
     private suspend fun play(songId: Long, at: Long) = dao.insertPlayEvent(PlayEventEntity(songId = songId, playedAt = at))
 
     private fun song(id: Long, added: Long = 0) = SongEntity(

@@ -148,6 +148,9 @@ class FakeListeningRepository : ListeningRepository {
     val mostPlayed = MutableStateFlow<List<SongData>>(emptyList())
     val forgotten = MutableStateFlow<List<SongData>>(emptyList())
     val recentlyAdded = MutableStateFlow<List<SongData>>(emptyList())
+    val monthlyTop = MutableStateFlow<Map<java.time.YearMonth, List<com.juandev.otobit.domain.model.RankedSong>>>(emptyMap())
+    override fun observeMonthlyTop(month: java.time.YearMonth): Flow<List<com.juandev.otobit.domain.model.RankedSong>> =
+        monthlyTop.map { it[month].orEmpty() }
     override fun observeFavoriteIds(): Flow<Set<Long>> = favoriteIds
     override fun observeFavorites(): Flow<List<SongData>> = favorites
     override suspend fun toggleFavorite(songId: Long) {

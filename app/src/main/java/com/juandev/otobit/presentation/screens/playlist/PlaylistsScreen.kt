@@ -58,7 +58,10 @@ import com.juandev.otobit.presentation.ui.components.bounceClickable
 /** Playlists that fill themselves: a fixed pattern seed and a chunky icon each. */
 private data class AutoPlaylist(val kind: String, val title: String, val seed: Int, val icon: Int)
 
+private const val MONTHLY_TOP = "monthlyTop"
+
 private val autoPlaylists = listOf(
+    AutoPlaylist(MONTHLY_TOP, "Top this month", 30, R.drawable.ic_chunky_trophy),
     AutoPlaylist(SongCollection.FAVORITES, "Starred", 14, R.drawable.ic_chunky_favorite),
     AutoPlaylist(SongCollection.MOST_PLAYED, "Most played", 18, R.drawable.ic_chunky_top),
     AutoPlaylist(SongCollection.RECENT_ADDED, "Recently added", 24, R.drawable.ic_chunky_songs),
@@ -70,6 +73,7 @@ private val autoPlaylists = listOf(
 fun PlaylistsScreen(
     onPlaylistClick: (Playlist) -> Unit,
     onCollectionClick: (kind: String, title: String) -> Unit,
+    onMonthlyTopClick: () -> Unit,
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -87,7 +91,7 @@ fun PlaylistsScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             gridItems(autoPlaylists, key = { it.kind }) { auto ->
-                GridCard(title = auto.title, subtitle = "Auto playlist", modifier = Modifier.animateItem(), onClick = { onCollectionClick(auto.kind, auto.title) }) {
+                GridCard(title = auto.title, subtitle = "Auto playlist", modifier = Modifier.animateItem(), onClick = { if (auto.kind == MONTHLY_TOP) onMonthlyTopClick() else onCollectionClick(auto.kind, auto.title) }) {
                     PatternCover(auto.seed, Modifier.fillMaxSize())
                     Icon(
                         painterResource(auto.icon),

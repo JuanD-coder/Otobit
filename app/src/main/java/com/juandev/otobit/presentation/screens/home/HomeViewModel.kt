@@ -3,6 +3,7 @@ package com.juandev.otobit.presentation.screens.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.domain.model.Album
+import com.juandev.otobit.domain.model.RankedSong
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.model.UserProfile
 import com.juandev.otobit.domain.player.MusicPlayer
@@ -12,8 +13,10 @@ import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalTime
+import java.time.YearMonth
 import javax.inject.Inject
 
 enum class TimeOfDay(val greeting: String, val mixTitle: String) {
@@ -38,12 +41,13 @@ class HomeViewModel(
     listeningRepository: ListeningRepository,
     private val player: MusicPlayer,
     settingsRepository: AppSettingsRepository,
+    currentMonth: () -> YearMonth = { YearMonth.now() },
     hourOfDay: () -> Int,
 ) : ViewModel() {
 
     @Inject
     constructor(songRepository: SongRepository, listeningRepository: ListeningRepository, player: MusicPlayer, settingsRepository: AppSettingsRepository) :
-        this(songRepository, listeningRepository, player, settingsRepository, { LocalTime.now().hour })
+        this(songRepository, listeningRepository, player, settingsRepository, { YearMonth.now() }, { LocalTime.now().hour })
 
     private val timeOfDay = TimeOfDay.of(hourOfDay())
     val greeting: String = timeOfDay.greeting
@@ -58,6 +62,9 @@ class HomeViewModel(
     val recentlyPlayed: StateFlow<List<SongData>> = listeningRepository.observeRecentlyPlayed(SECTION_LIMIT).eagerly(emptyList())
     val recentlyAdded: StateFlow<List<SongData>> = listeningRepository.observeRecentlyAdded(SECTION_LIMIT).eagerly(emptyList())
     val forgotten: StateFlow<List<SongData>> = listeningRepository.observeForgotten(SECTION_LIMIT).eagerly(emptyList())
+    /** The month's top 5 for the Home section. */
+    val monthlyTop: StateFlow<List<RankedSong>> =
+        listeningRepository.observeMonthlyTop(currentMonth()).map { it.take(TOP_LIMIT) }.eagerly(emptyList())
     private val mostPlayed = listeningRepository.observeMostPlayed(SECTION_LIMIT).eagerly(emptyList())
 
     /** The hour-mix: most played plus recently added, deduplicated and shuffle-played. */
@@ -73,5 +80,6 @@ class HomeViewModel(
 
     private companion object {
         const val SECTION_LIMIT = 20
+        const val TOP_LIMIT = 5
     }
 }

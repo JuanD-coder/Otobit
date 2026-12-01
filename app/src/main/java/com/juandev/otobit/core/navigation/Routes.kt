@@ -54,3 +54,7 @@ data class SongCollection(val kind: String, val key: String, val title: String) 
 /** Full-screen form to edit one song's metadata and search it online. */
 @Serializable
 data class MetadataEditor(val songId: Long) : RouteDestination
+
+/** The ranking of the most played songs of a month (current month first, switchable). */
+@Serializable
+data object MonthlyTop : RouteDestination

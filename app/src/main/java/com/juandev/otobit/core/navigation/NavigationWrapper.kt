@@ -41,6 +41,7 @@ import com.juandev.otobit.presentation.screens.metadata.MetadataEditorScreen
 import com.juandev.otobit.presentation.screens.player.AudioPlayerScreen
 import com.juandev.otobit.presentation.screens.playlist.PlaylistDetailScreen
 import com.juandev.otobit.presentation.screens.playlist.PlaylistsScreen
+import com.juandev.otobit.presentation.screens.ranking.RankingScreen
 import com.juandev.otobit.presentation.screens.settings.SettingsScreen
 import com.juandev.otobit.presentation.screens.splash.SplashScreen
 import com.juandev.otobit.presentation.ui.components.ProvideRomaji
@@ -129,8 +130,10 @@ fun NavigationWrapper(
                 onAlbumClick = openAlbum,
                 onOpenAlbums = { navController.navigate(Albums) },
                 onOpenCollection = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
+                onOpenMonthlyTop = { navController.navigate(MonthlyTop) },
             )
         }
+        composable<MonthlyTop> { RankingScreen(onBack = { navController.popBackStack() }) }
         composable<Albums> { AlbumsScreen(onAlbumClick = openAlbum) }
         composable<Search> {
             SearchScreen(
@@ -164,6 +167,7 @@ fun NavigationWrapper(
             PlaylistsScreen(
                 onPlaylistClick = { playlist -> navController.navigate(PlaylistDetail(playlist.id)) },
                 onCollectionClick = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
+                onMonthlyTopClick = { navController.navigate(MonthlyTop) },
             )
         }
         composable<PlaylistDetail> { PlaylistDetailScreen(onBack = { navController.popBackStack() }, onEditInfo = openEditor) }
@@ -198,7 +202,7 @@ fun NavigationWrapper(
 
 private val ROUTE_CLASSES = listOf(
     Home::class, AllSongs::class, Albums::class, Artists::class, PlayList::class,
-    SongCollection::class, PlaylistDetail::class, Settings::class, MetadataEditor::class,
+    SongCollection::class, PlaylistDetail::class, Settings::class, MetadataEditor::class, MonthlyTop::class,
 )
 
 private fun NavDestination.kind(): RouteKind = routeKind(ROUTE_CLASSES.firstOrNull { hasRoute(it) })

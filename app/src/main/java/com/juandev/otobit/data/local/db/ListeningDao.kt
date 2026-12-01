@@ -1,6 +1,7 @@
 package com.juandev.otobit.data.local.db
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
@@ -30,6 +31,9 @@ data class PlayEventEntity(
     val songId: Long,
     val playedAt: Long,
 )
+
+/** A song and its play count inside a time range. */
+data class SongPlays(@Embedded val song: SongEntity, val plays: Int)
 
 @Dao
 abstract class ListeningDao {
@@ -90,4 +94,14 @@ abstract class ListeningDao {
 
     @Query("SELECT * FROM songs ORDER BY dateAddedSec DESC, id DESC LIMIT :limit")
     abstract fun observeRecentlyAdded(limit: Int): Flow<List<SongEntity>>
+
+    /** Plays in [start, end) (epoch ms) per song, most played first, ties by latest play; at most 50. */
+    @Query(
+        """
+        SELECT s.*, e.plays AS plays FROM songs s
+        JOIN (SELECT songId, COUNT(*) AS plays, MAX(playedAt) AS lastAt FROM play_events WHERE playedAt >= :start AND playedAt < :end GROUP BY songId) e ON e.songId = s.id
+        ORDER BY e.plays DESC, e.lastAt DESC, s.id DESC LIMIT 50
+        """
+    )
+    abstract fun observePlaysBetween(start: Long, end: Long): Flow<List<SongPlays>>
 }

@@ -51,6 +51,17 @@ class HomeViewModelTest {
         assertEquals("J", vm.profile.value.initial)
     }
 
+    @Test fun monthlyTop_isTheCurrentMonthsFirstFive() {
+        val month = java.time.YearMonth.of(2026, 12)
+        listening.monthlyTop.value = mapOf(
+            month to (1L..7L).map { com.juandev.otobit.domain.model.RankedSong(it.toInt(), song(it), 10, com.juandev.otobit.domain.model.RankMovement.New) },
+        )
+        val vm = HomeViewModel(songs, listening, player, settings, { month }) { 9 }
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), vm.monthlyTop.value.map { it.song.id })
+        vm.playFrom(vm.monthlyTop.value.map { it.song }, 3)
+        assertEquals("playSongs([1, 2, 3, 4, 5], 3, null)", player.commands.last())
+    }
+
     @Test fun exposesTheSections() {
         songs.albums.value = listOf(Album(1, "A", "x", 1, null))
         listening.recentlyPlayed.value = listOf(song(1))
