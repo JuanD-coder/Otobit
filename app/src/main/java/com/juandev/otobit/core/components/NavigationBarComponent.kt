@@ -1,6 +1,5 @@
 package com.juandev.otobit.core.components
 
-import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
@@ -10,6 +9,7 @@ import androidx.navigation.NavHostController
 import com.juandev.otobit.core.navigation.NavItemList
 import com.juandev.otobit.core.navigation.RouteDestination
 import com.juandev.otobit.domain.model.NavItem
+import com.juandev.otobit.presentation.ui.components.ToggleGlyph
 
 @Composable
 fun NavigationBarComponent(
@@ -20,10 +20,18 @@ fun NavigationBarComponent(
 ) {
     NavigationBar(modifier = modifier) {
         navItemList.forEach { item ->
+            val selected = item.route == currentRoute
             NavigationBarItem(
-                selected = item.route == currentRoute,
+                selected = selected,
                 onClick = { onItemSelected(item.route) },
-                icon = { Icon(item.icon, contentDescription = item.label) },
+                icon = {
+                    // Selected tab swaps to the filled glyph and pops.
+                    ToggleGlyph(
+                        icon = if (selected) item.iconSelected else item.icon,
+                        active = selected,
+                        contentDescription = item.label,
+                    )
+                },
                 label = { Text(text = item.label) }
             )
         }

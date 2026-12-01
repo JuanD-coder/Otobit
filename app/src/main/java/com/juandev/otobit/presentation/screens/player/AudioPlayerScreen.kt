@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
+import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
+import com.juandev.otobit.presentation.ui.components.ChunkyTonalIconButton
+import com.juandev.otobit.presentation.ui.components.PlayPauseIcon
+import com.juandev.otobit.presentation.ui.components.ToggleGlyph
+import com.juandev.otobit.presentation.ui.components.ToggleMotion
+import com.juandev.otobit.presentation.ui.components.pressBounce
 import com.juandev.otobit.presentation.ui.components.OtobitDialog
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
@@ -119,8 +126,8 @@ fun PlayerScreenContent(
                 .fillMaxSize()
                 .padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
-            IconButton(onClick = onCollapse) {
-                Icon(painterResource(R.drawable.ic_collapse), contentDescription = "Close player")
+            ChunkyIconButton(onClick = onCollapse) {
+                Icon(painterResource(R.drawable.ic_chunky_collapse), contentDescription = "Close player")
             }
 
             if (showLyrics) {
@@ -155,23 +162,24 @@ fun PlayerScreenContent(
 
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalIconButton(onClick = { showQueue = true }, modifier = Modifier.size(56.dp)) {
-                    Icon(painterResource(R.drawable.list_music), contentDescription = "Queue")
+                ChunkyTonalIconButton(onClick = { showQueue = true }, modifier = Modifier.size(56.dp)) {
+                    Icon(painterResource(R.drawable.ic_chunky_queue), contentDescription = "Queue")
                 }
-                ToggleAction(R.drawable.sleep_score, "Sleep timer", checked = sleepTimerActive) { showSleepTimer = true }
-                ToggleAction(R.drawable.shuffle, "Shuffle", checked = state.shuffleEnabled) {
+                ToggleAction(R.drawable.ic_chunky_sleep, "Sleep timer", ToggleMotion.BOUNCE, checked = sleepTimerActive) { showSleepTimer = true }
+                ToggleAction(R.drawable.ic_chunky_shuffle, "Shuffle", ToggleMotion.WIGGLE, checked = state.shuffleEnabled) {
                     onEvent(UIEventsPlayer.ToggleShuffle)
                 }
-                ToggleAction(R.drawable.ic_lyrics, "Lyrics", checked = showLyrics) { showLyrics = !showLyrics }
+                ToggleAction(R.drawable.ic_chunky_lyrics, "Lyrics", ToggleMotion.BOUNCE, checked = showLyrics) { showLyrics = !showLyrics }
                 ToggleAction(
-                    icon = if (state.repeatMode == RepeatMode.ONE) R.drawable.ic_repeat_one else R.drawable.repeat,
+                    icon = if (state.repeatMode == RepeatMode.ONE) R.drawable.ic_chunky_repeat_one else R.drawable.ic_chunky_repeat,
                     description = "Repeat",
+                    motion = ToggleMotion.FLICK,
                     checked = state.repeatMode != RepeatMode.OFF,
                 ) { onEvent(UIEventsPlayer.CycleRepeatMode) }
                 Spacer(Modifier.weight(1f))
                 Box {
-                    FilledTonalIconButton(onClick = { showMore = true }, modifier = Modifier.size(56.dp)) {
-                        Icon(painterResource(R.drawable.more_options), contentDescription = "More")
+                    ChunkyTonalIconButton(onClick = { showMore = true }, modifier = Modifier.size(56.dp)) {
+                        Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "More")
                     }
                     OtobitMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
                         // Opens the song as a search in that app, to add it to a playlist there.
@@ -250,27 +258,29 @@ private fun MainControls(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalIconButton(
+        ChunkyTonalIconButton(
             onClick = onPrevious,
             shape = RoundedCornerShape(32.dp),
             modifier = Modifier.width(80.dp).height(88.dp),
-        ) { Icon(painterResource(R.drawable.ic_skip_previous), contentDescription = "Previous") }
+        ) { Icon(painterResource(R.drawable.ic_chunky_skip_previous), contentDescription = "Previous") }
 
+        val playSource = remember { MutableInteractionSource() }
         Button(
             onClick = onPlayPause,
             shape = CircleShape,
-            modifier = Modifier.weight(1f).height(88.dp),
+            interactionSource = playSource,
+            modifier = Modifier.weight(1f).height(88.dp).pressBounce(playSource),
         ) {
-            Icon(painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play), contentDescription = null)
+            PlayPauseIcon(isPlaying = isPlaying, size = 32.dp)
             Spacer(Modifier.width(12.dp))
             Text(if (isPlaying) "Pause" else "Play", style = MaterialTheme.typography.titleLarge)
         }
 
-        FilledTonalIconButton(
+        ChunkyTonalIconButton(
             onClick = onNext,
             shape = RoundedCornerShape(32.dp),
             modifier = Modifier.width(80.dp).height(88.dp),
-        ) { Icon(painterResource(R.drawable.skip_next), contentDescription = "Next") }
+        ) { Icon(painterResource(R.drawable.ic_chunky_skip_next), contentDescription = "Next") }
     }
 }
 
@@ -278,17 +288,29 @@ private fun MainControls(
 private fun ToggleAction(
     @DrawableRes icon: Int,
     description: String,
+    motion: ToggleMotion,
     checked: Boolean,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
+    val colors = IconButtonDefaults.filledTonalIconToggleButtonColors()
     FilledIconToggleButton(
         checked = checked,
         onCheckedChange = { onClick() },
         enabled = enabled,
-        colors = IconButtonDefaults.filledTonalIconToggleButtonColors(),
-        modifier = Modifier.size(56.dp),
-    ) { Icon(painterResource(icon), contentDescription = description) }
+        colors = colors,
+        interactionSource = source,
+        modifier = Modifier.size(56.dp).pressBounce(source),
+    ) {
+        ToggleGlyph(
+            icon = icon,
+            active = checked,
+            motion = motion,
+            contentDescription = description,
+            tint = if (checked) colors.checkedContentColor else colors.contentColor,
+        )
+    }
 }
 
 @Composable

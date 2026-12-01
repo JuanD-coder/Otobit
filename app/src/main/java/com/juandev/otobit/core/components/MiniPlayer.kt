@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.juandev.otobit.R
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
+import com.juandev.otobit.presentation.ui.components.ChunkyTonalIconButton
+import com.juandev.otobit.presentation.ui.components.PlayPauseIcon
 
 /** Compact player shown above the navigation bar; tapping it opens the full player. */
 @Composable
@@ -74,14 +77,11 @@ fun MiniPlayer(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                FilledTonalIconButton(onClick = onPlayPause) {
-                    Icon(
-                        painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                    )
+                ChunkyTonalIconButton(onClick = onPlayPause) {
+                    PlayPauseIcon(isPlaying = isPlaying, modifier = Modifier.semantics { contentDescription = if (isPlaying) "Pause" else "Play" })
                 }
-                IconButton(onClick = onNext) {
-                    Icon(painterResource(R.drawable.skip_next), contentDescription = "Next")
+                ChunkyIconButton(onClick = onNext) {
+                    Icon(painterResource(R.drawable.ic_chunky_skip_next), contentDescription = "Next")
                 }
             }
             LinearProgressIndicator(
