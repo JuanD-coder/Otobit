@@ -23,7 +23,7 @@ class AppSettingsRepositoryImpl @Inject constructor(
 
     override fun getThemeSettings(): Flow<ThemeSettings> = localDataSource.themeSettings
 
-    override suspend fun saveThemeSettings(settings: ThemeSettings) =
-        localDataSource.saveThemeSettings(settings)
+    override suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) =
+        localDataSource.updateThemeSettings(transform)
 
 }

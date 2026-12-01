@@ -46,17 +46,12 @@ class AppSettingsLocalDataSource @Inject constructor(
             }
         }
 
-    val themeSettings: Flow<ThemeSettings> = preferences.map { prefs ->
-        val defaults = ThemeSettings()
-        ThemeSettings(
-            themeMode = enumOrDefault(prefs[PreferencesKeys.THEME_MODE], defaults.themeMode),
-            colorSource = enumOrDefault(prefs[PreferencesKeys.COLOR_SOURCE], defaults.colorSource),
-            playerBackground = enumOrDefault(prefs[PreferencesKeys.PLAYER_BACKGROUND], defaults.playerBackground),
-        )
-    }
+    val themeSettings: Flow<ThemeSettings> = preferences.map { it.toThemeSettings() }
 
-    suspend fun saveThemeSettings(settings: ThemeSettings) {
+    /** Read-modify-write inside one DataStore transaction, so quick consecutive changes never undo each other. */
+    suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) {
         context.dataStore.edit { prefs ->
+            val settings = transform(prefs.toThemeSettings())
             prefs[PreferencesKeys.THEME_MODE] = settings.themeMode.name
             prefs[PreferencesKeys.COLOR_SOURCE] = settings.colorSource.name
             prefs[PreferencesKeys.PLAYER_BACKGROUND] = settings.playerBackground.name
@@ -85,6 +80,15 @@ class AppSettingsLocalDataSource @Inject constructor(
 
 }
 
+private fun Preferences.toThemeSettings(): ThemeSettings {
+    val defaults = ThemeSettings()
+    return ThemeSettings(
+        themeMode = enumOrDefault(this[AppSettingsLocalDataSource.PreferencesKeys.THEME_MODE], defaults.themeMode),
+        colorSource = enumOrDefault(this[AppSettingsLocalDataSource.PreferencesKeys.COLOR_SOURCE], defaults.colorSource),
+        playerBackground = enumOrDefault(this[AppSettingsLocalDataSource.PreferencesKeys.PLAYER_BACKGROUND], defaults.playerBackground),
+    )
+}
+
 /** Unknown or missing values (e.g. a renamed enum) fall back to the default instead of crashing. */
-private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =
+internal inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =
     enumValues<T>().firstOrNull { it.name == name } ?: default

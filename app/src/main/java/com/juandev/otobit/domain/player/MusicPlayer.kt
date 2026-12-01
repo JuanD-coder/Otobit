@@ -35,7 +35,8 @@ interface MusicPlayer {
     /** Current position, polled while collected. */
     val positionMs: Flow<Long>
 
-    fun playSongs(songs: List<SongData>, startSongId: Long, shuffle: Boolean = false)
+    /** [shuffle] null keeps the current shuffle mode. */
+    fun playSongs(songs: List<SongData>, startSongId: Long, shuffle: Boolean? = null)
     fun playPause()
     fun seekTo(positionMs: Long)
     fun next()
@@ -44,7 +45,6 @@ interface MusicPlayer {
     fun cycleRepeatMode()
     fun playQueueItem(index: Int)
     fun removeQueueItem(index: Int)
-    fun moveQueueItem(from: Int, to: Int)
 
     /** Pauses playback after [minutes]; null cancels the timer. */
     fun setSleepTimer(minutes: Int?)

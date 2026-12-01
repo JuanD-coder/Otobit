@@ -66,7 +66,7 @@ class ViewModelsTest {
         vm.onUIEvents(UIEventsListSongs.SongSelected(2))
         vm.onUIEvents(UIEventsListSongs.SeekToProgress(50f))
 
-        assertEquals(listOf("playSongs([1, 2, 3], 2, false)", "seekTo(30000)"), player.commands)
+        assertEquals(listOf("playSongs([1, 2, 3], 2, null)", "seekTo(30000)"), player.commands)
         assertEquals(2L, vm.uiState.value.currentSelectedSong.id)
         assertEquals(1, vm.uiState.value.currentPlayingIndex)
     }

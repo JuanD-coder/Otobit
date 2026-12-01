@@ -12,6 +12,6 @@ interface AppSettingsRepository {
 
     fun getThemeSettings(): Flow<ThemeSettings>
 
-    suspend fun saveThemeSettings(settings: ThemeSettings)
+    suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings)
 
 }

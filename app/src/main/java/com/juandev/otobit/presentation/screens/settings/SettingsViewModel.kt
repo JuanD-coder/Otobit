@@ -20,6 +20,6 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeSettings())
 
     fun update(transform: (ThemeSettings) -> ThemeSettings) {
-        viewModelScope.launch { settingsRepository.saveThemeSettings(transform(settings.value)) }
+        viewModelScope.launch { settingsRepository.updateThemeSettings(transform) }
     }
 }

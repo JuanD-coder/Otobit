@@ -71,13 +71,17 @@ class JetAudioService : MediaSessionService() {
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo
-        ): MediaSession.ConnectionResult = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-            .setAvailableSessionCommands(
-                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                    .add(SessionCommand(SleepTimer.ACTION, Bundle.EMPTY))
-                    .build()
-            )
-            .build()
+        ): MediaSession.ConnectionResult {
+            // Only this app's own controller may set the sleep timer.
+            if (controller.packageName != packageName) return super.onConnect(session, controller)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                        .add(SessionCommand(SleepTimer.ACTION, Bundle.EMPTY))
+                        .build()
+                )
+                .build()
+        }
 
         override fun onCustomCommand(
             session: MediaSession,

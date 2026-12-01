@@ -42,7 +42,7 @@ class FakeMusicPlayer : MusicPlayer {
     override val positionMs = MutableStateFlow(0L)
     val commands = mutableListOf<String>()
 
-    override fun playSongs(songs: List<SongData>, startSongId: Long, shuffle: Boolean) {
+    override fun playSongs(songs: List<SongData>, startSongId: Long, shuffle: Boolean?) {
         commands += "playSongs(${songs.map { it.id }}, $startSongId, $shuffle)"
     }
     override fun playPause() { commands += "playPause" }
@@ -53,6 +53,5 @@ class FakeMusicPlayer : MusicPlayer {
     override fun cycleRepeatMode() { commands += "cycleRepeatMode" }
     override fun playQueueItem(index: Int) { commands += "playQueueItem($index)" }
     override fun removeQueueItem(index: Int) { commands += "removeQueueItem($index)" }
-    override fun moveQueueItem(from: Int, to: Int) { commands += "moveQueueItem($from, $to)" }
     override fun setSleepTimer(minutes: Int?) { commands += "setSleepTimer($minutes)" }
 }

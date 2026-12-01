@@ -25,18 +25,23 @@ class ArtworkColorExtractor @Inject constructor(
     /** Null when there is no artwork or it has no usable color. */
     suspend fun seedColor(artworkUri: String?): Color? {
         if (artworkUri == null) return null
-        cache[artworkUri]?.let { return it }
+        if (cache.containsKey(artworkUri)) return cache[artworkUri]
         val request = ImageRequest.Builder(context)
             .data(artworkUri)
             .size(SAMPLE_SIZE_PX)
             .allowHardware(false) // pixels must be readable
             .build()
-        val result = context.imageLoader.execute(request) as? SuccessResult ?: return null
-        val seed = withContext(Dispatchers.Default) {
-            result.image.toBitmap().asImageBitmap()
-                .themeColors(fallback = Color.Unspecified)
-                .first()
-                .takeIf { it != Color.Unspecified }
+        val result = context.imageLoader.execute(request) as? SuccessResult
+        // A broken image must never take the app theme down: no seed means the fallback palette.
+        val seed = result?.let {
+            runCatching {
+                withContext(Dispatchers.Default) {
+                    it.image.toBitmap().asImageBitmap()
+                        .themeColors(fallback = Color.Unspecified)
+                        .first()
+                        .takeIf { color -> color != Color.Unspecified }
+                }
+            }.getOrNull()
         }
         cache[artworkUri] = seed
         return seed

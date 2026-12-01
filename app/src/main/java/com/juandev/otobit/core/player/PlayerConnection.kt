@@ -120,9 +120,9 @@ class PlayerConnection @Inject constructor(
         controller = CompletableDeferred()
     }
 
-    override fun playSongs(songs: List<SongData>, startSongId: Long, shuffle: Boolean) = withController {
+    override fun playSongs(songs: List<SongData>, startSongId: Long, shuffle: Boolean?) = withController {
         val startIndex = songs.indexOfFirst { song -> song.id == startSongId }.coerceAtLeast(0)
-        it.shuffleModeEnabled = shuffle
+        shuffle?.let { enabled -> it.shuffleModeEnabled = enabled }
         it.setMediaItems(songs.map(SongData::toMediaItem), startIndex, 0L)
         it.prepare()
         it.play()
@@ -143,17 +143,19 @@ class PlayerConnection @Inject constructor(
     override fun cycleRepeatMode() = withController { it.repeatMode = it.repeatMode.toRepeatMode().next().toMedia3() }
     override fun playQueueItem(index: Int) = withController { it.seekToDefaultPosition(index); it.play() }
     override fun removeQueueItem(index: Int) = withController { it.removeMediaItem(index) }
-    override fun moveQueueItem(from: Int, to: Int) = withController { it.moveMediaItem(from, to) }
 
     override fun setSleepTimer(minutes: Int?) {
         val delayMs = (minutes ?: 0) * 60_000L
-        _state.update { it.copy(sleepTimerEndsAtMs = if (delayMs > 0) System.currentTimeMillis() + delayMs else null) }
         // The timer runs in the service: the controller is released while the app is in background.
+        // State is only updated once the command reached the session, so a dropped command shows no timer.
         withController {
             it.sendCustomCommand(
                 SessionCommand(SleepTimer.ACTION, Bundle.EMPTY),
                 Bundle().apply { putLong(SleepTimer.KEY_DELAY_MS, delayMs) }
             )
+            _state.update { state ->
+                state.copy(sleepTimerEndsAtMs = if (delayMs > 0) System.currentTimeMillis() + delayMs else null)
+            }
         }
     }
 
