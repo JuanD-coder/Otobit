@@ -20,7 +20,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,13 +33,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.juandev.otobit.R
 import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.domain.model.LyricLine
 import com.juandev.otobit.domain.model.Lyrics
@@ -54,9 +61,11 @@ fun LyricsPane(
     onChoose: (LyricsCandidate) -> Unit,
     onCloseSearch: () -> Unit,
     onCycleReadingMode: () -> Unit,
+    onOpenMeaning: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
 
     Column(modifier) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -82,7 +91,15 @@ fun LyricsPane(
             }
             Box(Modifier.weight(1f))
             if (state.isJapanese) TextButton(onClick = onCycleReadingMode) { Text(state.readingMode.label) }
-            TextButton(onClick = { searching = true }) { Text("Search") }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(painterResource(R.drawable.more_options), contentDescription = "Lyrics options")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("Search lyrics") }, onClick = { menuOpen = false; searching = true })
+                    DropdownMenuItem(text = { Text("Meaning on letras.com") }, onClick = { menuOpen = false; onOpenMeaning() })
+                }
+            }
         }
     }
 

@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.okhttp)
     // Japanese morphological analysis: readings for kanji in lyrics (IPADIC, ~13 MB).
     implementation(libs.kuromoji.ipadic)
+    implementation(libs.androidx.browser)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

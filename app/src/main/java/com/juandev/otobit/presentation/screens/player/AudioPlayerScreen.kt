@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +62,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.juandev.otobit.R
+import com.juandev.otobit.core.lyrics.openSongMeaning
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.domain.player.QueueItem
@@ -74,6 +76,7 @@ fun AudioPlayerScreen(
 ) {
     val uiState by viewModel.uiStatePlayer.collectAsStateWithLifecycle()
     val lyricsState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     PlayerScreenContent(
         state = uiState,
         onCollapse = onCollapse,
@@ -88,6 +91,9 @@ fun AudioPlayerScreen(
                 onChoose = lyricsViewModel::choose,
                 onCloseSearch = lyricsViewModel::closeSearch,
                 onCycleReadingMode = lyricsViewModel::cycleReadingMode,
+                onOpenMeaning = {
+                    openSongMeaning(context, uiState.currentSelectedSong.artist, uiState.currentSelectedSong.title)
+                },
                 modifier = modifier,
             )
         },
