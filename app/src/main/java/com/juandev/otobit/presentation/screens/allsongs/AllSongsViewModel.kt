@@ -32,6 +32,7 @@ class AllSongsViewModel @Inject constructor(
             loadState = loadState,
             songsList = songs,
             currentSongId = playback.currentSongId,
+            isPlaying = playback.isPlaying,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AllSongsScreenUiState())
 
@@ -67,6 +68,7 @@ data class AllSongsScreenUiState(
     val loadState: ScreenLoadState = ScreenLoadState.Initial,
     val songsList: List<SongData> = emptyList(),
     val currentSongId: Long? = null,
+    val isPlaying: Boolean = false,
 )
 
 sealed class UIEventsListSongs {

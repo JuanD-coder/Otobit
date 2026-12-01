@@ -49,6 +49,7 @@ import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.player.QueueItem
 import com.juandev.otobit.domain.player.RepeatMode
 import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
+import com.juandev.otobit.presentation.ui.components.NowPlayingBars
 import com.juandev.otobit.presentation.ui.components.OtobitSheet
 import com.juandev.otobit.presentation.ui.components.ToggleGlyph
 import com.juandev.otobit.presentation.ui.components.ToggleMotion
@@ -187,27 +188,6 @@ private fun QueueRow(item: QueueItem, isCurrent: Boolean, isPlaying: Boolean, on
             ChunkyIconButton(onClick = { onRemove(item.index) }) {
                 Icon(painterResource(R.drawable.ic_close), contentDescription = "Remove from queue")
             }
-        }
-    }
-}
-
-/** Three bars that bounce out of phase while playing; static when paused or with reduced motion. */
-@Composable
-private fun NowPlayingBars(animate: Boolean, color: Color, modifier: Modifier = Modifier) {
-    val moving = animate && !rememberReducedMotion()
-    val transition = rememberInfiniteTransition(label = "nowPlaying")
-    val phases = listOf(420, 560, 490).mapIndexed { i, ms ->
-        val h by transition.animateFloat(
-            initialValue = 0.3f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(ms, easing = LinearEasing), AnimRepeatMode.Reverse, initialStartOffset = androidx.compose.animation.core.StartOffset(i * 130)),
-            label = "bar$i",
-        )
-        h
-    }
-    Row(modifier.height(20.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-        phases.forEachIndexed { i, h ->
-            val fraction = if (moving) h else listOf(0.5f, 0.9f, 0.65f)[i]
-            Box(Modifier.width(4.dp).fillMaxHeight(fraction).clip(CircleShape).background(color))
         }
     }
 }

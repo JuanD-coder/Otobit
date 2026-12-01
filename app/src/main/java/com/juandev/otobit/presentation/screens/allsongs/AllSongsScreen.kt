@@ -46,6 +46,9 @@ import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.presentation.screens.playlist.AddToPlaylistDialog
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.juandev.otobit.presentation.ui.components.ArtworkImage
+import com.juandev.otobit.presentation.ui.components.NowPlayingBars
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
@@ -107,6 +110,7 @@ fun AllSongsScreenContent(
                     song = song,
                     onItemClick = { onItemClick(song.id) },
                     isSelected = song.id == state.currentSongId,
+                    isPlaying = state.isPlaying,
                     menuItems = menuFor(song),
                 )
             }
@@ -123,6 +127,10 @@ private fun CenteredMessage(text: String) {
 
 data class SongMenuItem(val label: String, val onClick: () -> Unit)
 
+/**
+ * Metrolist-style row: rounded artwork (or a numbered badge when [trackNumber] is set), title, "artist · duration".
+ * The current song gets a primaryContainer pill and animated bars.
+ */
 @Composable
 fun SongItem(
     song: SongData,
@@ -130,60 +138,60 @@ fun SongItem(
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     menuItems: List<SongMenuItem> = emptyList(),
+    trackNumber: Int? = null,
+    isPlaying: Boolean = true,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    Card(
+    val colors = MaterialTheme.colorScheme
+    val content = if (isSelected) colors.onPrimaryContainer else colors.onSurface
+    val duration = formatDuration(song.duration.toLong())
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clickable { onItemClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-        )
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (isSelected) colors.primaryContainer else Color.Transparent)
+            .clickable { onItemClick() }
+            .padding(8.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(8.dp)
-        ) {
-            Image(
-                painter = rememberAsyncImagePainter(
-                    model = song.artworkImgUri,
-                    error = painterResource(id = R.drawable.ic_music_note)
-                ),
-                contentDescription = "Album Art",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(CardDefaults.shape)
-                    .background(colorResource(R.color.colorBackground))
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.Center
+        if (trackNumber != null) {
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (isSelected) colors.primary.copy(alpha = 0.18f) else colors.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 1
-                )
-                Text(
-                    text = "${song.artist} - ${formatDuration(song.duration.toLong())}",
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Text(trackNumber.toString(), style = MaterialTheme.typography.labelLarge, color = content)
             }
-            Box {
-                IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty()) {
-                    Icon(painter = painterResource(id = R.drawable.more_options), contentDescription = "More options")
-                }
-                OtobitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    menuItems.forEach { item ->
-                        OtobitMenuItem(text = item.label, onClick = { menuOpen = false; item.onClick() })
-                    }
+        } else {
+            ArtworkImage(song.artworkImgUri, Modifier.size(52.dp), RoundedCornerShape(14.dp))
+        }
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = content,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+            )
+            Text(
+                text = if (trackNumber != null) duration else "${song.artist} · $duration",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isSelected) colors.onPrimaryContainer.copy(alpha = 0.8f) else colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isSelected) NowPlayingBars(animate = isPlaying, color = colors.primary, modifier = Modifier.padding(end = 4.dp))
+        Box {
+            IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty()) {
+                Icon(painter = painterResource(id = R.drawable.more_options), contentDescription = "More options", tint = content)
+            }
+            OtobitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                menuItems.forEach { item ->
+                    OtobitMenuItem(text = item.label, onClick = { menuOpen = false; item.onClick() })
                 }
             }
         }

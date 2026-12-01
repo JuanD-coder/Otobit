@@ -71,6 +71,9 @@ class ViewModelsTest {
 
         assertEquals(listOf("playSongs([1, 2, 3], 2, null)"), player.commands)
         assertEquals(2L, vm.uiState.value.currentSongId)
+        assertEquals(false, vm.uiState.value.isPlaying)
+        player.state.value = PlaybackState(currentSongId = 2, isPlaying = true)
+        assertEquals(true, vm.uiState.value.isPlaying)
     }
 
     @Test

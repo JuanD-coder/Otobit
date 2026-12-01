@@ -30,6 +30,7 @@ class CollectionViewModel @Inject constructor(
 
     private val route = savedStateHandle.toRoute<SongCollection>()
     val title: String = route.title
+    val kind: String = route.kind
     private val playlistId: Long? = route.key.toLongOrNull()?.takeIf { route.kind == SongCollection.PLAYLIST }
     /** Shown when the list is empty; history-style lists explain how they fill up. */
     val emptyMessage: String = when (route.kind) {
@@ -51,8 +52,15 @@ class CollectionViewModel @Inject constructor(
         else -> flowOf(emptyList())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** Albums of the artist, for the horizontal row on the artist detail. */
+    val albums: StateFlow<List<com.juandev.otobit.domain.model.Album>> = songs.map(::artistAlbums)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val currentSongId: StateFlow<Long?> = player.state.map { it.currentSongId }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val isPlaying: StateFlow<Boolean> = player.state.map { it.isPlaying }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun play(songId: Long) = player.playSongs(songs.value, songId)
 
