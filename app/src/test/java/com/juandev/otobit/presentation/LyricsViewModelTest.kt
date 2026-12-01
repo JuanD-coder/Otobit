@@ -61,7 +61,6 @@ class LyricsViewModelTest {
 
         vm.adjustOffset(500)
         assertEquals(1, vm.uiState.value.activeIndex) // 4_800 + 500 reaches line 2
-        testScheduler.advanceUntilIdle()
         assertEquals(listOf(1L to 500L), repo.offsets)
 
         vm.seekToLine(lines[2])

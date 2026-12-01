@@ -39,6 +39,9 @@ fun openOnPlatform(context: Context, platform: MusicPlatform, artist: String?, t
     try {
         context.startActivity(appIntent)
     } catch (e: ActivityNotFoundException) {
-        CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, webSearchUri(platform, query).toUri())
+        // No app and no browser either: nothing can open the search, so the tap does nothing.
+        runCatching {
+            CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, webSearchUri(platform, query).toUri())
+        }
     }
 }

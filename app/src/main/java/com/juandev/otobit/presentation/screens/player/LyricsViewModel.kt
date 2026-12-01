@@ -16,8 +16,9 @@ import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -70,7 +71,7 @@ class LyricsViewModel @Inject constructor(
     private val candidates = MutableStateFlow<List<LyricsCandidate>?>(null)
     private val searchFailed = MutableStateFlow(false)
     private var song: SongData? = null
-    private var offsetSave: Job? = null
+    private val offsetWrites = Mutex()
 
     private val readingMode = settingsRepository.getReadingMode()
         .stateIn(viewModelScope, SharingStarted.Eagerly, ReadingMode.ROMAJI)
@@ -137,11 +138,9 @@ class LyricsViewModel @Inject constructor(
         val ready = status.value as? LyricsStatus.Ready ?: return
         val updated = ready.lyrics.copy(offsetMs = ready.lyrics.offsetMs + deltaMs)
         status.value = LyricsStatus.Ready(updated)
-        // Rapid taps: only the last value is written, so writes cannot land out of order.
-        offsetSave?.cancel()
-        offsetSave = viewModelScope.launch {
-            delay(OFFSET_SAVE_DELAY_MS)
-            lyricsRepository.setOffset(updated.songId, updated.offsetMs)
+        // Writes run in tap order (fair mutex) and survive the screen closing right after a tap.
+        viewModelScope.launch(NonCancellable) {
+            offsetWrites.withLock { lyricsRepository.setOffset(updated.songId, updated.offsetMs) }
         }
     }
 
@@ -196,4 +195,3 @@ fun linesOf(lyrics: Lyrics): List<String> =
 
 private data class Readings(val lines: List<String>, val japanese: Boolean, val values: List<String?>)
 
-private const val OFFSET_SAVE_DELAY_MS = 400L

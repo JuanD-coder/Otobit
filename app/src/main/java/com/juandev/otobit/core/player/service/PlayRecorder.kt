@@ -2,6 +2,7 @@ package com.juandev.otobit.core.player.service
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -10,7 +11,6 @@ import com.juandev.otobit.domain.repository.ListeningRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -19,6 +19,7 @@ fun playThresholdMs(durationMs: Long): Long =
     if (durationMs > 0) minOf(PLAY_THRESHOLD_MS, durationMs / 2) else PLAY_THRESHOLD_MS
 
 private const val PLAY_THRESHOLD_MS = 30_000L
+private const val TAG = "PlayRecorder"
 
 /**
  * Records a play once per playback of a media item, after it has actually been playing for
@@ -50,12 +51,17 @@ class PlayRecorder @Inject constructor(
         handler.removeCallbacks(tick)
         player?.removeListener(this)
         player = null
-        scope.cancel()
+        // The scope is not cancelled: a play that already crossed the threshold still gets written.
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         startItem()
         if (player?.isPlaying == true) markPlaying()
+    }
+
+    /** The duration is often unknown until READY: re-plan so short songs reach their real threshold. */
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_READY && resumedAt != 0L && !recorded) schedule()
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -95,6 +101,10 @@ class PlayRecorder @Inject constructor(
         // Duration may have become known after scheduling; wait again if the threshold moved.
         if (total < playThresholdMs(current.duration)) return schedule()
         recorded = true
-        scope.launch { repository.recordPlay(songId) }
+        scope.launch {
+            // History is a nice-to-have: a failed write (full disk, locked database) must never stop playback.
+            runCatching { repository.recordPlay(songId) }
+                .onFailure { Log.w(TAG, "Could not record play of $songId", it) }
+        }
     }
 }
