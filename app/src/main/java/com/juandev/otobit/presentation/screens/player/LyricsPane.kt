@@ -65,6 +65,21 @@ import com.juandev.otobit.presentation.ui.components.OtobitDialog
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
 import java.util.Locale
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.alpha as drawAlpha
+import com.juandev.otobit.presentation.ui.components.readingBadge
+import com.juandev.otobit.presentation.ui.components.readingDescription
+import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
+import kotlinx.coroutines.delay
 
 /** The lyrics area of the player (Apple Music style); replaces the artwork carousel while lyrics are shown. */
 @Composable
@@ -81,10 +96,22 @@ fun LyricsPane(
     onCloseSearch: () -> Unit,
     onCycleReadingMode: () -> Unit,
     onOpenMeaning: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    controls: @Composable () -> Unit = {},
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(false) }
+    var interactions by remember { mutableIntStateOf(0) }
+    val reduceMotion = rememberReducedMotion()
+    // The compact controls hide again after ~3 s without a touch on them.
+    LaunchedEffect(controlsVisible, interactions) {
+        if (controlsVisible) {
+            delay(CONTROLS_HIDE_MS)
+            controlsVisible = false
+        }
+    }
 
     Column(modifier) {
         // Minimal header: small artwork, title, artist, reading mode and the lyrics menu.
@@ -100,7 +127,7 @@ fun LyricsPane(
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (state.isJapanese) TextButton(onClick = onCycleReadingMode) { Text(state.readingMode.label) }
+            if (state.isJapanese) ReadingModeButton(state.readingMode, onCycleReadingMode)
             Box {
                 ChunkyIconButton(onClick = { menuOpen = true }) {
                     Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "Lyrics options")
@@ -108,10 +135,25 @@ fun LyricsPane(
                 OtobitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     OtobitMenuItem(text = "Search lyrics", onClick = { menuOpen = false; searching = true })
                     OtobitMenuItem(text = "Meaning on letras.com", onClick = { menuOpen = false; onOpenMeaning() })
+                    val synced = (state.status as? LyricsStatus.Ready)?.lyrics?.takeIf { it.isSynced }
+                    if (synced != null) {
+                        OtobitMenuItem(text = "Offset −0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(-OFFSET_STEP_MS) })
+                        OtobitMenuItem(text = "Offset +0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(OFFSET_STEP_MS) })
+                    }
                 }
             }
+            ChunkyIconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_chunky_collapse), contentDescription = "Close lyrics")
+            }
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                // A tap on an empty area (lines consume their own taps to seek) toggles the controls.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { controlsVisible = !controlsVisible },
+            contentAlignment = Alignment.Center,
+        ) {
             when (val status = state.status) {
                 LyricsStatus.Idle, LyricsStatus.Loading -> CircularProgressIndicator()
                 LyricsStatus.NotFound -> Message("No lyrics found", "Search") { searching = true }
@@ -120,17 +162,8 @@ fun LyricsPane(
                     if (status.lyrics.isSynced) SyncedLyrics(status.lyrics, state.activeIndex, onLineClick, state.readings)
                     else PlainLyrics(linesOf(status.lyrics), state.readings)
             }
-        }
-        val ready = state.status as? LyricsStatus.Ready
-        if (ready?.lyrics?.isSynced == true) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextButton(onClick = { onAdjustOffset(-OFFSET_STEP_MS) }) { Text("−0.5s") }
-                Text(formatOffset(ready.lyrics.offsetMs), style = MaterialTheme.typography.labelMedium)
-                TextButton(onClick = { onAdjustOffset(OFFSET_STEP_MS) }) { Text("+0.5s") }
+            Box(Modifier.align(Alignment.BottomCenter)) {
+                ControlsOverlay(controlsVisible, reduceMotion, onInteract = { interactions++ }, content = controls)
             }
         }
     }
@@ -186,37 +219,44 @@ private fun LyricLineItem(line: LyricLine, distance: Int, secondary: String?, on
     )
     val size by animateFloatAsState(if (active) 30f else 26f, label = "lyricSize")
     val color = MaterialTheme.colorScheme.onSurface
+    // Only the text itself is tappable (seek); the empty space to its left falls through to the controls toggle.
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
     Column(
         Modifier
-            .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp)
             .blur(blur, BlurredEdgeTreatment.Unbounded)
             .alpha(alpha),
+        horizontalAlignment = Alignment.End,
     ) {
         Text(
             text = line.text.ifBlank { "♪" },
             fontSize = size.sp,
             lineHeight = (size * 1.2f).sp,
             fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Start,
+            textAlign = TextAlign.End,
             color = color,
         )
         if (!secondary.isNullOrBlank()) {
-            Text(secondary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal, textAlign = TextAlign.Start, color = color)
+            Text(secondary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal, textAlign = TextAlign.End, color = color)
         }
+    }
     }
 }
 
 @Composable
 private fun PlainLyrics(lines: List<String>, readings: List<String?>) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.End,
+    ) {
         lines.forEachIndexed { index, line ->
-            Column {
-                Text(line, style = MaterialTheme.typography.titleMedium)
+            Column(horizontalAlignment = Alignment.End) {
+                Text(line, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
                 readings.getOrNull(index)?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -277,10 +317,58 @@ private const val OFFSET_STEP_MS = 500L
 
 private fun formatOffset(offsetMs: Long) = String.format(Locale.ROOT, "%+.1fs", offsetMs / 1000.0)
 
-private val ReadingMode.label
-    get() = when (this) {
-        ReadingMode.ROMAJI -> "Romaji"
-        ReadingMode.HIRAGANA -> "ひらがな"
-        ReadingMode.KATAKANA -> "カタカナ"
-        ReadingMode.OFF -> "Reading off"
+@Composable
+private fun ControlsOverlay(visible: Boolean, reduceMotion: Boolean, onInteract: () -> Unit, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (reduceMotion) fadeIn() else fadeIn() + slideInVertically { it / 2 },
+        exit = if (reduceMotion) fadeOut() else fadeOut() + slideOutVertically { it / 2 },
+    ) {
+        Box(
+            Modifier
+                .padding(bottom = 8.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial)
+                            onInteract()
+                        }
+                    }
+                },
+        ) { content() }
     }
+}
+
+private const val CONTROLS_HIDE_MS = 3_000L
+
+/** Chunky speech-bubble icon with a badge for the current mode ("Ro", "あ", "ア"); dimmed when off. */
+@Composable
+private fun ReadingModeButton(mode: ReadingMode, onClick: () -> Unit) {
+    val badge = readingBadge(mode)
+    ChunkyIconButton(onClick = onClick) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(R.drawable.ic_chunky_reading),
+                contentDescription = readingDescription(mode),
+                modifier = Modifier.drawAlpha(if (badge == null) 0.4f else 1f),
+            )
+            if (badge != null) {
+                Text(
+                    badge,
+                    fontSize = 9.sp,
+                    lineHeight = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
+}

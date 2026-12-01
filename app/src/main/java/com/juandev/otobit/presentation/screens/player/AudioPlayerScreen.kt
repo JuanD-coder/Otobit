@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.player
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
@@ -102,7 +103,7 @@ fun AudioPlayerScreen(
         onCollapse = onCollapse,
         onEvent = viewModel::onUIEvents,
         onLyricsVisibleChange = lyricsViewModel::setVisible,
-        lyrics = { modifier ->
+        lyrics = { modifier, onClose, controls ->
             LyricsPane(
                 state = lyricsState,
                 title = uiState.currentSelectedSong.title,
@@ -118,7 +119,9 @@ fun AudioPlayerScreen(
                 onOpenMeaning = {
                     openSongMeaning(context, uiState.currentSelectedSong.knownArtist.orEmpty(), uiState.currentSelectedSong.title)
                 },
+                onClose = onClose,
                 modifier = modifier,
+                controls = controls,
             )
         },
         onOpenOnPlatform = { platform ->
@@ -133,7 +136,7 @@ fun PlayerScreenContent(
     onCollapse: () -> Unit,
     onEvent: (UIEventsPlayer) -> Unit,
     onLyricsVisibleChange: (Boolean) -> Unit = {},
-    lyrics: @Composable (Modifier) -> Unit = {},
+    lyrics: @Composable (Modifier, () -> Unit, @Composable () -> Unit) -> Unit = { _, _, _ -> },
     onOpenOnPlatform: (MusicPlatform) -> Unit = {},
 ) {
     var showLyrics by rememberSaveable { mutableStateOf(false) }
@@ -142,6 +145,8 @@ fun PlayerScreenContent(
     var showSleepTimer by rememberSaveable { mutableStateOf(false) }
     val sleepTimerActive = (state.sleepTimerEndsAtMs ?: 0L) > System.currentTimeMillis()
     val colors = MaterialTheme.colorScheme
+
+    BackHandler(enabled = showLyrics) { showLyrics = false }
 
     DisposableEffect(showLyrics) {
         onLyricsVisibleChange(showLyrics)
@@ -157,68 +162,71 @@ fun PlayerScreenContent(
 
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(vertical = 16.dp)) {
             if (showLyrics) {
-                lyrics(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp))
+                // Lyrics only: the player controls come back as a compact overlay when the lyrics are tapped.
+                lyrics(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), { showLyrics = false }) {
+                    CompactControls(state, onEvent)
+                }
             } else {
                 ArtworkCarousel(state, onEvent, Modifier.weight(1f).fillMaxWidth())
                 Spacer(Modifier.height(16.dp))
                 TrackTitle(state, Modifier.padding(horizontal = 24.dp))
-            }
 
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                Spacer(Modifier.height(12.dp))
-                WavySeekBar(progress = state.progress, isPlaying = state.isPlaying, onSeek = { onEvent(UIEventsPlayer.SeekToProgress(it)) })
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(state.progressString, style = MaterialTheme.typography.labelMedium)
-                    Text(state.durationString, style = MaterialTheme.typography.labelMedium)
-                }
+                Column(Modifier.padding(horizontal = 24.dp)) {
+                    Spacer(Modifier.height(12.dp))
+                    PlayerSeekBar(state, onEvent)
 
-                Spacer(Modifier.height(8.dp))
-                MainControls(
-                    isPlaying = state.isPlaying,
-                    shuffleEnabled = state.shuffleEnabled,
-                    repeatMode = state.repeatMode,
-                    onShuffle = { onEvent(UIEventsPlayer.ToggleShuffle) },
-                    onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
-                    onPrevious = { onEvent(UIEventsPlayer.SeekToPrevious) },
-                    onPlayPause = { onEvent(UIEventsPlayer.PlayPause) },
-                    onNext = { onEvent(UIEventsPlayer.SeekToNext) },
-                )
+                    Spacer(Modifier.height(8.dp))
+                    MainControls(
+                        isPlaying = state.isPlaying,
+                        shuffleEnabled = state.shuffleEnabled,
+                        repeatMode = state.repeatMode,
+                        onShuffle = { onEvent(UIEventsPlayer.ToggleShuffle) },
+                        onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
+                        onPrevious = { onEvent(UIEventsPlayer.SeekToPrevious) },
+                        onPlayPause = { onEvent(UIEventsPlayer.PlayPause) },
+                        onNext = { onEvent(UIEventsPlayer.SeekToNext) },
+                    )
 
-                Spacer(Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    ChunkyIconButton(onClick = onCollapse) {
-                        Icon(painterResource(R.drawable.ic_chunky_collapse), contentDescription = "Close player")
-                    }
-                    Spacer(Modifier.weight(1f))
-                    ChunkyIconButton(onClick = { showSleepTimer = true }) {
-                        ToggleGlyph(
-                            R.drawable.ic_chunky_sleep, sleepTimerActive, motion = ToggleMotion.BOUNCE, contentDescription = "Sleep timer",
-                            tint = if (sleepTimerActive) colors.primary else LocalContentColor.current,
-                        )
-                    }
-                    ChunkyIconButton(onClick = { showLyrics = !showLyrics }) {
-                        ToggleGlyph(
-                            R.drawable.ic_chunky_lyrics, showLyrics, motion = ToggleMotion.BOUNCE, contentDescription = "Lyrics",
-                            tint = if (showLyrics) colors.primary else LocalContentColor.current,
-                        )
-                    }
-                    ChunkyIconButton(onClick = { onEvent(UIEventsPlayer.ToggleFavorite) }) {
-                        FavoriteIcon(isFavorite = state.isFavorite, contentDescription = if (state.isFavorite) "Remove from favorites" else "Add to favorites")
-                    }
-                    ChunkyIconButton(onClick = { showQueue = true }) {
-                        Icon(painterResource(R.drawable.ic_chunky_queue), contentDescription = "Queue")
-                    }
-                    Box {
-                        ChunkyIconButton(onClick = { showMore = true }) {
-                            Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "More")
+                    Spacer(Modifier.height(12.dp))
+                    // One evenly spaced, centered group.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ChunkyIconButton(onClick = onCollapse) {
+                            Icon(painterResource(R.drawable.ic_chunky_collapse), contentDescription = "Close player")
                         }
-                        OtobitMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
-                            // Opens the song as a search in that app, to add it to a playlist there.
-                            MusicPlatform.entries.forEach { platform ->
-                                OtobitMenuItem(
-                                    text = "Find on ${platform.label}",
-                                    onClick = { showMore = false; onOpenOnPlatform(platform) },
-                                )
+                        ChunkyIconButton(onClick = { showSleepTimer = true }) {
+                            ToggleGlyph(
+                                R.drawable.ic_chunky_sleep, sleepTimerActive, motion = ToggleMotion.BOUNCE, contentDescription = "Sleep timer",
+                                tint = if (sleepTimerActive) colors.primary else LocalContentColor.current,
+                            )
+                        }
+                        ChunkyIconButton(onClick = { showLyrics = true }) {
+                            ToggleGlyph(
+                                R.drawable.ic_chunky_lyrics, false, motion = ToggleMotion.BOUNCE, contentDescription = "Lyrics",
+                                tint = LocalContentColor.current,
+                            )
+                        }
+                        ChunkyIconButton(onClick = { onEvent(UIEventsPlayer.ToggleFavorite) }) {
+                            FavoriteIcon(isFavorite = state.isFavorite, contentDescription = if (state.isFavorite) "Remove from favorites" else "Add to favorites")
+                        }
+                        ChunkyIconButton(onClick = { showQueue = true }) {
+                            Icon(painterResource(R.drawable.ic_chunky_queue), contentDescription = "Queue")
+                        }
+                        Box {
+                            ChunkyIconButton(onClick = { showMore = true }) {
+                                Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "More")
+                            }
+                            OtobitMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                                // Opens the song as a search in that app, to add it to a playlist there.
+                                MusicPlatform.entries.forEach { platform ->
+                                    OtobitMenuItem(
+                                        text = "Find on ${platform.label}",
+                                        onClick = { showMore = false; onOpenOnPlatform(platform) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -252,6 +260,52 @@ fun PlayerScreenContent(
             },
             onDismiss = { showSleepTimer = false },
         )
+    }
+}
+
+@Composable
+private fun PlayerSeekBar(state: PlayerScreenUiState, onEvent: (UIEventsPlayer) -> Unit) {
+    WavySeekBar(progress = state.progress, isPlaying = state.isPlaying, onSeek = { onEvent(UIEventsPlayer.SeekToProgress(it)) })
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(state.progressString, style = MaterialTheme.typography.labelMedium)
+        Text(state.durationString, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** Overlay of the lyrics-only view: wavy bar plus previous · play/pause · next, centered. */
+@Composable
+private fun CompactControls(state: PlayerScreenUiState, onEvent: (UIEventsPlayer) -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        PlayerSeekBar(state, onEvent)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChunkyIconButton(onClick = { onEvent(UIEventsPlayer.SeekToPrevious) }, modifier = Modifier.size(56.dp)) {
+                Icon(painterResource(R.drawable.ic_chunky_skip_previous), contentDescription = "Previous", modifier = Modifier.size(32.dp))
+            }
+            PlayPauseButton(state.isPlaying, { onEvent(UIEventsPlayer.PlayPause) })
+            ChunkyIconButton(onClick = { onEvent(UIEventsPlayer.SeekToNext) }, modifier = Modifier.size(56.dp)) {
+                Icon(painterResource(R.drawable.ic_chunky_skip_next), contentDescription = "Next", modifier = Modifier.size(32.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val playSource = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(28.dp),
+        interactionSource = playSource,
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer),
+        modifier = Modifier.size(80.dp).pressBounce(playSource),
+    ) {
+        PlayPauseIcon(isPlaying = isPlaying, size = 40.dp)
     }
 }
 
@@ -362,17 +416,7 @@ private fun MainControls(
         ChunkyIconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
             Icon(painterResource(R.drawable.ic_chunky_skip_previous), contentDescription = "Previous", modifier = Modifier.size(32.dp))
         }
-        val playSource = remember { MutableInteractionSource() }
-        Button(
-            onClick = onPlayPause,
-            shape = RoundedCornerShape(28.dp),
-            interactionSource = playSource,
-            contentPadding = PaddingValues(0.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer),
-            modifier = Modifier.size(80.dp).pressBounce(playSource),
-        ) {
-            PlayPauseIcon(isPlaying = isPlaying, size = 40.dp)
-        }
+        PlayPauseButton(isPlaying, onPlayPause)
         ChunkyIconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
             Icon(painterResource(R.drawable.ic_chunky_skip_next), contentDescription = "Next", modifier = Modifier.size(32.dp))
         }
