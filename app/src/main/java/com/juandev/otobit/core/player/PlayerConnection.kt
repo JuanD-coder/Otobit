@@ -11,6 +11,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.juandev.otobit.core.player.service.JetAudioService
@@ -147,15 +148,20 @@ class PlayerConnection @Inject constructor(
     override fun setSleepTimer(minutes: Int?) {
         val delayMs = (minutes ?: 0) * 60_000L
         // The timer runs in the service: the controller is released while the app is in background.
-        // State is only updated once the command reached the session, so a dropped command shows no timer.
+        // State is only updated once the session accepted the command, so a dropped command shows no timer.
         withController {
-            it.sendCustomCommand(
+            val result = it.sendCustomCommand(
                 SessionCommand(SleepTimer.ACTION, Bundle.EMPTY),
                 Bundle().apply { putLong(SleepTimer.KEY_DELAY_MS, delayMs) }
             )
-            _state.update { state ->
-                state.copy(sleepTimerEndsAtMs = if (delayMs > 0) System.currentTimeMillis() + delayMs else null)
-            }
+            result.addListener({
+                val accepted = runCatching { result.get().resultCode == SessionResult.RESULT_SUCCESS }.getOrDefault(false)
+                if (accepted) {
+                    _state.update { state ->
+                        state.copy(sleepTimerEndsAtMs = if (delayMs > 0) System.currentTimeMillis() + delayMs else null)
+                    }
+                }
+            }, ContextCompat.getMainExecutor(context))
         }
     }
 

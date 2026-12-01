@@ -42,7 +42,7 @@ fun NavigationWrapper(
         }
         composable<Artists> { ArtistsScreen() }
         composable<PlayList> { PlaylistsScreen() }
-        composable<PlayerNow> { AudioPlayerScreen() }
+        composable<PlayerNow> { AudioPlayerScreen(onCollapse = { navController.popBackStack() }) }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
     }
 }

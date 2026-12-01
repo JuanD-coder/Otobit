@@ -1,8 +1,11 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.domain.model.PermissionsPreferenceState
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.player.PlaybackState
+import com.juandev.otobit.domain.repository.AppSettingsRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,4 +57,12 @@ class FakeMusicPlayer : MusicPlayer {
     override fun playQueueItem(index: Int) { commands += "playQueueItem($index)" }
     override fun removeQueueItem(index: Int) { commands += "removeQueueItem($index)" }
     override fun setSleepTimer(minutes: Int?) { commands += "setSleepTimer($minutes)" }
+}
+
+class FakeAppSettingsRepository : AppSettingsRepository {
+    val theme = MutableStateFlow(ThemeSettings())
+    override fun getPermissionStatus(): Flow<PermissionsPreferenceState> = MutableStateFlow(PermissionsPreferenceState())
+    override suspend fun savePermissionStatus(state: PermissionsPreferenceState) = Unit
+    override fun getThemeSettings(): Flow<ThemeSettings> = theme
+    override suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) { theme.value = transform(theme.value) }
 }

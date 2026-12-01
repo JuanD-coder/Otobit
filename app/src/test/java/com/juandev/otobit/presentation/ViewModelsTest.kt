@@ -1,10 +1,13 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.domain.player.PlaybackState
+import com.juandev.otobit.domain.player.RepeatMode
 import com.juandev.otobit.presentation.screens.allsongs.AllSongsViewModel
 import com.juandev.otobit.presentation.screens.allsongs.ScreenLoadState
 import com.juandev.otobit.presentation.screens.allsongs.UIEventsListSongs
 import com.juandev.otobit.presentation.screens.player.PlayerViewModel
+import com.juandev.otobit.presentation.screens.player.UIEventsPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -76,16 +79,40 @@ class ViewModelsTest {
         val player = FakeMusicPlayer()
         val repo = FakeSongRepository(mediaStore = listOf(song(1, "one"), song(2, "two")))
         repo.refreshLibrary()
-        val vm = PlayerViewModel(player, repo)
+        val vm = PlayerViewModel(player, repo, FakeAppSettingsRepository())
         backgroundScope.launch { vm.uiStatePlayer.collect {} }
 
-        player.state.value = PlaybackState(currentSongId = 2, isPlaying = true, durationMs = 200_000)
+        player.state.value = PlaybackState(currentSongId = 2, isPlaying = true, durationMs = 200_000, repeatMode = RepeatMode.ONE)
         player.positionMs.value = 50_000
 
         val ui = vm.uiStatePlayer.value
         assertEquals("two", ui.currentSelectedSong.title)
         assertEquals(25f, ui.progress, 0.001f)
         assertEquals("00:50", ui.progressString)
+        assertEquals("03:20", ui.durationString)
         assertEquals(true, ui.isPlaying)
+        assertEquals(RepeatMode.ONE, ui.repeatMode)
+    }
+
+    @Test
+    fun player_forwardsModeQueueAndSleepTimerCommands_andShowsBackgroundSetting() = runTest(UnconfinedTestDispatcher()) {
+        val player = FakeMusicPlayer()
+        val settings = FakeAppSettingsRepository()
+        val vm = PlayerViewModel(player, FakeSongRepository(), settings)
+        backgroundScope.launch { vm.uiStatePlayer.collect {} }
+        settings.updateThemeSettings { it.copy(playerBackground = PlayerBackground.BLUR) }
+
+        vm.onUIEvents(UIEventsPlayer.ToggleShuffle)
+        vm.onUIEvents(UIEventsPlayer.CycleRepeatMode)
+        vm.onUIEvents(UIEventsPlayer.PlayQueueItem(3))
+        vm.onUIEvents(UIEventsPlayer.RemoveQueueItem(4))
+        vm.onUIEvents(UIEventsPlayer.SetSleepTimer(30))
+        vm.onUIEvents(UIEventsPlayer.SetSleepTimer(null))
+
+        assertEquals(
+            listOf("toggleShuffle", "cycleRepeatMode", "playQueueItem(3)", "removeQueueItem(4)", "setSleepTimer(30)", "setSleepTimer(null)"),
+            player.commands,
+        )
+        assertEquals(PlayerBackground.BLUR, vm.uiStatePlayer.value.background)
     }
 }

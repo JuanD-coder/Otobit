@@ -1,280 +1,363 @@
 package com.juandev.otobit.presentation.screens.player
 
-import androidx.compose.foundation.Image
+import android.os.Build
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
-import androidx.compose.material3.rememberSliderState
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.AsyncImage
 import com.juandev.otobit.R
-import com.juandev.otobit.domain.model.SongData
-import kotlin.math.floor
+import com.juandev.otobit.domain.model.PlayerBackground
+import com.juandev.otobit.domain.player.QueueItem
+import com.juandev.otobit.domain.player.RepeatMode
 
 @Composable
 fun AudioPlayerScreen(
+    onCollapse: () -> Unit,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiStatePlayer.collectAsStateWithLifecycle()
+    PlayerScreenContent(state = uiState, onCollapse = onCollapse, onEvent = viewModel::onUIEvents)
+}
 
-    MusicPlayerScreenContent(
-        progress = uiState.progress,
-        onProgress = { viewModel.onUIEvents(UIEventsPlayer.SeekToProgress(it)) },
-        isSongPlaying = uiState.isPlaying,
-        currentPlayingSong = uiState.currentSelectedSong,
-        onStart = { viewModel.onUIEvents(UIEventsPlayer.PlayPause) },
-        onPrevious = { viewModel.onUIEvents(UIEventsPlayer.SeekToPrevious)  },
-        onNext = { viewModel.onUIEvents(UIEventsPlayer.SeekToNext) }
+@Composable
+fun PlayerScreenContent(
+    state: PlayerScreenUiState,
+    onCollapse: () -> Unit,
+    onEvent: (UIEventsPlayer) -> Unit,
+) {
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+    var showSleepTimer by rememberSaveable { mutableStateOf(false) }
+    val sleepTimerActive = (state.sleepTimerEndsAtMs ?: 0L) > System.currentTimeMillis()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        PlayerBackdrop(background = state.background, artworkUri = state.currentSelectedSong.artworkImgUri)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+        ) {
+            IconButton(onClick = onCollapse) {
+                Icon(painterResource(R.drawable.ic_collapse), contentDescription = "Close player")
+            }
+
+            Spacer(Modifier.weight(1f))
+            AsyncImage(
+                model = state.currentSelectedSong.artworkImgUri,
+                contentDescription = "Album art",
+                contentScale = ContentScale.Crop,
+                placeholder = painterResource(R.drawable.ic_music_note),
+                error = painterResource(R.drawable.ic_music_note),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            )
+            Spacer(Modifier.weight(1f))
+
+            Text(
+                text = state.currentSelectedSong.title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.basicMarquee(),
+            )
+            Text(
+                text = state.currentSelectedSong.artist,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Spacer(Modifier.height(16.dp))
+            SeekBar(progress = state.progress, onSeek = { onEvent(UIEventsPlayer.SeekToProgress(it)) })
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(state.progressString, style = MaterialTheme.typography.labelMedium)
+                Text(state.durationString, style = MaterialTheme.typography.labelMedium)
+            }
+
+            Spacer(Modifier.height(16.dp))
+            MainControls(
+                isPlaying = state.isPlaying,
+                onPrevious = { onEvent(UIEventsPlayer.SeekToPrevious) },
+                onPlayPause = { onEvent(UIEventsPlayer.PlayPause) },
+                onNext = { onEvent(UIEventsPlayer.SeekToNext) },
+            )
+
+            Spacer(Modifier.height(24.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalIconButton(onClick = { showQueue = true }, modifier = Modifier.size(56.dp)) {
+                    Icon(painterResource(R.drawable.list_music), contentDescription = "Queue")
+                }
+                ToggleAction(R.drawable.sleep_score, "Sleep timer", checked = sleepTimerActive) { showSleepTimer = true }
+                ToggleAction(R.drawable.shuffle, "Shuffle", checked = state.shuffleEnabled) {
+                    onEvent(UIEventsPlayer.ToggleShuffle)
+                }
+                // Lyrics arrive in F2.
+                ToggleAction(R.drawable.ic_lyrics, "Lyrics", checked = false, enabled = false) {}
+                ToggleAction(
+                    icon = if (state.repeatMode == RepeatMode.ONE) R.drawable.ic_repeat_one else R.drawable.repeat,
+                    description = "Repeat",
+                    checked = state.repeatMode != RepeatMode.OFF,
+                ) { onEvent(UIEventsPlayer.CycleRepeatMode) }
+            }
+        }
+    }
+
+    if (showQueue) {
+        QueueSheet(
+            queue = state.queue,
+            currentIndex = state.currentQueueIndex,
+            onPlay = { onEvent(UIEventsPlayer.PlayQueueItem(it)) },
+            onRemove = { onEvent(UIEventsPlayer.RemoveQueueItem(it)) },
+            onDismiss = { showQueue = false },
+        )
+    }
+    if (showSleepTimer) {
+        SleepTimerDialog(
+            endsAtMs = state.sleepTimerEndsAtMs.takeIf { sleepTimerActive },
+            onSelect = { minutes ->
+                onEvent(UIEventsPlayer.SetSleepTimer(minutes))
+                showSleepTimer = false
+            },
+            onDismiss = { showSleepTimer = false },
+        )
+    }
+}
+
+@Composable
+private fun PlayerBackdrop(background: PlayerBackground, artworkUri: String?) {
+    val colors = MaterialTheme.colorScheme
+    val gradient = Modifier.background(Brush.verticalGradient(listOf(colors.primaryContainer, colors.surface)))
+    when {
+        background == PlayerBackground.BLUR && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            AsyncImage(
+                model = artworkUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(64.dp),
+            )
+            Box(Modifier.fillMaxSize().background(colors.surface.copy(alpha = 0.55f)))
+        }
+        background == PlayerBackground.PLAIN -> Box(Modifier.fillMaxSize().background(colors.surface))
+        // Gradient, and Blur on Android 11 where blur is not available.
+        else -> Box(Modifier.fillMaxSize().then(gradient))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SeekBar(progress: Float, onSeek: (Float) -> Unit) {
+    val currentOnSeek by rememberUpdatedState(onSeek)
+    val interaction = remember { MutableInteractionSource() }
+    val dragged by interaction.collectIsDraggedAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val sliderState = rememberSliderState(trackRange = 0f..100f)
+    // Follow playback unless the user is holding the thumb.
+    LaunchedEffect(progress, dragged, pressed) {
+        if (!dragged && !pressed) sliderState.value = progress
+    }
+    Slider(
+        state = sliderState,
+        onValueChange = { sliderState.value = it },
+        onValueChangeFinished = { currentOnSeek(sliderState.value) },
+        interactionSource = interaction,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
 @Composable
-fun MusicPlayerScreenContent(
-    progress: Float,
-    onProgress: (Float) -> Unit,
-    isSongPlaying: Boolean,
-    currentPlayingSong: SongData,
-    onStart: () -> Unit,
+private fun MainControls(
+    isPlaying: Boolean,
     onPrevious: () -> Unit,
-    onNext: () -> Unit
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF4A4E69).copy(alpha = 0.8f),
-                        Color(0xFF22223B).copy(alpha = 0.9f),
-                        Color(0xFF000000).copy(alpha = 1f)
-                    )
-                )
-            )
+    Row(
+        modifier = Modifier.fillMaxWidth().height(88.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = rememberAsyncImagePainter(
-                model = currentPlayingSong.artworkImgUri,
-                error = painterResource(id = R.drawable.ic_music_note)
-            ),
-            contentDescription = "Album Art Background",
-            contentScale = ContentScale.Crop, // Ajusta para llenar el espacio disponible
-            modifier = Modifier
-                .fillMaxSize()
-                .blur(radius = 18.dp) // Aumenta el desenfoque
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.4f))
-                .padding(horizontal = 24.dp, vertical = 20.dp) ,
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
+        FilledTonalIconButton(
+            onClick = onPrevious,
+            shape = RoundedCornerShape(32.dp),
+            modifier = Modifier.width(80.dp).height(88.dp),
+        ) { Icon(painterResource(R.drawable.ic_skip_previous), contentDescription = "Previous") }
+
+        Button(
+            onClick = onPlayPause,
+            shape = CircleShape,
+            modifier = Modifier.weight(1f).height(88.dp),
         ) {
-            // Portada
-            Box(
-                modifier = Modifier
-                    .padding(top = 28.dp)
-                    .size(280.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFFB8D8E2))
-            ) {
-                Column(
+            Icon(painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play), contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Text(if (isPlaying) "Pause" else "Play", style = MaterialTheme.typography.titleLarge)
+        }
+
+        FilledTonalIconButton(
+            onClick = onNext,
+            shape = RoundedCornerShape(32.dp),
+            modifier = Modifier.width(80.dp).height(88.dp),
+        ) { Icon(painterResource(R.drawable.skip_next), contentDescription = "Next") }
+    }
+}
+
+@Composable
+private fun ToggleAction(
+    @DrawableRes icon: Int,
+    description: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    FilledIconToggleButton(
+        checked = checked,
+        onCheckedChange = { onClick() },
+        enabled = enabled,
+        colors = IconButtonDefaults.filledTonalIconToggleButtonColors(),
+        modifier = Modifier.size(56.dp),
+    ) { Icon(painterResource(icon), contentDescription = description) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QueueSheet(
+    queue: List<QueueItem>,
+    currentIndex: Int,
+    onPlay: (Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = queue.indexOfFirst { it.index == currentIndex }.coerceAtLeast(0)
+    )
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            text = "Queue · ${queue.size} songs",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        LazyColumn(state = listState) {
+            items(queue, key = { it.index }) { item ->
+                val isCurrent = item.index == currentIndex
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+                        .clickable { onPlay(item.index) }
+                        .padding(8.dp),
                 ) {
-                    Image(
-                        painter = rememberAsyncImagePainter(
-                            model = currentPlayingSong.artworkImgUri,
-                            error = painterResource(id = R.drawable.ic_music_note)
-                        ),
-                        contentDescription = "Album Art",
+                    AsyncImage(
+                        model = item.artworkUri,
+                        contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(10.dp))
+                        error = painterResource(R.drawable.ic_music_note),
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
                     )
-                }
-            }
-
-            Box(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Título y artista
-                    Text(
-                        text = currentPlayingSong.title,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = currentPlayingSong.artist,
-                        fontSize = 14.sp,
-                        color = Color.LightGray
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(5.dp))
-
-            Box(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    // Controles de música
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.skip_next),
-                            contentDescription = "Previous",
-                            tint = Color.White,
-                            modifier = Modifier
-                                .size(35.dp)
-                                .clickable {
-                                    onPrevious()
-                                },
+                    Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            item.artist,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                if (isSongPlaying)
-                                    painterResource(id = R.drawable.ic_pause_circle)
-                                else
-                                    painterResource(id = R.drawable.ic_play_circle),
-                                contentDescription = "Pause",
-                                tint = Color.White,
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clickable {
-                                        onStart()
-                                    }
-                            )
+                    }
+                    if (!isCurrent) {
+                        IconButton(onClick = { onRemove(item.index) }) {
+                            Icon(painterResource(R.drawable.ic_close), contentDescription = "Remove from queue")
                         }
-                        Icon(
-                            painterResource(id = R.drawable.skip_next),
-                            contentDescription = "Next",
-                            tint = Color.White,
-                            modifier = Modifier
-                                .size(35.dp)
-                                .clickable {
-                                    onNext()
-                                }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Barra de progreso
-                    val sliderState = rememberSliderState(trackRange = 0f..100f)
-                    SideEffect { sliderState.value = progress }
-                    Slider(
-                        state = sliderState,
-                        onValueChange = { onProgress(it) },
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.Gray
-                        ),
-                    )
-
-                    // Tiempos
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = timeStampToDuration(currentPlayingSong.duration.toLong()),
-                            color = Color.White,
-                            fontSize = 12.sp
-                        )
-                        Text(
-                            text = timeStampToDuration(progress.toLong()),
-                            color = Color.White,
-                            fontSize = 12.sp
-                        )
                     }
                 }
-            }
-
-            // Info de MP3
-            Text(
-                text = "MP3 • 128 kb/s • 44.1 kHz",
-                fontSize = 12.sp,
-                color = Color.Gray
-            )
-
-            Spacer(modifier = Modifier.height(16.dp)) // Eliminamos este Spacer o ajustamos su altura
-
-            // Íconos inferiores
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(25.dp, Alignment.CenterHorizontally),
-            ) {
-                Icon(painterResource(id = R.drawable.favorite_on), contentDescription = null, tint = Color.White)
-                Icon(painterResource(id = R.drawable.sleep_score), contentDescription = null, tint = Color.White)
-                Icon(painterResource(id = R.drawable.list_music), contentDescription = null, tint = Color.White)
-                Icon(painterResource(id = R.drawable.list_music), contentDescription = null, tint = Color.White)
-                Icon(painterResource(id = R.drawable.more_options), contentDescription = null, tint = Color.White)
             }
         }
     }
 }
 
-private fun timeStampToDuration(position: Long): String {
-    val totalSecond = floor(position / 1E3).toInt()
-    val minutes = totalSecond / 60
-    val remainingSeconds = totalSecond - (minutes * 60)
-    return if (position < 0)
-        "--:--"
-    else
-        "%d:%02d".format(minutes, remainingSeconds)
+private val SLEEP_TIMER_MINUTES = listOf(15, 30, 45, 60, 90)
+
+@Composable
+private fun SleepTimerDialog(endsAtMs: Long?, onSelect: (Int?) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sleep timer") },
+        text = {
+            Column {
+                if (endsAtMs != null) {
+                    val minutesLeft = ((endsAtMs - System.currentTimeMillis()) / 60_000L) + 1
+                    Text("Pauses in about $minutesLeft min", modifier = Modifier.padding(bottom = 8.dp))
+                }
+                SLEEP_TIMER_MINUTES.forEach { minutes ->
+                    TextButton(onClick = { onSelect(minutes) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("$minutes minutes")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (endsAtMs != null) TextButton(onClick = { onSelect(null) }) { Text("Turn off") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
-
-
-
-
