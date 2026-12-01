@@ -45,6 +45,7 @@ class PlayerConnection @Inject constructor(
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller = CompletableDeferred<MediaController>()
     private var connected: MediaController? = null
+    private var lastPositionMs = 0L
 
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -52,7 +53,8 @@ class PlayerConnection @Inject constructor(
     /** Current position, polled only while collected. */
     val positionMs: Flow<Long> = flow {
         while (true) {
-            emit(connected?.currentPosition ?: 0L)
+            connected?.let { lastPositionMs = it.currentPosition }
+            emit(lastPositionMs)
             delay(POSITION_POLL_MS)
         }
     }
@@ -67,7 +69,9 @@ class PlayerConnection @Inject constructor(
         val future = MediaController.Builder(context, token).buildAsync()
         controllerFuture = future
         future.addListener({
-            // Cancelled when disconnect() ran first; commands keep waiting for the next connect().
+            // A disconnect() may have released this future already (even after it completed):
+            // never install a stale controller. Pending commands wait for the next connect().
+            if (future !== controllerFuture) return@addListener
             val ready = runCatching { future.get() }.getOrNull() ?: return@addListener
             ready.addListener(listener)
             publish(ready)
