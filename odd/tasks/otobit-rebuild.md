@@ -1,7 +1,7 @@
 # Otobit rebuild
 
 Objective: personal local-music player with synced (Japanese-first) lyrics and metadata enrichment.
-Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` (one branch per phase, stacked) · Delivery: ask-on-risk · Runner: JUnit4 `./gradlew testDebugUnitTest`, instrumented `./gradlew connectedDebugAndroidTest` (emulator `reccon_api36`).
+Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `feat/d1-redesign` (one branch per phase, stacked) · Delivery: ask-on-risk · Runner: JUnit4 `./gradlew testDebugUnitTest`, instrumented `./gradlew connectedDebugAndroidTest` (emulator `reccon_api36`).
 
 ## Specs
 
@@ -38,6 +38,15 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` (one bra
 | F2-T3 | S9 | inline | done | Kana.kt (katakana<->hiragana, Hepburn romaji: ー repeats the vowel, っ doubles, loanword digraphs), JapaneseReadings (Kuromoji 0.9.0 IPADIC, word-spaced readings, particles は/へ/を by sound, symbols kept, Japanese = kana present so Chinese lyrics get none), ReadingMode persisted in DataStore, LyricsViewModel computes readings on Dispatchers.Default and only when lines or mode change, reading line under synced and plain lines, mode button cycling Romaji/ひらがな/カタカナ/off shown only for Japanese lyrics. Tests: KanaTest 3, JapaneseReadingsTest 4 with the real dictionary (Metrolist reference line -> "mizuiro no kaaten no mukou no"); unit 36/36. Emulator: Yume Utsutsu shows romaji/hiragana/katakana/off, mode persisted. Cost: debug APK 65 MB, app PSS ~200 MB with the dictionary loaded |
 | F2-T5 | S11 | inline | done | player More menu: Find on Spotify (spotify:search: deep link) / Find on YouTube Music (music.youtube.com search with the app package); web fallback in a Custom Tab when the app is missing; unknown artist omitted. MusicPlatformsTest 2/2. Emulator: YouTube Music app opened (not signed in on the emulator); Spotify not installed -> open.spotify.com search page (signed-out web shows an empty search box; the app path needs Spotify installed to verify) |
 | F2-T4 | S9 | inline | done | letrasSearchUrl (https://www.letras.com/?q=artist+title, URL-encoded) opened in a Custom Tab (androidx.browser 1.10.0) from the lyrics options menu (Search lyrics / Meaning on letras.com). SongMeaningTest 1/1. Emulator: Chrome Custom Tab shows letras.com results incl. "Significado de la canción ゆめうつつ YUME UTSUTSU" |
+| D1-T1 | S10 | delegated (context backstop) | pending | design kit: custom dialog, sheet and menu (no native look) replacing every AlertDialog/DropdownMenu/ModalBottomSheet; wavy seek bar (draggable, waves while playing); cookie artwork shape; blurred-artwork backdrop |
+| D1-T2 | S10 | — | pending | personalization data: favorites, play history, date added (Room v5) + queries (recent, most played, forgotten, recently added, top 100) |
+| D1-T3 | S10 | — | pending | player redesign: Oto background/artwork, artwork carousel, Retro bottom row (collapse · sleep · lyrics · favorite · queue · more), squircle play; Apple Music lyrics; lyrics lookup only while visible |
+| D1-T4 | S10 | — | pending | queue sheet ~40% Metrolist-style with floating sleep/shuffle/repeat bar |
+| D1-T5 | S10 | — | pending | Metrolist floating pill mini player (cookie artwork, dark play, heart) |
+| D1-T6 | S10 | — | pending | 5-tab navigation (Inicio · Canciones · Álbumes · Artistas · Playlists, L20) + new Home (search bar, welcome banner, quick actions, Redescubre / Mezcla para esta hora, recent, recently added, albums for you) + search screen |
+| D1-T7 | S10 | — | pending | albums grid, Oto album/artist detail, list item restyle |
+| D1-T8 | S10 | — | pending | playlists library grid (auto playlists with generated pattern covers, collages), custom cover picker, Oto playlist detail with reorder |
+| D1-T9 | S10 | — | pending | settings polish: user name/avatar for the banner, personalization options |
 | F3 | S2 | — | pending | metadata matching, Room overlay, optional tag write, optional Spotify |
 
 ## Log
