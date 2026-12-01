@@ -1,0 +1,124 @@
+{
+ "created": "2026-12-01T20:43:14.859Z",
+ "count": 6,
+ "offset": 0,
+ "recordings": [
+  {
+   "id": "ab6d5296-4fad-4308-8f0f-6bbacb5d6bef",
+   "score": 100,
+   "artist-credit-id": "c2855328-dce7-379a-ac88-85dd7860bddc",
+   "title": "Yume Utsutsu",
+   "length": 397000,
+   "video": null,
+   "artist-credit": [
+    {
+     "name": "Arbol",
+     "artist": {
+      "id": "66188f23-a995-43ec-82f8-27610e6bfce9",
+      "name": "Arbol",
+      "sort-name": "Arbol",
+      "disambiguation": "Electronic artist Miguel Marin"
+     }
+    }
+   ],
+   "first-release-date": "2007-11-19",
+   "releases": [
+    {
+     "id": "a7f1552d-f6ee-4a5c-852c-fe9ef21a5238",
+     "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+     "count": 1,
+     "title": "You Travelled My Heart Inside Out",
+     "status": "Official",
+     "release-group": {
+      "id": "39537fe8-db17-3f8d-86c0-e0e0e5218b35",
+      "type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+      "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+      "title": "You Travelled My Heart Inside Out",
+      "primary-type": "Album"
+     },
+     "date": "2007-11-19",
+     "country": "ES",
+     "track-count": 10,
+     "media": [
+      {
+       "id": "0f3d391f-c2f4-3825-9370-0b9dd103dc52",
+       "position": 1,
+       "track": [
+        {
+         "id": "077b41b4-45a6-304b-9188-17a6c479949f",
+         "number": "6",
+         "title": "Yume Utsutsu",
+         "length": 397000
+        }
+       ],
+       "track-count": 10,
+       "track-offset": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "f0df6bf0-f924-4100-9109-7bf05697141e",
+   "score": 100,
+   "artist-credit-id": "102e5f54-4f6d-38e3-81e9-f9a566f4ce3d",
+   "title": "Yume-Utsutsu",
+   "length": 181577,
+   "video": null,
+   "artist-credit": [
+    {
+     "name": "polysha",
+     "artist": {
+      "id": "1b8bf22c-a4da-45a3-bb60-fe7a3310f4cb",
+      "name": "polysha",
+      "sort-name": "polysha",
+      "disambiguation": "Masamune"
+     }
+    }
+   ],
+   "first-release-date": "2022-12-12",
+   "releases": [
+    {
+     "id": "693f0e0e-881a-4cdc-8368-b51a6285861c",
+     "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+     "count": 1,
+     "title": "polysha Soundcloud+α FreeDL Works",
+     "status": "Official",
+     "release-group": {
+      "id": "c7c64359-1645-43bc-a159-c40407f8b58c",
+      "type-id": "dd2a21e1-0c00-3729-a7a0-de60b84eb5d1",
+      "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+      "title": "polysha Soundcloud+α FreeDL Works",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ],
+      "secondary-type-ids": [
+       "dd2a21e1-0c00-3729-a7a0-de60b84eb5d1"
+      ]
+     },
+     "date": "2022-12-12",
+     "country": "XW",
+     "track-count": 27,
+     "media": [
+      {
+       "id": "ec43571e-135e-49e4-ba00-d0ee224e9215",
+       "position": 1,
+       "format": "Digital Media",
+       "track": [
+        {
+         "id": "badf01ac-8361-4444-980b-9dcbdf5cf18d",
+         "number": "23",
+         "title": "Yume-Utsutsu",
+         "length": 181577
+        }
+       ],
+       "track-count": 27,
+       "track-offset": 22
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

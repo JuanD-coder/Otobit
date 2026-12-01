@@ -1,0 +1,121 @@
+package com.juandev.otobit.core.metadata
+
+import com.juandev.otobit.core.lyrics.containsKana
+import com.juandev.otobit.core.lyrics.kanaToRomaji
+import java.text.Normalizer
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Scores [MetadataCandidate]s against a [MetadataQuery], 0..100.
+ *
+ * Title 50, artist 30, duration 20 (a part the query does not know is left out). Text similarity is
+ * Jaro-Winkler on normalized strings. MusicBrainz also matches aliases, so a romaji query can return a
+ * kanji title: when the scripts differ the text is not comparable, and that part earns credit only as
+ * far as the duration backs it up. Kanji is never transliterated; kana is compared via romaji as an
+ * extra try (both sides), which is what makes "ゆめうつつ" meet "Yume Utsutsu".
+ */
+object MatchScorer {
+    const val DEFAULT_THRESHOLD = 70.0
+    private const val MIN_LEAD = 5.0
+
+    private val decorations = Regex("""\([^)]*\)|\[[^\]]*]|\bf(ea)?t\.?\s.*|\bfeaturing\s.*""", RegexOption.IGNORE_CASE)
+    private val notAlnum = Regex("""[^\p{L}\p{N}]""")
+
+    fun normalize(text: String): String {
+        val base = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase()
+        val stripped = notAlnum.replace(decorations.replace(base, ""), "")
+        // "(Intro)" must not normalize to nothing.
+        return stripped.ifEmpty { notAlnum.replace(base, "") }
+    }
+
+    private fun isCjk(s: String) = containsKana(s) || s.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
+
+    private fun jaroWinkler(a: String, b: String): Double {
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        if (a == b) return 1.0
+        val window = max(max(a.length, b.length) / 2 - 1, 0)
+        val aHit = BooleanArray(a.length)
+        val bHit = BooleanArray(b.length)
+        var matches = 0
+        for (i in a.indices) {
+            for (j in max(0, i - window)..min(b.length - 1, i + window)) {
+                if (!bHit[j] && a[i] == b[j]) { aHit[i] = true; bHit[j] = true; matches++; break }
+            }
+        }
+        if (matches == 0) return 0.0
+        var k = 0
+        var swaps = 0
+        for (i in a.indices) if (aHit[i]) {
+            while (!bHit[k]) k++
+            if (a[i] != b[k]) swaps++
+            k++
+        }
+        val m = matches.toDouble()
+        val jaro = (m / a.length + m / b.length + (m - swaps / 2) / m) / 3
+        val prefix = a.zip(b).takeWhile { (x, y) -> x == y }.size.coerceAtMost(4)
+        return jaro + prefix * 0.1 * (1 - jaro)
+    }
+
+    /** Similarity 0..1 (unrelated text ~0), or null when the two are in different scripts. */
+    private fun similarity(x: String, y: String): Double? {
+        val a = normalize(x)
+        val b = normalize(y)
+        if (a.isEmpty() || b.isEmpty()) return null
+        val romajiA = if (containsKana(x)) normalize(kanaToRomaji(x)) else a
+        val romajiB = if (containsKana(y)) normalize(kanaToRomaji(y)) else b
+        val best = maxOf(jaroWinkler(a, b), jaroWinkler(romajiA, b), jaroWinkler(a, romajiB), jaroWinkler(romajiA, romajiB))
+        // Different scripts and no romaji bridge: not comparable rather than "different".
+        if (best < 0.8 && isCjk(x) != isCjk(y)) return null
+        return ((best - 0.5) / 0.5).coerceIn(0.0, 1.0)
+    }
+
+    private fun durationScore(queryMs: Long, candidateMs: Long): Double {
+        val diff = abs(queryMs - candidateMs)
+        return if (diff <= 3_000) 1.0 else if (diff <= 10_000) 0.5 else 0.0
+    }
+
+    fun score(query: MetadataQuery, c: MetadataCandidate): Double {
+        val duration = if (query.durationMs != null && c.durationMs != null) durationScore(query.durationMs, c.durationMs) else null
+        // Credit for text in another script: only a matching duration vouches for it.
+        val incomparable = when (duration) { 1.0 -> 0.7; null -> 0.4; else -> 0.3 }
+        var total = 0.0
+        var weight = 0.0
+        fun part(w: Double, s: Double?) { weight += w; total += w * (s ?: incomparable) }
+        part(50.0, similarity(query.title, c.title))
+        query.artist?.takeIf { it.isNotBlank() }?.let { part(30.0, similarity(it, c.artist)) }
+        if (query.durationMs != null) part(20.0, duration ?: 0.0)
+        var result = total / weight * 100
+        val albumSim = query.album?.takeIf { it.isNotBlank() && c.album.isNotBlank() }?.let { similarity(it, c.album) }
+        if (albumSim != null && albumSim >= 0.9) result += 5
+        return result.coerceIn(0.0, 100.0)
+    }
+
+    /** Candidates with their score filled in, best first. Ties keep the incoming (release preference) order. */
+    fun rank(query: MetadataQuery, candidates: List<MetadataCandidate>): List<MetadataCandidate> =
+        candidates.map { it.copy(score = score(query, it)) }.sortedByDescending { it.score }
+
+    /** The top of [candidates] only when it clears [threshold] and leads every other recording by a margin. */
+    fun bestMatch(query: MetadataQuery, candidates: List<MetadataCandidate>, threshold: Double = DEFAULT_THRESHOLD): MetadataCandidate? {
+        val ranked = rank(query, candidates)
+        val top = ranked.firstOrNull()?.takeIf { it.score >= threshold } ?: return null
+        val rival = ranked.drop(1).firstOrNull { it.ids.recording == null || it.ids.recording != top.ids.recording }
+        return top.takeIf { rival == null || top.score - rival.score >= MIN_LEAD }
+    }
+}
+
+private val trackPrefix = Regex("""^\s*\d{1,3}\s*[-._)]\s*""")
+private val audioExt = Regex("""\.(mp3|m4a|flac|ogg|opus|wav|aac|wma)$""", RegexOption.IGNORE_CASE)
+private val videoTag = Regex(
+    """\s*[(\[]\s*(official[^)\]]*|lyrics?[^)\]]*|audio|video|hd|hq|mv|music video|visualizer)\s*[)\]]""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** A query from MediaStore-style fields: strips "01 - ", extensions, "(Official Video)"; "<unknown>" artist is none. */
+fun queryFrom(title: String, artist: String?, album: String? = null, durationMs: Long? = null): MetadataQuery {
+    val cleaned = videoTag.replace(audioExt.replace(title.trim(), ""), "").let { trackPrefix.replace(it, "") }
+        .replace('_', ' ').replace(Regex("""\s+"""), " ").trim().ifEmpty { title.trim() }
+    fun known(s: String?) = s?.trim()?.takeIf { it.isNotEmpty() && !it.equals("<unknown>", true) && !it.equals("unknown", true) }
+    return MetadataQuery(cleaned, known(artist), known(album), durationMs?.takeIf { it > 0 })
+}
