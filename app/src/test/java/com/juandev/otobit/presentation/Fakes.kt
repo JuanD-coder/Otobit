@@ -207,6 +207,18 @@ class FakeMetadataSearchRepository : com.juandev.otobit.domain.repository.Metada
         error?.let { throw it }
         return result
     }
+
+    /** Maps a candidate to its enriched form; the default leaves it as it is. */
+    var enrichment: (com.juandev.otobit.core.metadata.MetadataCandidate) -> com.juandev.otobit.core.metadata.MetadataCandidate = { it }
+    var enrichError: Exception? = null
+    var enrichGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    val enriched = mutableListOf<com.juandev.otobit.core.metadata.MetadataCandidate>()
+    override suspend fun enrich(candidate: com.juandev.otobit.core.metadata.MetadataCandidate): com.juandev.otobit.core.metadata.MetadataCandidate {
+        enriched += candidate
+        enrichGate?.await()
+        enrichError?.let { throw it }
+        return enrichment(candidate)
+    }
 }
 
 class FakeCoverDownloader : com.juandev.otobit.domain.repository.CoverDownloader {

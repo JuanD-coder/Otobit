@@ -55,6 +55,10 @@ data class EditorUiState(
     val selected: MetadataCandidate? = null,
     val checked: Set<MetadataField> = emptySet(),
     val applying: Boolean = false,
+    /** The selected candidate's full details are being fetched. */
+    val enriching: Boolean = false,
+    /** Enrichment failed (offline): the diff shows the search-level data only. */
+    val enrichFailed: Boolean = false,
     val picker: PickerState? = null,
     /** The song has its own cover (overlay) over the file's. */
     val hasCoverOverride: Boolean = false,
@@ -89,6 +93,7 @@ class MetadataEditorViewModel @Inject constructor(
     private var baseCover: String? = null
     private var coverOverride: String? = null
     private var searchJob: Job? = null
+    private var enrichJob: Job? = null
     private var pickerJob: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -188,8 +193,33 @@ class MetadataEditorViewModel @Inject constructor(
         }
     }
 
-    fun select(candidate: MetadataCandidate?) = _state.update { s ->
-        s.copy(selected = candidate, checked = candidate?.let { defaultChecked(candidateDiff(s.form, it)) }.orEmpty())
+    fun select(candidate: MetadataCandidate?) {
+        enrichJob?.cancel()
+        _state.update { s ->
+            s.copy(
+                selected = candidate, checked = candidate?.let { defaultChecked(candidateDiff(s.form, it)) }.orEmpty(),
+                enriching = candidate != null && !candidate.enriched, enrichFailed = false,
+            )
+        }
+        if (candidate == null || candidate.enriched) return
+        enrichJob = viewModelScope.launch {
+            var failed = false
+            val full = try {
+                searchRepository.enrich(candidate)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                failed = true
+                candidate
+            }
+            _state.update { s ->
+                if (s.selected !== candidate) return@update s
+                val had = s.diff.mapTo(hashSetOf()) { it.field }
+                val next = s.copy(selected = full)
+                // Rows the details added start checked; what the user toggled meanwhile stays as it is.
+                next.copy(checked = s.checked + defaultChecked(next.diff).filter { it !in had }, enriching = false, enrichFailed = failed)
+            }
+        }
     }
 
     fun toggleChecked(field: MetadataField) = _state.update { it.copy(checked = toggleChecked(it.checked, it.diff, field)) }
@@ -197,6 +227,10 @@ class MetadataEditorViewModel @Inject constructor(
     /** Applies the checked fields of the selected candidate; [all] applies every unlocked field instead. */
     fun apply(all: Boolean = false, onDone: () -> Unit = {}) {
         val s = _state.value
+        if (s.enriching) { // apply the full details, not the search-level ones
+            viewModelScope.launch { enrichJob?.join(); apply(all, onDone) }
+            return
+        }
         val candidate = s.selected ?: return
         val fields = (if (all) defaultChecked(s.diff) else s.checked) - s.form.locked
         if (fields.isEmpty() || s.applying) return

@@ -1,7 +1,10 @@
 package com.juandev.otobit.data.remote
 
+import com.juandev.otobit.core.metadata.MbMedium
+import com.juandev.otobit.core.metadata.MbMediumTrack
 import com.juandev.otobit.core.metadata.MbRecording
 import com.juandev.otobit.core.metadata.MbRelease
+import com.juandev.otobit.core.metadata.MbReleaseDetail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -52,6 +55,21 @@ class MusicBrainzClient internal constructor(
         val first = search(buildQuery(title, withArtist, durationMs))
         if (first.isNotEmpty() || withArtist == null) return first
         return search(buildQuery(title, null, durationMs))
+    }
+
+    /** The full release with its tracklist, credits, genres and label (one request). */
+    suspend fun release(releaseId: String): MbReleaseDetail {
+        // The "+" separators go out literally: encoded as %2B they would reach the server as one unknown "inc" value.
+        val url = BASE.toHttpUrl().newBuilder().addPathSegment("release").addPathSegment(releaseId)
+            .addEncodedQueryParameter("inc", "recordings+artist-credits+genres+labels+release-groups")
+            .addQueryParameter("fmt", "json")
+            .build()
+        val body = fetch(url.toString())
+        return try {
+            json.decodeFromString(MbReleaseDetailDto.serializer(), body).toModel()
+        } catch (e: SerializationException) {
+            throw IOException("Unexpected MusicBrainz response", e)
+        }
     }
 
     private suspend fun search(query: String): List<MbRecording> {
@@ -139,7 +157,7 @@ private data class MbRecordingDto(
 private data class MbCreditDto(val name: String = "", val joinphrase: String? = null, val artist: MbArtistDto? = null)
 
 @Serializable
-private data class MbArtistDto(val id: String? = null)
+private data class MbArtistDto(val id: String? = null, val genres: List<MbTagDto> = emptyList())
 
 @Serializable
 private data class MbTagDto(val name: String, val count: Int = 0)
@@ -182,3 +200,52 @@ private data class MbReleaseDto(
         secondaryTypes = releaseGroup?.secondaryTypes.orEmpty(),
     )
 }
+
+@Serializable
+private data class MbReleaseDetailDto(
+    val id: String,
+    val date: String? = null,
+    val genres: List<MbTagDto> = emptyList(),
+    @SerialName("artist-credit") val artistCredit: List<MbCreditDto> = emptyList(),
+    // `label` is null on some entries (catalogue number only).
+    @SerialName("label-info") val labelInfo: List<MbLabelInfoDto> = emptyList(),
+    @SerialName("release-group") val releaseGroup: MbDetailGroupDto? = null,
+    val media: List<MbDetailMediumDto> = emptyList(),
+) {
+    fun toModel() = MbReleaseDetail(
+        id = id,
+        date = date?.takeIf { it.isNotBlank() },
+        artist = artistCredit.joinToString("") { it.name + it.joinphrase.orEmpty() }.takeIf { it.isNotBlank() },
+        label = labelInfo.firstNotNullOfOrNull { it.label?.name?.takeIf { n -> n.isNotBlank() } },
+        primaryType = releaseGroup?.primaryType,
+        groupFirstReleaseDate = releaseGroup?.firstReleaseDate?.takeIf { it.isNotBlank() },
+        genres = genres.sortedByDescending { it.count }.map { it.name },
+        groupGenres = releaseGroup?.genres.orEmpty().sortedByDescending { it.count }.map { it.name },
+        artistGenres = artistCredit.firstOrNull()?.artist?.genres.orEmpty().sortedByDescending { it.count }.map { it.name },
+        media = media.mapIndexed { i, m ->
+            MbMedium(m.position ?: (i + 1), m.trackCount ?: m.tracks.size, m.tracks.mapIndexed { j, t -> MbMediumTrack(t.position ?: (j + 1), t.recording?.id) })
+        },
+    )
+}
+
+@Serializable private data class MbLabelInfoDto(val label: MbLabelDto? = null)
+
+@Serializable private data class MbLabelDto(val name: String? = null)
+
+@Serializable
+private data class MbDetailGroupDto(
+    @SerialName("primary-type") val primaryType: String? = null,
+    @SerialName("first-release-date") val firstReleaseDate: String? = null,
+    val genres: List<MbTagDto> = emptyList(),
+)
+
+@Serializable
+private data class MbDetailMediumDto(
+    val position: Int? = null,
+    @SerialName("track-count") val trackCount: Int? = null,
+    val tracks: List<MbDetailTrackDto> = emptyList(),
+)
+
+@Serializable private data class MbDetailTrackDto(val position: Int? = null, val recording: MbRecordingRefDto? = null)
+
+@Serializable private data class MbRecordingRefDto(val id: String? = null)

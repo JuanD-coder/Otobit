@@ -1,6 +1,8 @@
 package com.juandev.otobit.data.remote
 
+import com.juandev.otobit.core.metadata.DzAlbumDetail
 import com.juandev.otobit.core.metadata.DzTrack
+import com.juandev.otobit.core.metadata.DzTrackDetail
 import com.juandev.otobit.domain.model.artistKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,6 +64,18 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
     suspend fun releaseYear(albumId: Long): Int? {
         val date = decode(get("${BASE}album/$albumId"), DzAlbumDto.serializer()).releaseDate
         return date?.take(4)?.toIntOrNull()?.takeIf { it > 0 }
+    }
+
+    /** Disc, position, release date and ISRC of one track. */
+    suspend fun trackDetail(trackId: Long): DzTrackDetail {
+        val t = decode(get("${BASE}track/$trackId"), DzTrackDetailDto.serializer())
+        return DzTrackDetail(t.id, t.diskNumber, t.trackPosition, t.releaseDate, t.isrc)
+    }
+
+    /** Genres, label, type, release date, artist and size of one album. */
+    suspend fun albumDetail(albumId: Long): DzAlbumDetail {
+        val a = decode(get("${BASE}album/$albumId"), DzAlbumDetailDto.serializer())
+        return DzAlbumDetail(a.genres.data.map { it.name }, a.releaseDate, a.label, a.recordType, a.artist?.name, a.nbTracks)
     }
 
     private suspend fun get(url: String) = withContext(Dispatchers.IO) { http.getString(url) }
@@ -130,3 +144,24 @@ private data class DzAlbumRefDto(
 )
 
 @Serializable private data class DzAlbumDto(@SerialName("release_date") val releaseDate: String? = null)
+
+@Serializable
+private data class DzTrackDetailDto(
+    val id: Long = 0,
+    @SerialName("disk_number") val diskNumber: Int? = null,
+    @SerialName("track_position") val trackPosition: Int? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
+    val isrc: String? = null,
+)
+
+@Serializable
+private data class DzAlbumDetailDto(
+    val genres: DzGenrePage = DzGenrePage(),
+    @SerialName("release_date") val releaseDate: String? = null,
+    val label: String? = null,
+    @SerialName("record_type") val recordType: String? = null,
+    val artist: DzNameDto? = null,
+    @SerialName("nb_tracks") val nbTracks: Int? = null,
+)
+
+@Serializable private data class DzGenrePage(val data: List<DzNameDto> = emptyList())

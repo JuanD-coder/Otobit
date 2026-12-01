@@ -22,6 +22,7 @@ fun DzTrack.toCandidate(year: Int? = null) = MetadataCandidate(
     coverUrl = coverBig,
     coverUrlLarge = coverXl ?: coverBig,
     source = "deezer",
+    ids = MetadataIds(deezerTrack = id, deezerAlbum = albumId.takeIf { it != 0L }),
 )
 
 /** Deezer is only asked when MusicBrainz found nothing that clears the match threshold. */

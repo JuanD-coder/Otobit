@@ -13,6 +13,9 @@ data class MetadataIds(
     val release: String? = null,
     val releaseGroup: String? = null,
     val artist: String? = null,
+    /** Deezer ids, used by the enrichment lookup. */
+    val deezerTrack: Long? = null,
+    val deezerAlbum: Long? = null,
 )
 
 /** One possible set of tags for a song, from one source. [score] is 0..100 against the query. */
@@ -25,6 +28,14 @@ data class MetadataCandidate(
     val trackNumber: Int? = null,
     val discNumber: Int? = null,
     val genre: String? = null,
+    /** Extras filled by enrichment. The overlay has no column for them, so they are display-only. */
+    val totalTracks: Int? = null,
+    val totalDiscs: Int? = null,
+    val label: String? = null,
+    /** "Album", "Single", "EP"... */
+    val releaseType: String? = null,
+    /** True once the full release lookup succeeded for this candidate. */
+    val enriched: Boolean = false,
     val durationMs: Long? = null,
     val coverUrl: String? = null,
     val coverUrlLarge: String? = null,
@@ -61,4 +72,38 @@ data class MbRelease(
     val releaseGroupId: String?,
     val primaryType: String?,
     val secondaryTypes: List<String>,
+)
+
+/** MusicBrainz `release/{id}?inc=recordings+artist-credits+genres+labels+release-groups`, flattened. */
+data class MbReleaseDetail(
+    val id: String,
+    val date: String?,
+    /** The release artist credit, joined with its join phrases. */
+    val artist: String?,
+    val label: String?,
+    val primaryType: String?,
+    val groupFirstReleaseDate: String?,
+    /** Genre names, most voted first. */
+    val genres: List<String>,
+    val groupGenres: List<String>,
+    /** The release artist's own genres: the last resort. */
+    val artistGenres: List<String> = emptyList(),
+    val media: List<MbMedium>,
+)
+
+data class MbMedium(val position: Int, val trackCount: Int, val tracks: List<MbMediumTrack>)
+
+data class MbMediumTrack(val position: Int, val recordingId: String?)
+
+/** Deezer `track/{id}`. */
+data class DzTrackDetail(val id: Long, val discNumber: Int?, val trackPosition: Int?, val releaseDate: String?, val isrc: String?)
+
+/** Deezer `album/{id}`. */
+data class DzAlbumDetail(
+    val genres: List<String>,
+    val releaseDate: String?,
+    val label: String?,
+    val recordType: String?,
+    val artist: String?,
+    val trackCount: Int?,
 )

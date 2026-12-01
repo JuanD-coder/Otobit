@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -305,7 +306,17 @@ private fun DiffPanel(
             ArtistAvatar(c.artist, artistImage.takeIf { sameArtist(c.artist, state.form.current.artist) }, 40.dp)
         }
         Spacer(Modifier.height(8.dp))
-        if (rows.isEmpty()) {
+        if (state.enriching) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text(ENRICHING_LABEL, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp))
+            }
+        } else if (state.enrichFailed) {
+            Text(ENRICH_FAILED_NOTE, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+        } else releaseSummary(c)?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+        }
+        if (rows.isEmpty() && !state.enriching) {
             EmptyHint("Nothing to change: this song already matches.")
         } else {
             LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -322,6 +333,16 @@ private fun DiffPanel(
         }
     }
 }
+
+const val ENRICHING_LABEL = "Getting full details…"
+const val ENRICH_FAILED_NOTE = "Couldn't get the full details; showing the basic match."
+
+/** Display-only facts the overlay has no column for: "Album · Label · Disc 1 of 2 · Track 8 of 8". Null when there are none. */
+fun releaseSummary(c: MetadataCandidate): String? = listOfNotNull(
+    c.releaseType, c.label,
+    c.discNumber?.let { d -> c.totalDiscs?.takeIf { it > 1 }?.let { "Disc $d of $it" } },
+    c.trackNumber?.let { t -> c.totalTracks?.let { "Track $t of $it" } },
+).joinToString(" · ").ifEmpty { null }
 
 private fun fieldLabel(f: MetadataField) = when (f) {
     MetadataField.TITLE -> "Title"; MetadataField.ARTIST -> "Artist"; MetadataField.ALBUM -> "Album"

@@ -405,6 +405,79 @@ class MetadataEditorTest {
         assertEquals("恋人と雨雲", v.state.value.form.current.title)
     }
 
+    private val full = candidate.copy(albumArtist = "東京", discNumber = 1, totalTracks = 10, totalDiscs = 1, label = "Lbl", releaseType = "Album", enriched = true)
+
+    @Test
+    fun diffOfAnEnrichedCandidate_listsEveryDifferingField() {
+        val v = vm()
+        v.select(full)
+        val fields = v.state.value.diff.map { it.field }
+        assertEquals(listOf(TITLE, com.juandev.otobit.domain.model.MetadataField.ARTIST, ALBUM, com.juandev.otobit.domain.model.MetadataField.ALBUM_ARTIST, YEAR,
+            com.juandev.otobit.domain.model.MetadataField.TRACK, com.juandev.otobit.domain.model.MetadataField.DISC, GENRE, COVER), fields)
+    }
+
+    @Test
+    fun selecting_showsEnrichingThenTheEnrichedDiff_andNewRowsAreChecked() {
+        search.enrichGate = CompletableDeferred()
+        val v = vm()
+        v.select(candidate)
+        assertTrue(v.state.value.enriching)
+        assertFalse(com.juandev.otobit.domain.model.MetadataField.DISC in v.state.value.diff.map { it.field })
+        v.toggleChecked(GENRE) // a choice made meanwhile survives
+
+        search.enrichment = { full }
+        search.enrichGate!!.complete(Unit)
+
+        assertFalse(v.state.value.enriching); assertFalse(v.state.value.enrichFailed)
+        assertTrue(com.juandev.otobit.domain.model.MetadataField.DISC in v.state.value.diff.map { it.field })
+        assertTrue(com.juandev.otobit.domain.model.MetadataField.DISC in v.state.value.checked)
+        assertFalse(GENRE in v.state.value.checked)
+        assertEquals(listOf(candidate), search.enriched)
+    }
+
+    @Test
+    fun enrichmentFailure_fallsBackToTheSearchDataWithANote() {
+        search.enrichError = IOException("offline")
+        val v = vm()
+        v.select(candidate)
+        assertFalse(v.state.value.enriching)
+        assertTrue(v.state.value.enrichFailed)
+        assertEquals(candidate, v.state.value.selected)
+        assertTrue(GENRE in v.state.value.checked)
+        v.apply(all = true)
+        assertEquals("Rock", metadata.overlays.value.getValue(5).genre)
+    }
+
+    @Test
+    fun applyAll_whileEnriching_waitsAndAppliesTheEnrichedValues() {
+        search.enrichGate = CompletableDeferred()
+        search.enrichment = { full }
+        val v = vm()
+        v.select(candidate)
+
+        v.apply(all = true)
+        assertTrue(metadata.saves.isEmpty())
+
+        search.enrichGate!!.complete(Unit)
+
+        val patch = metadata.saves.first().first
+        assertEquals(1, patch.discNumber)
+        assertEquals("東京", patch.albumArtist)
+        assertFalse(v.state.value.applying)
+    }
+
+    @Test
+    fun goingBack_cancelsTheEnrichment() {
+        search.enrichGate = CompletableDeferred()
+        val v = vm()
+        v.select(candidate)
+        v.select(null)
+        assertFalse(v.state.value.enriching)
+        search.enrichment = { full }
+        search.enrichGate!!.complete(Unit)
+        assertNull(v.state.value.selected)
+    }
+
     private fun kotlinx.coroutines.CoroutineScope.launchCollect(v: MetadataEditorViewModel, into: MutableList<String>) =
         launch { v.messages.collect { into += it } }
 }

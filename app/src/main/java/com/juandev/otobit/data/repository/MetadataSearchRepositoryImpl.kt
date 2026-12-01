@@ -2,6 +2,7 @@ package com.juandev.otobit.data.repository
 
 import com.juandev.otobit.core.metadata.MatchScorer
 import com.juandev.otobit.core.metadata.MetadataCandidate
+import com.juandev.otobit.core.metadata.enrichedWith
 import com.juandev.otobit.core.metadata.mergeFallback
 import com.juandev.otobit.core.metadata.needsFallback
 import com.juandev.otobit.core.metadata.queryFrom
@@ -18,6 +19,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /** MusicBrainz first; Deezer is asked only when nothing from MusicBrainz clears the match threshold. */
@@ -26,6 +28,29 @@ class MetadataSearchRepositoryImpl @Inject constructor(
     private val deezer: DeezerClient,
     private val coverArt: CoverArtChecker,
 ) : MetadataSearchRepository {
+
+    private val enrichedCache = ConcurrentHashMap<String, MetadataCandidate>()
+
+    override suspend fun enrich(candidate: MetadataCandidate): MetadataCandidate {
+        val ids = candidate.ids
+        val key = when {
+            candidate.enriched -> return candidate
+            candidate.source == "deezer" && ids.deezerTrack != null -> "dz:${ids.deezerTrack}"
+            ids.release != null -> "mb:${ids.recording}:${ids.release}"
+            else -> return candidate
+        }
+        enrichedCache[key]?.let { return it }
+        val result = if (key.startsWith("dz:")) {
+            val track = deezer.trackDetail(ids.deezerTrack!!)
+            // The album adds genres, label and type; a failure there keeps what the track gave.
+            val album = ids.deezerAlbum?.let { try { deezer.albumDetail(it) } catch (e: IOException) { null } }
+            candidate.enrichedWith(track, album)
+        } else {
+            candidate.enrichedWith(musicBrainz.release(ids.release!!))
+        }
+        enrichedCache[key] = result
+        return result
+    }
 
     override suspend fun search(title: String, artist: String?, album: String?, durationMs: Long?): List<MetadataCandidate> {
         val query = queryFrom(title, artist, album, durationMs)

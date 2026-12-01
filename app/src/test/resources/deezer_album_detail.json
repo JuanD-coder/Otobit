@@ -1,0 +1,21 @@
+{
+ "id": 63464932,
+ "title": "Lamp Genso",
+ "genre_id": 132,
+ "genres": {
+  "data": [
+   {
+    "id": 132,
+    "name": "Pop"
+   }
+  ]
+ },
+ "label": "In The Garden Records",
+ "nb_tracks": 11,
+ "release_date": "2008-12-03",
+ "record_type": "album",
+ "artist": {
+  "id": 81875,
+  "name": "Lamp"
+ }
+}

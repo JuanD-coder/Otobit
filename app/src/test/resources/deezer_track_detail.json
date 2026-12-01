@@ -1,0 +1,36 @@
+{
+ "id": 499360512,
+ "readable": true,
+ "title": "Yume Utsutsu",
+ "title_short": "Yume Utsutsu",
+ "isrc": "JPG100800130",
+ "link": "https://www.deezer.com/track/499360512",
+ "duration": 315,
+ "track_position": 5,
+ "disk_number": 1,
+ "rank": 505045,
+ "release_date": "2008-12-03",
+ "explicit_lyrics": false,
+ "explicit_content_lyrics": 2,
+ "explicit_content_cover": 2,
+ "bpm": 0,
+ "gain": -11.8,
+ "contributors": [
+  {
+   "id": 81875,
+   "name": "Lamp",
+   "role": "Main"
+  }
+ ],
+ "track_token": "AAAAAWsPTFZrEGWW7Xb6XkmP_x7ADjjxSAvykUt5fFdLWIl9pKMZa2JvAh2y8JY9MoHeZCgJ_cUFeHRanUUuju9p-xc-3AUJcEuCSEgeMLRqN6v4XYWUI5auYETXeR1Oi5tGGJnL1kI6AwFqcB_PsVYmxvTuJxf79qEqHh0hox2V6XcQDo_Jod9Edt99jINCuwKBPdVankZf70-UTSfjWAINjRl4PnMZgdjz_5hC-svmC_hkwTobjA-iq29VShWM823TkwPkHYfK6pSHUMdrcmY4zyHW2SxLuAOyEaERrqzSxsIYAARk9A5TQiz-u_mYla4zI924WAhY_JXNROqXFJ991CjrSpf1_RfLW0qEoqDZ_QvlcVgTPwiaNFFxJ4PC2KA-GCCz6z7n4wcXyCWf_XetMvdBt_Ldg5NGwz4R7D9o2M9YSxv45AE",
+ "artist": {
+  "id": 81875,
+  "name": "Lamp"
+ },
+ "album": {
+  "id": 63464932,
+  "title": "Lamp Genso",
+  "release_date": "2008-12-03"
+ },
+ "type": "track"
+}

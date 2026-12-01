@@ -1,0 +1,223 @@
+{
+ "barcode": "4988023046525",
+ "release-events": [
+  {
+   "area": {
+    "disambiguation": "",
+    "sort-name": "Japan",
+    "id": "2db42837-c832-3c27-b4a3-08198f75693c",
+    "type": null,
+    "name": "Japan",
+    "iso-3166-1-codes": [
+     "JP"
+    ],
+    "type-id": null
+   },
+   "date": "2011-02-09"
+  }
+ ],
+ "disambiguation": "",
+ "genres": [],
+ "date": "2011-02-09",
+ "country": "JP",
+ "artist-credit": [
+  {
+   "name": "Lamp",
+   "artist": {
+    "country": "JP",
+    "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+    "type": "Group",
+    "name": "Lamp",
+    "sort-name": "Lamp",
+    "id": "8bff8d1d-2e87-4b97-9909-2bd3404e92b9",
+    "disambiguation": "Japanese group",
+    "genres": [
+     {
+      "disambiguation": "",
+      "name": "bossa nova",
+      "id": "573a284f-2ae3-4636-af36-10fc1078d295",
+      "count": 5
+     },
+     {
+      "id": "5fef47af-772b-48e2-8e49-855f7d999e81",
+      "count": 4,
+      "disambiguation": "",
+      "name": "city pop"
+     },
+     {
+      "name": "dream pop",
+      "disambiguation": "",
+      "count": 1,
+      "id": "6242615b-5620-465b-b6fb-2e593e90cbad"
+     },
+     {
+      "name": "folk pop",
+      "disambiguation": "",
+      "id": "abb2374f-30e5-4d3e-b417-2caf78ef1f6c",
+      "count": 1
+     },
+     {
+      "id": "f390be72-360b-41bb-a310-6a2e638779d2",
+      "count": 4,
+      "disambiguation": "",
+      "name": "indie pop"
+     },
+     {
+      "count": 5,
+      "id": "c88a8b97-ba4b-4d45-916f-4c4a779ccd89",
+      "name": "jazz pop",
+      "disambiguation": ""
+     },
+     {
+      "count": 4,
+      "id": "9864d280-a987-466f-bac2-ce103721c3e2",
+      "name": "shibuya-kei",
+      "disambiguation": ""
+     },
+     {
+      "disambiguation": "",
+      "name": "sophisti-pop",
+      "id": "d13290c7-581a-4aa7-85ad-450b35261bf8",
+      "count": 2
+     }
+    ]
+   },
+   "joinphrase": ""
+  }
+ ],
+ "packaging": "None",
+ "media": [
+  {
+   "position": 1,
+   "id": "982219a3-b1e3-3801-b5ca-663887bc1d19",
+   "title": "",
+   "format-id": "907a28d9-b3b2-3ef6-89a8-7b18d91d4794",
+   "format": "Digital Media",
+   "tracks": [
+    {
+     "title": "ムード・ロマンティカ",
+     "length": 217600,
+     "id": "06b61baa-76a5-4379-b297-911f617fe442",
+     "position": 7,
+     "recording": {
+      "first-release-date": "2011-02-09",
+      "length": 217600,
+      "id": "e765184d-78df-489d-8f77-9b4d42bbf5af",
+      "title": "ムード・ロマンティカ",
+      "genres": [],
+      "disambiguation": "",
+      "video": false
+     },
+     "artist-credit": [
+      {
+       "name": "Lamp",
+       "artist": {
+        "id": "8bff8d1d-2e87-4b97-9909-2bd3404e92b9",
+        "sort-name": "Lamp",
+        "disambiguation": "Japanese group",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "country": "JP",
+        "type": "Group",
+        "name": "Lamp"
+       },
+       "joinphrase": ""
+      }
+     ],
+     "number": "7"
+    },
+    {
+     "artist-credit": [
+      {
+       "name": "Lamp",
+       "joinphrase": "",
+       "artist": {
+        "name": "Lamp",
+        "type": "Group",
+        "country": "JP",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "disambiguation": "Japanese group",
+        "sort-name": "Lamp",
+        "id": "8bff8d1d-2e87-4b97-9909-2bd3404e92b9"
+       }
+      }
+     ],
+     "recording": {
+      "first-release-date": "2011-02-09",
+      "length": 408790,
+      "id": "57564ecf-1f7e-4b92-ac0a-1503e98cb1e6",
+      "genres": [],
+      "title": "恋人と雨雲",
+      "disambiguation": "",
+      "video": false
+     },
+     "number": "8",
+     "id": "3e1f87eb-d5f2-4d48-b549-815d56ade9fd",
+     "length": 408786,
+     "position": 8,
+     "title": "恋人と雨雲"
+    }
+   ],
+   "track-offset": 0,
+   "track-count": 8
+  }
+ ],
+ "packaging-id": "119eba76-b343-3e02-a292-f0f00644bb9b",
+ "text-representation": {
+  "script": "Jpan",
+  "language": "jpn"
+ },
+ "id": "aa81e8ae-68be-4445-b392-4d31e0ea61ae",
+ "asin": null,
+ "title": "東京ユウトピア通信",
+ "status": "Official",
+ "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+ "label-info": [
+  {
+   "catalog-number": null,
+   "label": {
+    "type-id": null,
+    "name": "P.S.C",
+    "type": null,
+    "label-code": null,
+    "sort-name": "P.S.C",
+    "id": "01d8d1e4-bd55-4b2c-812d-8c15ca5a7b8f",
+    "disambiguation": "",
+    "genres": []
+   }
+  }
+ ],
+ "release-group": {
+  "disambiguation": "",
+  "genres": [],
+  "title": "東京ユウトピア通信",
+  "primary-type": "Album",
+  "id": "eb5d0d83-c5ca-42c6-b896-9d8318bf00fb",
+  "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+  "first-release-date": "2011-02-09",
+  "secondary-type-ids": [],
+  "secondary-types": [],
+  "artist-credit": [
+   {
+    "name": "Lamp",
+    "artist": {
+     "name": "Lamp",
+     "type": "Group",
+     "country": "JP",
+     "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+     "disambiguation": "Japanese group",
+     "sort-name": "Lamp",
+     "id": "8bff8d1d-2e87-4b97-9909-2bd3404e92b9"
+    },
+    "joinphrase": ""
+   }
+  ]
+ },
+ "cover-art-archive": {
+  "artwork": false,
+  "front": false,
+  "count": 0,
+  "back": false,
+  "darkened": false
+ },
+ "quality": "normal"
+}
