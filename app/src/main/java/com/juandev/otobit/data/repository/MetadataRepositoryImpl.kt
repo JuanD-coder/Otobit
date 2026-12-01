@@ -13,6 +13,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -24,21 +26,28 @@ class MetadataRepositoryImpl @Inject constructor(
 
     private val coversDir get() = File(context.filesDir, "covers")
 
+    /** Read-merge-write steps run one at a time, so a manual save and an automatic apply never overwrite each other. */
+    private val writes = Mutex()
+
     override fun observeOverlay(songId: Long): Flow<MetadataOverlay?> = dao.observe(songId).map { it?.toOverlay() }
 
     override suspend fun save(patch: MetadataOverlay, manual: Boolean) {
-        val merged = dao.get(patch.songId)?.toOverlay().merged(patch, manual, System.currentTimeMillis())
-        dao.upsert(merged.toEntity())
+        writes.withLock {
+            val merged = dao.get(patch.songId)?.toOverlay().merged(patch, manual, System.currentTimeMillis())
+            dao.upsert(merged.toEntity())
+        }
     }
 
     override suspend fun reset(songId: Long) {
-        dao.delete(songId)
+        writes.withLock { dao.delete(songId) }
         withContext(Dispatchers.IO) { deleteCovers(coversDir, songId, keep = null) }
     }
 
     override suspend fun setLockedFields(songId: Long, locked: Set<MetadataField>) {
-        val old = dao.get(songId)?.toOverlay() ?: MetadataOverlay(songId)
-        dao.upsert(old.copy(lockedFields = locked, updatedAt = System.currentTimeMillis()).toEntity())
+        writes.withLock {
+            val old = dao.get(songId)?.toOverlay() ?: MetadataOverlay(songId)
+            dao.upsert(old.copy(lockedFields = locked, updatedAt = System.currentTimeMillis()).toEntity())
+        }
     }
 
     override suspend fun setCoverFromFile(songId: Long, image: File) {
