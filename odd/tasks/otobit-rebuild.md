@@ -82,6 +82,43 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | F3-T7 | S2, S18b | delegated (parallel with F3-T8) | done | io.github.kyant0:taglib 1.0.6 (Apache-2.0 wrapper, TagLib LGPL-2.1/MPL-1.1, +~4 MB native), TaglibTagWriter via fd with cache backup/restore, rescan; FILES optional permission row (MANAGE_MEDIA on 31+, ON_DEMAND batch request on 30) in onboarding + Settings; try-write then one createWriteRequest for refused files; editor 'Save to file' + Settings 'Write to files' batch sheet. Tests FileEditAccess/TagWrite/MergeTags/TagWriteViewModel. Emulator: aka.mp3 title written and restored. Finding: with MANAGE_MEDIA on, Android 16 emulator still showed ONE dialog for the first batch (shell-pushed files?) -> check on a real device. Risk items 2 + 5 -> verifier + review |
 | F3-T6 | S2, S18a | delegated | done | Settings 'Spotify (optional)': Connect sheet (3-step how-to, Premium note, Client ID/secret with show/hide), Test & save only on a valid token, Disconnect; SecretCipher/KeystoreCipher AES-256-GCM non-exportable key, ciphertext in a separate DataStore file excluded from backup and device transfer, token in memory (30 s early refresh, 401 refresh once, 429 Retry-After once); Spotify candidates merged with MusicBrainz (MB first on ties), Deezer only below threshold; artist image/link from Spotify first when connected; not connected = zero Spotify requests. Tests 26 JVM (RED by mutation 3/27) + KeystoreCipherTest 5/5 instrumented; emulator: fake credentials -> Invalid credentials, nothing stored. Risk item 2 -> verifier + review pending |
 
+## Pending
+
+Open items after the delivery to main (f9206bb). Origin in brackets.
+
+### Check on a real device
+- P1. Writing tags with "Edit song files" on: the Android 16 emulator still showed one consent dialog on the first write (expected none with MANAGE_MEDIA). [F3-T7, L49, L50]
+- P2. Spotify with real credentials (connect, search results, artist photo/link): only the fake-credentials path was tested. [F3-T6, L50, L51]
+- P3. "Open in Spotify / YouTube Music" from the player now sends the song as an app search; confirm the query arrives (least certain for Spotify). [d5d42a8, L36]
+- P4. Tag writing on Android 11 (one batch request) and on WAV/OGG/FLAC/M4A files. [F3-T7]
+- P5. Gallery picker flows: playlist cover, profile avatar, editor "From gallery". [D1-T8, D1-T9, F3-T5]
+- P6. Predictive back animation of the player and reduced-motion paths. [D2-T3, D2-T4]
+
+### Known limitations
+- P7. After writing tags, MediaStore's year column stays empty although the file has the year (TDRC); the app is unaffected (it reads its overlay). [L50]
+- P8. Floating bar: no real blur of the content behind it (would need a new dependency) and it does not hide on scroll. [D2-T9]
+- P9. Artists grid shows a song cover, not the artist photo. [F3-T4]
+- P10. Direct artist links in the player menu appear only after the artist page was opened once. [F3-T4]
+- P11. Romaji is not shown in the mini player or on the artist line of song rows. [D2-T7]
+- P12. Read but not stored: ISRC, Spotify track link, label, release type, total tracks/discs (display only). [F3-T6, F3-T8]
+- P13. "Latest release" needs year tags; the playlist collage ignores cover overrides. [F3-T4, F3-T1]
+- P14. Kuromoji reads some kanji compounds wrong (e.g. 一人 as "ichi nin"); the dictionary costs ~200 MB PSS when loaded. [F2]
+- P15. Seek thumb may snap back for up to 500 ms after release. [D1-T1]
+- P16. Debug APK ~73 MB (TagLib +~4 MB native); no ABI splits, minify off. [F3-T7]
+
+### Follow-ups from reviews (advisory, not blocking)
+- P17. One overridden song renames its whole album in the album list. [R3-003, L47]
+- P18. Artist/album detail filter the whole library in memory; two overlay subscriptions can emit a mixed state briefly. [R4-001, R3-004, L47]
+- P19. Repository read paths with overlays have no tests. [R3-005, L47]
+- P20. Playlists: stale order while dragging, reorder of a partial list keeps old positions, duplicate seed key in the cover sheet, no size cap on copied cover images. [L31]
+- P21. A process death in the middle of a tag write leaves the backup in cache; it is moved to files/tag-recovery on the next write, with no automatic restore. [F3-T7 fixes, 6aaf54d]
+- P22. Android 11: a very large batch write request could exceed the Binder size limit. [F3-T7 verifier]
+- P23. Ranking: the selected month is lost on process death; the Home section only refreshes the month when its ViewModel is created. [D2-T8]
+- P24. No automated test for the PlayRecorder state machine or CollectionViewModel route parsing. [F1, D1-T6]
+
+### Questions for the user
+- P25. The reference app "yu fok" was not identified; share its exact name or a screenshot. [L32]
+
 ## Log
 
 - **L1 (2026-12-01, user, verbatim):** "listo vamos a armar el plan para este repoductor de nuevo ya que el que tenia se perido, la app tenia la razon para qque funcionara con caniones locales y que puediera completar los metadatos de la canciones descargadas, como portaada, nombre, album, year, artista y perfil de spotify o youtube, estaba mas enfocada para uso personal, que tambien encontrara las letras de las canciones y las sincornizara, mas que todo para las cncienes japonesas con su funcionalidad de alternar entre hiragana y katakana, para eso ya ahii servicios de letras, tambbein conectar o enviar a lla pagina de https://www.letras.com/ para el signfcado de la cancion, sobre las app de referncia tengo al nivel de personalizacion a metrolist, oto music, retro music, etc... mas que todo enfocada a la a las leras japonesas como lo hace metro list [Image #1], tambien usar material desing 3 y las ptracticas recomendada de android en su documenttacion para estos servicions y la arquitectura, si teien ddudas me trevisstas"
@@ -137,3 +174,5 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 - **L49:** F3-T7 independent verifier: no blockers (no MANAGE_EXTERNAL_STORAGE, API gating right, license text accurate; album art unaffected). RDD review of 8ee545b alone via detached worktree, escalated item 2 (+5), consent granted by user, lenses risk/resilience/reliability: APPROVED + acknowledged, lineage review-44127d095fb57c68. Advisory fixes delegated (F3-T7 follow-up): keep the backup when the restore fails (move to filesDir/tag-recovery), keep non-front embedded pictures, detect cover MIME from magic bytes, atomic re-entry guard in TagWriteViewModel, keep "n/total" track/disc, clearer cover-failure message, JVM-testable backup/restore seam. Pending: TagLib credit line in Settings About (after F3-T6, which edits Settings).
 - **L50:** F3-T6 independent verifier: no blockers (AES-256-GCM Keystore, ciphertext-only DataStore file excluded from backup and device transfer, no plaintext/logging, 401/429 retry once, not connected = zero Spotify requests). RDD review of d3339d9 alone via detached worktree, escalated item 2, consent granted by user, lenses risk/resilience/reliability: APPROVED + acknowledged, lineage review-fe621ac2dac4f9fb. Advisory fixes delegated: connect() Keystore/DataStore failures handled, current() treats any decrypt failure as not connected, status NEEDS_RECONNECT, Spotify search concurrent with MusicBrainz + single decrypt + no 429 sleep in interactive search, image host restricted to scdn.co. Emulator smoke of real tag writing on a copy (6aaf54d): title/year written, embedded cover kept, no leftover backup, original untouched; MANAGE_MEDIA on Android 16 emulator still showed one consent dialog; MediaStore year column stayed NULL though TDRC=1999 is in the file (app unaffected, reads the overlay).
 - **L51:** Spotify review advisories fixed: connect() returns STORE_FAILED on any Keystore/DataStore failure with nothing stored ("Couldn't store the credentials securely"); any decrypt failure = not connected (CancellationException rethrown); status Flow NOT_CONNECTED / CONNECTED / NEEDS_RECONNECT ("Reconnect needed" in Settings, markInvalid on rejected token); Spotify search runs concurrently with MusicBrainz, decrypts once, interactive 429 returns no Spotify results without waiting; images only from https *.scdn.co. RED compile-level; behavioral check by mutation (decrypt catch narrowed -> 1 failure). Unit 347/347.
+- **L52 (user, verbatim):** "haz push y marge a main d elo falta y cierra las ramas" -> main fast-forwarded 092007f..f9206bb (61 commits, F0-F3 + D1-D2, linear) and pushed; local branches feat/f0-foundations, feat/f1-player, feat/f2-lyrics, feat/d1-redesign, feat/f3-metadata deleted (merged; none had been pushed).
+- **L53 (user, verbatim):** "sí, júntalo en Pending y súbelo a main ademas haz la lista de lo pendiente" -> open items consolidated in `## Pending` (P1-P25), placed before `## Log` so the growing log stays last.
