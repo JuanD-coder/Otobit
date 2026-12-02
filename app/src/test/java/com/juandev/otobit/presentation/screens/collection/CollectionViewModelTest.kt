@@ -48,7 +48,7 @@ class CollectionViewModelTest {
     private val refreshed = mutableListOf<String>()
     private val profiles = object : ArtistProfileRepository {
         override fun observe(artist: String): Flow<ArtistProfile?> = flowOf(null)
-        override suspend fun refreshIfStale(artist: String) { refreshed += artist }
+        override suspend fun refreshIfStale(artist: String): Boolean { refreshed += artist; return true }
         override suspend fun search(query: String, artistName: String): ArtistSearch { searched += query to artistName; return answer.await() }
         override suspend fun usePicture(artistName: String, choice: ArtistCandidate): Boolean { used += choice.name; return pictureWorks }
     }

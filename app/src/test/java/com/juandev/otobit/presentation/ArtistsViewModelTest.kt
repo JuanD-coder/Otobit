@@ -33,7 +33,7 @@ private class FakeImages : ArtistImageSource {
 
 private class FakeProfiles : ArtistProfileRepository {
     override fun observe(artistName: String): Flow<ArtistProfile?> = flowOf(null)
-    override suspend fun refreshIfStale(artistName: String) = Unit
+    override suspend fun refreshIfStale(artistName: String) = true
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -48,7 +48,7 @@ class ArtistsViewModelTest {
         val images = FakeImages()
         val profiles = FakeProfiles()
         val settings = FakeAppSettingsRepository()
-        fun vm() = ArtistsViewModel(songs, images, com.juandev.otobit.data.repository.ArtistPhotoQueue(songs, profiles, MutableStateFlow(true), kotlinx.coroutines.CoroutineScope(Dispatchers.Main)), settings)
+        fun vm() = ArtistsViewModel(songs, images, com.juandev.otobit.data.repository.ArtistPhotoQueue(songs, profiles, MutableStateFlow(com.juandev.otobit.data.repository.Net.FREE), kotlinx.coroutines.CoroutineScope(Dispatchers.Main), { 0L }) {}, settings)
     }
 
     private fun TestScope.collect(vm: ArtistsViewModel) {

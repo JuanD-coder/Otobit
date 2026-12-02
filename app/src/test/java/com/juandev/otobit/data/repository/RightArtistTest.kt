@@ -266,6 +266,42 @@ class RightArtistTest {
         assertFalse(File(tmp.root, ArtistProfileRepositoryImpl.fileName("aiko") + ".about.json").exists())
     }
 
+    private val wrongLinks = ArtistProfileEntity("aiko", null, "https://wrong", "https://wrong", "mb-wrong", "Q999", 0)
+    private val deezerOnly = com.juandev.otobit.domain.model.ArtistCandidate("aiko", "https://cdn-images.dzcdn.net/264.jpg", listOf("Deezer"))
+
+    @Test fun aChoiceThatNobodyTiesToTheOldArtist_takesTheirLinksAndIntroAway() = runTest {
+        profiles.upsert(wrongLinks)
+        val about = File(tmp.root, ArtistProfileRepositoryImpl.fileName("aiko") + ".about.json").apply { writeText("""{"text":"Wrong","url":"u","language":"en"}""") }
+        val (repo, _) = repo(namesakes, noTracks, *images, noWiki)
+        assertTrue(repo.usePicture("aiko", deezerOnly))
+        val row = profiles.rows.value.getValue("aiko")
+        assertNull(row.spotifyUrl); assertNull(row.youtubeMusicUrl); assertNull(row.mbArtistId); assertNull(row.wikidataId)
+        assertFalse(about.exists())
+        assertEquals("AIKO", repo.image())
+    }
+
+    @Test fun theSameSpotifyArtistKeepsTheLinks() = runTest {
+        profiles.upsert(wrongLinks)
+        val (repo, _) = repo(namesakes, noTracks, *images, noWiki)
+        repo.usePicture("aiko", deezerOnly.copy(spotifyUrl = "https://wrong"))
+        assertEquals("Q999", profiles.rows.value.getValue("aiko").wikidataId)
+    }
+
+    @Test fun afterAChoiceWithoutWikidata_aGuessByNameAddsNothing_butTheUsersSongsDo() = runTest {
+        songs = listOf(song(1, "恋をしたのは"))
+        val (repo, _) = repo(namesakes, noTracks, mbArtist, byMbId, entity("264"), deezerArtist, *images, noWiki)
+        repo.usePicture("aiko", deezerOnly)
+        now += PROFILE_STALE_AFTER_MS * 2
+        repo.refreshIfStale("aiko")
+        val row = profiles.rows.value.getValue("aiko")
+        assertNull(row.wikidataId); assertNull(row.mbArtistId); assertNull(row.spotifyUrl)
+        now += PROFILE_STALE_AFTER_MS * 2
+        overlays.all = listOf(overlay("ja", mb = "mb-aiko"))
+        repo.refreshIfStale("aiko")
+        assertEquals("Q284066", profiles.rows.value.getValue("aiko").wikidataId)
+        assertEquals("AIKO", repo.image())
+    }
+
     @Test fun duringAnOutageAnotherArtistsPictureDoesNotComeIn() = runTest {
         val old = File(tmp.root, "old.jpg").apply { writeText("OLD") }
         profiles.upsert(ArtistProfileEntity("aiko", old.path, null, null, null, "Q1", 0))

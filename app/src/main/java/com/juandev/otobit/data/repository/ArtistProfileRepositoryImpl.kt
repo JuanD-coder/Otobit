@@ -100,10 +100,10 @@ class ArtistProfileRepositoryImpl internal constructor(
             e?.let { ArtistProfile(it.imagePath, it.spotifyUrl, it.youtubeMusicUrl, readAbout(it.artistKey), it.updatedAt) }
         }.flowOn(Dispatchers.IO)
 
-    override suspend fun refreshIfStale(artistName: String) {
-        if (artistName.isBlank() || artistName == UNKNOWN_ARTIST) return
+    override suspend fun refreshIfStale(artistName: String): Boolean {
+        if (artistName.isBlank() || artistName == UNKNOWN_ARTIST) return true
         val key = artistKey(artistName)
-        gates.computeIfAbsent(key) { Mutex() }.withLock {
+        return gates.computeIfAbsent(key) { Mutex() }.withLock {
             val old = dao.observe(key).first()
             val songs = songsOf(artistName)
             val edits = overlays.observeAll().first().associateBy { it.songId }
@@ -111,7 +111,7 @@ class ArtistProfileRepositoryImpl internal constructor(
             // A language or an identity chosen since then may name another artist; a failed lookup still waits its day.
             val news = old != null && now() - old.updatedAt < PROFILE_STALE_AFTER_MS - RETRY_AFTER_MS &&
                 mine.any { (it.language != null || it.mbArtistId != null) && it.updatedAt > old.updatedAt }
-            if (!news && !profileNeedsRefresh(old?.updatedAt, now())) return
+            if (!news && !profileNeedsRefresh(old?.updatedAt, now())) return@withLock true
             var failed = false
             suspend fun <T> attempt(block: suspend () -> T): T? = try {
                 block()
@@ -125,18 +125,20 @@ class ArtistProfileRepositoryImpl internal constructor(
             val named = attempt { deezer.findArtist(artistName, titles) }
             // Without a song that says who it is, the language does: the artist of that country.
             // A stored id may come from another language, so it only counts while there is none, or while nobody can say better.
-            val country = countryOf(language)?.takeIf { named?.proven != true }
+            val picked = old?.takeIf { it.picked }
+            // The user chose somebody no service could name: only the songs and edits say who, never a guess by name.
+            val unnamed = picked != null && picked.wikidataId == null
+            val country = countryOf(language)?.takeIf { named?.proven != true && !unnamed }
             val chosenId = mostCommon(mine.map { it.mbArtistId })
             val ofCountry = country?.takeIf { chosenId == null }?.let { c -> attempt { listOfNotNull(musicBrainz.findArtist(artistName, c)) } }
-            val picked = old?.takeIf { it.picked }
             val mbId = chosenId ?: picked?.mbArtistId ?: ofCountry?.firstOrNull() ?: old?.mbArtistId?.takeIf { language == null || (country != null && ofCountry == null) }
             val wd = attempt { wikidata.find(mbId, named?.id, artistName, language, deezerSure = named?.proven == true) }
-                ?.takeUnless { picked?.wikidataId != null && it.id != picked.wikidataId }
+                ?.takeUnless { picked?.wikidataId != null && it.id != picked.wikidataId || unnamed && !it.exact }
             val known = wd?.takeIf { it.exact }
             val dz = known?.deezerId?.takeIf { named?.proven != true && it != named?.id && it != 0L }?.let { id -> attempt { deezer.artist(id).copy(proven = true) } } ?: named
             // Only when the user connected Spotify; otherwise no Spotify request is made.
             val sp = spotify.credentials()?.let { c ->
-                val byName = attempt { spotify.findArtist(artistName, c) }
+                val byName = if (unnamed) null else attempt { spotify.findArtist(artistName, c) }
                 known?.spotifyId?.takeIf { it != byName?.id }?.let { id -> attempt { spotify.artist(id) } } ?: byName
             }
             val sameAsWikidata = sp != null && sp.id == known?.spotifyId
@@ -170,6 +172,7 @@ class ArtistProfileRepositoryImpl internal constructor(
             // Only now, so a stop in between never leaves the row pointing at a deleted file.
             if (other && !failed && about == null) withContext(Dispatchers.IO) { aboutFile(key).delete() }
             removeOtherImages(key, old, image ?: kept?.imagePath)
+            !failed
         }
     }
 
@@ -210,12 +213,17 @@ class ArtistProfileRepositoryImpl internal constructor(
         return gates.computeIfAbsent(key) { Mutex() }.withLock {
             val old = dao.observe(key).first()
             val image = try { downloadImage(key, choice.imageUrl) } catch (e: IOException) { return@withLock false }
-            val same = old?.wikidataId == null || choice.wikidataId == null || old.wikidataId == choice.wikidataId
+            // Without an id in common it may be somebody else: what was stored could be the mistake being corrected.
+            val same = old != null && (
+                choice.wikidataId != null && choice.wikidataId == old.wikidataId ||
+                    choice.mbArtistId != null && choice.mbArtistId == old.mbArtistId ||
+                    choice.spotifyUrl != null && choice.spotifyUrl == old.spotifyUrl
+                )
             dao.upsert(
                 ArtistProfileEntity(
                     key, image,
                     choice.spotifyUrl ?: old?.spotifyUrl?.takeIf { same }, choice.youtubeMusicUrl ?: old?.youtubeMusicUrl?.takeIf { same },
-                    choice.mbArtistId ?: old?.mbArtistId?.takeIf { same }, choice.wikidataId ?: old?.wikidataId,
+                    choice.mbArtistId ?: old?.mbArtistId?.takeIf { same }, choice.wikidataId ?: old?.wikidataId?.takeIf { same },
                     // The next refresh brings the intro of the artist just chosen.
                     updatedAt = if (same) old?.updatedAt ?: 0 else 0, picked = true,
                 ),

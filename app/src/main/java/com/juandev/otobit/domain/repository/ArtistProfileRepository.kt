@@ -11,9 +11,9 @@ interface ArtistProfileRepository {
 
     /**
      * Fetches image, links and intro when the profile is missing or older than 30 days. Network problems are
-     * absorbed: what was found is kept and the rest is retried after a day. Never throws (except cancellation).
+     * absorbed: what was found is kept and the rest is retried after a day. False when something couldn't be reached.
      */
-    suspend fun refreshIfStale(artistName: String)
+    suspend fun refreshIfStale(artistName: String): Boolean
 
     /** The [names] a refresh may have something new for, in order. Reads the database once, not once per artist. */
     suspend fun stale(names: List<String>): List<String> = names
