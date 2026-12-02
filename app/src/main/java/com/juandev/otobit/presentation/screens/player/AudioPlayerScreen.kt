@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.presentation.ui.theme.SystemBarIcons
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -228,6 +229,7 @@ fun PlayerScreenContent(
             immersive = true,
         )
 
+        if (showLyrics || state.background == PlayerBackground.BLUR) SystemBarIcons(light = true)
         OnArtworkTheme(enabled = showLyrics || state.background == PlayerBackground.BLUR) {
         Crossfade(showLyrics, animationSpec = if (reduced) snap() else tween(260), label = "playerOrLyrics") { lyricsShown ->
             if (lyricsShown) {

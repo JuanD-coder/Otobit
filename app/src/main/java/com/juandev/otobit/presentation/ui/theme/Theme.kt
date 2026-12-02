@@ -1,5 +1,9 @@
 package com.juandev.otobit.presentation.ui.theme
 
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
+import android.app.Activity
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import android.os.Build
@@ -136,12 +140,26 @@ fun OtobitTheme(
         else -> LightColorScheme
     }
 
+    SystemBarIcons(light = appearance.dark)
     MaterialExpressiveTheme(
         colorScheme = animateColorScheme(target, animate = !rememberReducedMotion()),
         motionScheme = MotionScheme.expressive(),
         typography = Typography,
         content = content
     )
+}
+
+/** [light] icons in the system bars while this is shown: they follow the app's theme, which may not be the phone's. */
+@Composable
+fun SystemBarIcons(light: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, light) {
+        val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
+        val before = bars?.isAppearanceLightStatusBars
+        bars?.isAppearanceLightStatusBars = !light
+        bars?.isAppearanceLightNavigationBars = !light
+        onDispose { if (before != null) { bars.isAppearanceLightStatusBars = before; bars.isAppearanceLightNavigationBars = before } }
+    }
 }
 
 /** How long the colors of one cover take to become those of the next, here and in the player backdrop. */
