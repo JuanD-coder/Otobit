@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import androidx.navigation.NavDestination.Companion.hasRoute
 import com.juandev.otobit.presentation.ui.components.ProvideRomaji
 import com.juandev.otobit.presentation.screens.allsongs.LocalFavoriteIds
 import android.os.Bundle
@@ -110,19 +111,16 @@ fun BottomNavScreen() {
     val navController = rememberNavController()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRouteString = navBackStackEntry?.destination?.route
-
-    val currentNavItem = NavItemList.navItemList.find { navItem ->
-        val itemRouteString = navItem.route.toString()
-        itemRouteString == currentRouteString || navItem.route::class.qualifiedName == currentRouteString
-    }
+    // Asked of the destination, never by class name: the release build renames classes.
+    val destination = navBackStackEntry?.destination
+    val currentNavItem = NavItemList.navItemList.find { destination?.hasRoute(it.route::class) == true }
 
     // Activity-scoped: the mini player follows playback on every library screen.
     val playerViewModel: PlayerViewModel = hiltViewModel()
     val favorites by playerViewModel.favoriteIds.collectAsStateWithLifecycle()
     val playerState by playerViewModel.uiStatePlayer.collectAsStateWithLifecycle()
 
-    val showMiniPlayer = noMiniPlayerRoutes.none { currentRouteString?.startsWith(it) == true } &&
+    val showMiniPlayer = noMiniPlayerRoutes.none { destination?.hasRoute(it) == true } &&
         playerState.currentSelectedSong.id != EMPTY_SONG_DATA.id
     val barVisible = currentNavItem != null
     // Kept so the bar can still draw its last tab while it slides out.
@@ -194,4 +192,4 @@ fun BottomNavScreen() {
     }
 }
 
-private val noMiniPlayerRoutes = listOf(PlayerNow::class, Splash::class, Settings::class).mapNotNull { it.qualifiedName }
+private val noMiniPlayerRoutes = listOf(PlayerNow::class, Splash::class, Settings::class)
