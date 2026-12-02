@@ -1,5 +1,13 @@
 package com.juandev.otobit.core.navigation
 
+import com.juandev.otobit.presentation.screens.playlist.MONTHLY_TOP
+import com.juandev.otobit.core.components.LocalLibraryActions
+import com.juandev.otobit.core.components.LibraryTopBar
+import com.juandev.otobit.core.components.LibraryActions
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -93,9 +101,13 @@ fun NavigationWrapper(
         }
     }
 
-    // The Home search pill grows into the Search field (bounds shared across the NavHost). The mini player lives
+    // The search pill of every tab grows into the Search field (bounds shared across the NavHost). The mini player lives
     // outside the NavHost and is not involved.
+    val actions = remember(navController) {
+        LibraryActions(onSearch = { navController.navigate(Search) { launchSingleTop = true } }, onSettings = { navController.navigate(Settings) { launchSingleTop = true } })
+    }
     ProvideRomaji {
+    CompositionLocalProvider(LocalLibraryActions provides actions) {
     SharedTransitionLayout(modifier) {
     val searchBounds: @Composable (androidx.compose.animation.AnimatedVisibilityScope) -> Modifier = { scope ->
         Modifier.sharedBounds(
@@ -105,6 +117,12 @@ fun NavigationWrapper(
             resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds,
             clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(28.dp)),
         )
+    }
+    val tab: @Composable (androidx.compose.animation.AnimatedVisibilityScope, @Composable () -> Unit) -> Unit = { scope, screen ->
+        Column {
+            LibraryTopBar(searchBounds(scope))
+            Box(Modifier.weight(1f)) { screen() }
+        }
     }
     NavHost(
         navController = navController,
@@ -123,37 +141,34 @@ fun NavigationWrapper(
             }
         }
         composable<Home> {
-            HomeScreen(
-                onOpenSettings = { navController.navigate(Settings) },
-                onOpenSearch = { navController.navigate(Search) },
-                searchPillModifier = searchBounds(this@composable),
-                onAlbumClick = openAlbum,
-                onOpenAlbums = { navController.navigate(Albums) },
-                onOpenCollection = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
-                onOpenMonthlyTop = { navController.navigate(MonthlyTop) },
-            )
+            tab(this) {
+                HomeScreen(
+                    onOpenSettings = actions.onSettings,
+                    onAlbumClick = openAlbum,
+                    onOpenAlbums = { navController.navigate(Albums) },
+                    onOpenCollection = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
+                    onOpenMonthlyTop = { navController.navigate(MonthlyTop) },
+                )
+            }
         }
         composable<MonthlyTop> { RankingScreen(onBack = { navController.popBackStack() }) }
-        composable<Albums> { AlbumsScreen(onAlbumClick = openAlbum) }
+        composable<Albums> { tab(this) { AlbumsScreen(onAlbumClick = openAlbum) } }
         composable<Search> {
             SearchScreen(
                 onEditInfo = openEditor,
                 onBack = { navController.popBackStack() },
                 onAlbumClick = openAlbum,
                 onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) },
+                onPlaylistClick = { navController.navigate(PlaylistDetail(it)) },
+                onCollectionClick = { kind, title -> if (kind == MONTHLY_TOP) navController.navigate(MonthlyTop) else navController.navigate(SongCollection(kind, kind, title)) },
                 sharedModifier = searchBounds(this@composable),
             )
         }
         composable<AllSongs> {
-            AllSongsScreen(
-                onEditInfo = openEditor,
-                onSongClicked = { songId ->
-                    navController.navigate(PlayerNow)
-                }
-            )
+            tab(this) { AllSongsScreen(onEditInfo = openEditor, onSongClicked = { navController.navigate(PlayerNow) }) }
         }
         composable<Artists> {
-            ArtistsScreen(onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) })
+            tab(this) { ArtistsScreen(onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) }) }
         }
         composable<SongCollection> {
             CollectionScreen(
@@ -164,11 +179,13 @@ fun NavigationWrapper(
             )
         }
         composable<PlayList> {
-            PlaylistsScreen(
-                onPlaylistClick = { playlist -> navController.navigate(PlaylistDetail(playlist.id)) },
-                onCollectionClick = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
-                onMonthlyTopClick = { navController.navigate(MonthlyTop) },
-            )
+            tab(this) {
+                PlaylistsScreen(
+                    onPlaylistClick = { playlist -> navController.navigate(PlaylistDetail(playlist.id)) },
+                    onCollectionClick = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
+                    onMonthlyTopClick = { navController.navigate(MonthlyTop) },
+                )
+            }
         }
         composable<PlaylistDetail> { PlaylistDetailScreen(onBack = { navController.popBackStack() }, onEditInfo = openEditor) }
         composable<PlayerNow>(
@@ -195,6 +212,7 @@ fun NavigationWrapper(
             enterTransition = { if (reduced) EnterTransition.None else slideInHorizontally(slideIn) { it / 10 } + fadeIn(fadeInSpec) },
             popExitTransition = { if (reduced) ExitTransition.None else slideOutHorizontally(slideOut) { it / 10 } + fadeOut(fadeOutSpec) },
         ) { MetadataEditorScreen(onBack = { navController.popBackStack() }, onOpenSettings = { navController.navigate(Settings) }) }
+    }
     }
     }
     }

@@ -2,16 +2,32 @@ package com.juandev.otobit.presentation.screens.search
 
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.Artist
+import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.presentation.screens.playlist.AutoPlaylist
+import com.juandev.otobit.presentation.screens.playlist.autoPlaylists
 import java.text.Normalizer
 
 data class SearchResults(
     val songs: List<SongData> = emptyList(),
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
+    val playlists: List<Playlist> = emptyList(),
+    val autoPlaylists: List<AutoPlaylist> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = songs.isEmpty() && albums.isEmpty() && artists.isEmpty()
+    val isEmpty: Boolean get() = songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty() && autoPlaylists.isEmpty()
+
+    /** Only what [filter] shows. */
+    fun only(filter: SearchFilter): SearchResults = when (filter) {
+        SearchFilter.ALL -> this
+        SearchFilter.SONGS -> SearchResults(songs = songs)
+        SearchFilter.ARTISTS -> SearchResults(artists = artists)
+        SearchFilter.ALBUMS -> SearchResults(albums = albums)
+        SearchFilter.PLAYLISTS -> SearchResults(playlists = playlists, autoPlaylists = autoPlaylists)
+    }
 }
+
+enum class SearchFilter(val label: String) { ALL("All"), SONGS("Songs"), ARTISTS("Artists"), ALBUMS("Albums"), PLAYLISTS("Playlists") }
 
 private val COMBINING_MARKS = Regex("\\p{Mn}+")
 
@@ -20,7 +36,7 @@ fun normalizeForSearch(text: String): String =
     COMBINING_MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
 
 /**
- * Substring match over title/artist/album (songs), title/artist (albums) and name (artists); blank query matches nothing.
+ * Substring match over title/artist/album (songs), title/artist (albums) and name (artists, playlists); blank query matches nothing.
  * [romaji] gives a name's romaji, which also matches (spaces ignored, so "koibitoto" finds "Koibito to Amagumo").
  */
 fun searchLibrary(
@@ -28,6 +44,7 @@ fun searchLibrary(
     songs: List<SongData>,
     albums: List<Album>,
     artists: List<Artist>,
+    playlists: List<Playlist> = emptyList(),
     romaji: (String) -> String? = { null },
 ): SearchResults {
     val q = normalizeForSearch(query.trim())
@@ -40,5 +57,7 @@ fun searchLibrary(
         songs = songs.filter { hit(it.title, it.artist, it.album) },
         albums = albums.filter { hit(it.title, it.artist) },
         artists = artists.filter { hit(it.name) },
+        playlists = playlists.filter { hit(it.name) },
+        autoPlaylists = autoPlaylists.filter { hit(it.title) },
     )
 }

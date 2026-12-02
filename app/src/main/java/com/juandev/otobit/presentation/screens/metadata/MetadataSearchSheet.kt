@@ -1,5 +1,8 @@
 package com.juandev.otobit.presentation.screens.metadata
 
+import com.juandev.otobit.presentation.ui.components.SearchingView
+import com.juandev.otobit.presentation.ui.components.StateView
+import com.juandev.otobit.presentation.ui.components.StateKind
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -136,17 +139,16 @@ fun MetadataSearchSheet(
                 label = "searchPanel",
             ) { panel ->
                 when (panel) {
-                    Panel.IDLE -> EmptyHint("Search MusicBrainz for this song's title, artist, album, year and cover.")
+                    Panel.IDLE -> StateView("Find this song's info", detail = "Title, artist, album, year and cover, from several services.", kind = StateKind.SEARCH)
                     Panel.SEARCHING -> ShimmerList()
                     Panel.RESULTS -> Results(state, artistImage, onSelect)
-                    Panel.EMPTY -> EmptyHint("No matches. Try a shorter title or fix the spelling above, then search again, or recognize the song by its audio.")
+                    Panel.EMPTY -> StateView("No matches", detail = "Try a shorter title or fix the spelling above, then search again, or recognize the song by its audio.")
                     Panel.LISTENING -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-                        CircularProgressIndicator()
-                        Text(LISTENING_LABEL, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
+                        SearchingView(LISTENING_LABEL)
                         TextButton(onClick = onCancelRecognition) { Text("Cancel") }
                     }
                     Panel.RECOGNITION -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-                        EmptyHint(recognitionMessage(state.recognition))
+                        EmptyHint(recognitionMessage(state.recognition), kind = if (state.recognition == RecognitionState.NotFound) StateKind.EMPTY else StateKind.ERROR)
                         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (state.recognition == RecognitionState.NoKey || state.recognition == RecognitionState.InvalidKey) {
                                 onOpenSettings?.let { FilledTonalButton(onClick = it) { Text("Open Settings") } }
@@ -157,8 +159,7 @@ fun MetadataSearchSheet(
                         }
                     }
                     Panel.OFFLINE -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-                        EmptyHint("Couldn't reach MusicBrainz. Check your connection.")
-                        FilledTonalButton(onClick = onSearch, modifier = Modifier.padding(top = 12.dp)) { Text("Retry") }
+                        StateView("Couldn't reach the services", detail = "Check your connection.", kind = StateKind.OFFLINE, actionLabel = "Retry", onAction = onSearch)
                     }
                     Panel.DIFF -> DiffPanel(state, artistImage, onSelect, onToggle, onApply)
                 }

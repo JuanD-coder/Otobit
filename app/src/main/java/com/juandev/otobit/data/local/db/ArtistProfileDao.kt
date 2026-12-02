@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -17,6 +18,8 @@ data class ArtistProfileEntity(
     val mbArtistId: String?,
     val wikidataId: String?,
     val updatedAt: Long,
+    /** The user chose the picture: a refresh never replaces it. */
+    @ColumnInfo(defaultValue = "0") val picked: Boolean = false,
 )
 
 @Dao

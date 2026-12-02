@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.core.names.NameReadings
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.player.MusicPlayer
+import com.juandev.otobit.domain.repository.PlaylistRepository
 import com.juandev.otobit.domain.repository.SongRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,14 +20,21 @@ import javax.inject.Inject
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     songRepository: SongRepository,
+    playlistRepository: PlaylistRepository,
     private val player: MusicPlayer,
     names: NameReadings,
 ) : ViewModel() {
     val query = MutableStateFlow("")
+    val filter = MutableStateFlow(SearchFilter.ALL)
 
-    val results: StateFlow<SearchResults> = combine(
-        query, songRepository.observeSongs(), songRepository.observeAlbums(), songRepository.observeArtists(), names.romaji,
-    ) { q, songs, albums, artists, romaji -> searchLibrary(q, songs, albums, artists, romaji::get) }
+    private val library = combine(
+        songRepository.observeSongs(), songRepository.observeAlbums(), songRepository.observeArtists(), playlistRepository.observePlaylists(),
+    ) { songs, albums, artists, playlists -> SearchResults(songs, albums, artists, playlists) }
+
+    val results: StateFlow<SearchResults> = combine(query, library, names.romaji) { q, all, romaji ->
+        searchLibrary(q, all.songs, all.albums, all.artists, all.playlists, romaji::get)
+    }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
 
     /** Plays [songId] inside the current results. */

@@ -1,5 +1,12 @@
 package com.juandev.otobit.presentation.screens.artists
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.foundation.layout.Row
+import com.juandev.otobit.R
+import com.juandev.otobit.presentation.ui.components.StateView
 import com.juandev.otobit.core.components.LocalBottomChromePadding
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.runtime.setValue
@@ -42,12 +49,14 @@ import com.juandev.otobit.presentation.ui.components.bounceClickable
 import com.juandev.otobit.presentation.ui.components.toShape
 
 /** Artists as a list or a grid of 2 to 4 columns; pictures use the shape picked in Settings. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArtistsScreen(
     onArtistClick: (String) -> Unit,
     viewModel: ArtistsViewModel = hiltViewModel(),
 ) {
     val artists by viewModel.artists.collectAsStateWithLifecycle()
+    val photos by viewModel.photoProgress.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
     val shape = viewModel.shape.collectAsStateWithLifecycle().value.toShape()
     val merge = hiltViewModel<ArtistMergeViewModel>()
@@ -73,6 +82,18 @@ fun ArtistsScreen(
                     FilledTonalButton(onClick = { merging = true }) { Text(if (duplicates > 0) "Merge $duplicates" else "Last merge") }
                 }
             }
+        }
+        if (photos.running) {
+            item(key = "photos", span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.animateItem().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    if (photos.waitsFor != null) Icon(painterResource(R.drawable.ic_chunky_offline), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    else LoadingIndicator(Modifier.size(24.dp))
+                    Text(photos.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (artists.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { StateView("No artists yet", detail = "Add some music to your device.", icon = R.drawable.ic_chunky_artists) }
         }
         items(artists, key = { it.artist.name }) { (artist, picture) ->
             if (layout.list) {

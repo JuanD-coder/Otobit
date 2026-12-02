@@ -1,5 +1,17 @@
 package com.juandev.otobit.presentation.screens.settings
 
+import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
+import com.juandev.otobit.core.permissions.PermissionStatus
+import androidx.compose.ui.draw.rotate
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -22,13 +34,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -98,16 +108,48 @@ fun SettingsScreen(
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
 
+    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    val reduced = rememberReducedMotion()
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    BackHandler(enabled = page != null) { page = null }
+    val toReview = AppPermission.entries.count { permissions[it] == PermissionStatus.REQUESTABLE || permissions[it] == PermissionStatus.PERMANENTLY_DENIED }
+    val summaries = mapOf(
+        SettingsPage.APPEARANCE to "${settings.themeMode.label} · ${settings.colorSource.label} · ${settings.playerBackground.label}",
+        SettingsPage.LYRICS to "${readingMode.label} · ${lyricsAnimation.label}",
+        SettingsPage.PERMISSIONS to if (toReview == 0) "All set" else "$toReview to review",
+        SettingsPage.SERVICES to "Spotify: ${spotifyStatus(spotifyStatus, spotifyAttempt).lowercase()} · AcoustID: ${audioKeyStatus(audioKeySet).lowercase()}",
+        SettingsPage.FILES to "Write edited info into the music",
+        SettingsPage.ABOUT to "Version $version",
+    )
+
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        // Deeper pages come from the right, the list of pages from the left.
+        AnimatedContent(
+            page,
+            transitionSpec = {
+                val side = if (targetState == null) -1 else 1
+                if (reduced) EnterTransition.None togetherWith ExitTransition.None
+                else (fadeIn() + slideInHorizontally { side * it / 6 }) togetherWith (fadeOut() + slideOutHorizontally { -side * it / 6 })
+            },
+            label = "settingsPage",
+        ) { shown ->
+        Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                ChunkyIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                ChunkyIconButton(onClick = { if (shown == null) onBack() else page = null }) { Icon(painterResource(R.drawable.ic_chunky_back), contentDescription = "Back") }
+                Text(shown?.title ?: "Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            }
+            // The previews stay in sight while the choices scroll under them.
+            when (shown) {
+                SettingsPage.APPEARANCE -> AppearancePreview(settings, nowPlaying, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                SettingsPage.LYRICS -> LyricsPreview(readingMode, lyricsAnimation, nowPlaying, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                else -> Unit
             }
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = LocalBottomChromePadding.current),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
+            when (shown) {
+            null -> {
                 Section("Profile") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         ProfileAvatar(
@@ -127,7 +169,14 @@ fun SettingsScreen(
                         if (profile.avatarPath != null) Pill("Remove", Modifier.weight(1f), selected = false, onClick = viewModel::removeAvatar)
                     }
                 }
-                Section("Appearance") {
+                Section("Everything else") {
+                    SettingsPage.entries.forEach { target ->
+                        PageRow(target, summaries.getValue(target)) { page = target }
+                    }
+                }
+            }
+            SettingsPage.APPEARANCE -> {
+                Section("Colors") {
                     ChoiceSetting(R.drawable.ic_chunky_sleep, "Theme", ThemeMode.entries, settings.themeMode, { it.label }) { mode ->
                         viewModel.update { it.copy(themeMode = mode) }
                     }
@@ -139,16 +188,24 @@ fun SettingsScreen(
                             viewModel.update { it.copy(colorStyle = style) }
                         }
                     }
+                }
+                Section("Player") {
                     ChoiceSetting(R.drawable.ic_chunky_playlists, "Player background", PlayerBackground.entries, settings.playerBackground, { it.label }) { background ->
                         viewModel.update { it.copy(playerBackground = background) }
                     }
+                }
+                Section("Artists") {
                     ArtistShapeSetting(settings.artistShape) { shape -> viewModel.update { it.copy(artistShape = shape) } }
                 }
-                Section("Lyrics") {
+            }
+            SettingsPage.LYRICS -> {
+                Section("How they look") {
                     ChoiceSetting(R.drawable.ic_chunky_reading, "Reading mode", ReadingMode.entries, readingMode, { it.label }, onSelect = viewModel::setReadingMode)
                     ChoiceSetting(R.drawable.ic_chunky_lyrics, "Animation", LyricsAnimation.entries, lyricsAnimation, { it.label }, onSelect = viewModel::setLyricsAnimation)
                 }
-                Section("Permissions") {
+            }
+            SettingsPage.PERMISSIONS -> {
+                Section("What Otobit may use") {
                     AppPermission.entries.forEach { permission ->
                         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconBubble(permission.icon())
@@ -167,6 +224,8 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+            SettingsPage.SERVICES -> {
                 Section("Spotify (optional)") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconBubble(R.drawable.ic_chunky_globe)
@@ -198,7 +257,9 @@ fun SettingsScreen(
                         if (audioKeySet) Pill("Remove key", Modifier.weight(1f), selected = false) { viewModel.setAudioKey(null) }
                     }
                 }
-                Section("Song files") {
+            }
+            SettingsPage.FILES -> {
+                Section("Edited info") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconBubble(R.drawable.ic_chunky_edit)
                         Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -210,7 +271,9 @@ fun SettingsScreen(
                         Pill("Write to files", Modifier.weight(1f), selected = true, onClick = tagWriter::saveAllEdited)
                     }
                 }
-                Section("About") {
+            }
+            SettingsPage.ABOUT -> {
+                Section("Otobit") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconBubble(R.drawable.ic_chunky_songs)
                         Column(Modifier.padding(start = 16.dp)) {
@@ -223,6 +286,9 @@ fun SettingsScreen(
                     }
                 }
             }
+            }
+            }
+        }
         }
         OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
         OtobitMessageHost(tagWriter.messages, Modifier.align(Alignment.BottomCenter))
@@ -232,6 +298,25 @@ fun SettingsScreen(
     if (spotifySheet) SpotifySheet(spotifyAttempt, viewModel::connectSpotify) { spotifySheet = false }
     if (audioKeyDialog) AudioKeyDialog(onSave = { viewModel.setAudioKey(it); audioKeyDialog = false }, onDismiss = { audioKeyDialog = false })
     if (editingName) NameDialog(profile.name, onSave = { viewModel.setName(it); editingName = false }, onDismiss = { editingName = false })
+}
+
+/** The pages of the settings; the list of them comes first. */
+private enum class SettingsPage(val title: String, @DrawableRes val icon: Int) {
+    APPEARANCE("Appearance", R.drawable.ic_chunky_palette), LYRICS("Lyrics", R.drawable.ic_chunky_lyrics),
+    PERMISSIONS("Permissions", R.drawable.ic_chunky_shield), SERVICES("Services", R.drawable.ic_chunky_services),
+    FILES("Song files", R.drawable.ic_chunky_folder), ABOUT("About", R.drawable.ic_chunky_info),
+}
+
+@Composable
+private fun PageRow(page: SettingsPage, summary: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().bounceClickable(onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBubble(page.icon)
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            Text(page.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(painterResource(R.drawable.ic_chunky_back), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp).rotate(180f))
+    }
 }
 
 /** A titled group: a primary-colored label over a rounded card. */
@@ -274,7 +359,7 @@ private fun <T> ChoiceSetting(@DrawableRes icon: Int, title: String, options: Li
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp))
         }
         // Many options don't fit in one row: they scroll at their own width.
-        val fits = options.size <= 4
+        val fits = options.sumOf { label(it).length } <= 22
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth().then(if (fits) Modifier else Modifier.horizontalScroll(rememberScrollState())),

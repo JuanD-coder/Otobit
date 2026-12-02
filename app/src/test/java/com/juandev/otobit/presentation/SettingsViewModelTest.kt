@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.domain.player.QueueItem
+import com.juandev.otobit.domain.player.PlaybackState
 import kotlinx.coroutines.launch
 import com.juandev.otobit.domain.model.ThemeMode
 import com.juandev.otobit.presentation.screens.settings.SettingsViewModel
@@ -23,7 +25,16 @@ class SettingsViewModelTest {
     private val repo = FakeAppSettingsRepository()
     private val spotify = FakeSpotifyCredentials()
     private val recognizer = FakeAudioRecognizer()
-    private fun vm() = SettingsViewModel(repo, spotify, recognizer)
+    private val player = FakeMusicPlayer()
+    private fun vm() = SettingsViewModel(repo, spotify, recognizer, player)
+
+    @Test fun thePreviewShowsThePlayingSong() = runTest(UnconfinedTestDispatcher()) {
+        val vm = vm()
+        backgroundScope.launch { vm.nowPlaying.collect {} }
+        assertEquals(null, vm.nowPlaying.value)
+        player.state.value = PlaybackState(queue = listOf(QueueItem(0, 1, "a", "", null), QueueItem(1, 2, "b", "", null)), currentIndex = 1)
+        assertEquals("b", vm.nowPlaying.value?.title)
+    }
 
     @Test fun profileUpdates_reachTheRepository() {
         val vm = vm()

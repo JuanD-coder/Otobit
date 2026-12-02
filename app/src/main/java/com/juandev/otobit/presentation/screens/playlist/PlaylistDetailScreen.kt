@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.playlist
 
+import com.juandev.otobit.core.components.LibraryActionButtons
 import androidx.compose.foundation.layout.PaddingValues
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -107,6 +108,7 @@ fun PlaylistDetailScreen(
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                     },
                     actions = {
+                        LibraryActionButtons()
                         Box {
                             IconButton(onClick = { menu = true }) {
                                 Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "More options")

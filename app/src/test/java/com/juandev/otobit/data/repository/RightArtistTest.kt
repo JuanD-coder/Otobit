@@ -173,6 +173,177 @@ class RightArtistTest {
         assertEquals("OLD", repo.image())
     }
 
+    @Test fun anOutageDoesNotSwapTheRightArtistForAGuess() = runTest {
+        songs = listOf(song(1, "恋をしたのは"))
+        repo(namesakes, noTracks, mbArtist, byMbId, entity("264"), deezerArtist, *images, noWiki).first.refreshIfStale("aiko")
+        now += PROFILE_STALE_AFTER_MS * 2
+        val (down, _) = repo(namesakes, noTracks, "musicbrainz.org" to (503 to ""), *images, noWiki)
+        down.refreshIfStale("aiko")
+        assertEquals("AIKO", down.image())
+        assertEquals("mb-aiko", profiles.rows.value.getValue("aiko").mbArtistId)
+    }
+
+    @Test fun aWikidataHitThroughAGuessedDeezerArtistTakesNothingAway() = runTest {
+        songs = listOf(song(1, "Creep"))
+        val old = File(tmp.root, "old.jpg").apply { writeText("OLD") }
+        profiles.upsert(ArtistProfileEntity("aiko", old.path, "https://mine", null, null, "Q1", 0))
+        val about = File(tmp.root, ArtistProfileRepositoryImpl.fileName("aiko") + ".about.json").apply { writeText("""{"text":"Mine","url":"u","language":"en"}""") }
+        now = PROFILE_STALE_AFTER_MS * 2
+        val (repo, _) = repo(namesakes, noTracks, "P2722%3D241" to (200 to """{"query":{"search":[{"title":"Q284066"}]}}"""), entity("241"), *images, noWiki)
+        repo.refreshIfStale("aiko")
+        assertTrue(about.exists())
+    }
+
+    @Test fun oneFailedTitleSearchKeepsTheOthers() = runTest {
+        songs = listOf(song(1, "broken"), song(2, "koi wo shita no wa"))
+        val (repo, _) = repo(namesakes, "broken" to (500 to ""), tracks(hers), *images, noWiki)
+        repo.refreshIfStale("aiko")
+        assertEquals("AIKO", repo.image())
+    }
+
+    /** Her picture is stored and proven; a month later Deezer answers [later]: hers stays, and it is asked again in a day. */
+    private suspend fun keepsHers(vararg later: Pair<String, Pair<Int, String>>) {
+        repo(namesakes, tracks(hers), *images, noWiki).first.refreshIfStale("aiko")
+        now += PROFILE_STALE_AFTER_MS * 2
+        val (down, _) = repo(*later, *images, noWiki)
+        down.refreshIfStale("aiko")
+        assertEquals("AIKO", down.image())
+        now += PROFILE_STALE_AFTER_MS / 10
+        val (back, web) = repo(namesakes, tracks(hers), *images, noWiki)
+        back.refreshIfStale("aiko")
+        assertTrue(web.requests.isNotEmpty())
+        assertEquals("AIKO", back.image())
+    }
+
+    @Test fun failedTitleSearchesDoNotSwapTheRightArtistForTheMostPopular() = runTest {
+        keepsHers(namesakes, "api.deezer.com/search?" to (500 to ""))
+    }
+
+    @Test fun aFailedLookupOfTheProvenSingerDoesNotSwapHerForTheMostPopular() = runTest {
+        val others = "search/artist" to (200 to """{"data":[${artist(241, "Aiko", 60)},${artist(242, "AIKO", 40)}]}""")
+        keepsHers(others, tracks(hers), "api.deezer.com/artist/264" to (500 to ""))
+    }
+
+    private fun named(q: String, name: String, deezer: String) = "wbgetentities" to (200 to """{"entities":{"$q":{"id":"$q","labels":{"en":{"value":"$name"}},"claims":{
+        "P434":[{"mainsnak":{"datavalue":{"value":"mb-aiko"}},"rank":"normal"}],
+        "P2722":[{"mainsnak":{"datavalue":{"value":"$deezer"}},"rank":"normal"}]},"sitelinks":{}}}}""")
+
+    @Test fun theManualSearchCountsTheVotesOfEveryService() = runTest {
+        songs = listOf(song(1, "koi wo shita no wa"), song(2, "恋をしたのは"), song(3, "カブトムシ"))
+        val (repo, _) = repo(namesakes, tracks(hers), mbArtist, "wbsearchentities" to (200 to """{"search":[{"id":"Q284066"}]}"""), named("Q284066", "aiko", "264"))
+        val result = repo.search("aiko", "aiko")
+        assertEquals(listOf("https://cdn-images.dzcdn.net/264.jpg", "https://cdn-images.dzcdn.net/241.jpg", "https://cdn-images.dzcdn.net/38.jpg"), result.candidates.map { it.imageUrl })
+        assertEquals(listOf("Your songs", "Deezer", "Wikidata", "MusicBrainz"), result.candidates.first().voters)
+        assertEquals(listOf("Deezer"), result.candidates.last().voters)
+        assertTrue(result.failed.isEmpty()); assertFalse(result.offline)
+    }
+
+    @Test fun oneServiceDownStillAnswers_allDownIsOffline() = runTest {
+        val (some, _) = repo(namesakes, noTracks, "wikidata.org" to (500 to ""))
+        val result = some.search("aiko", "aiko")
+        assertEquals(listOf("Wikidata"), result.failed)
+        assertEquals(3, result.candidates.size); assertFalse(result.offline)
+        val (none, _) = repo("api.deezer.com" to (500 to ""), "wikidata.org" to (500 to ""), "musicbrainz.org" to (500 to ""))
+        songs = listOf(song(1, "恋をしたのは"))
+        assertTrue(none.search("aiko", "aiko").offline)
+    }
+
+    @Test fun allDownIsOffline_alsoWithoutALanguage() = runTest {
+        val (none, _) = repo("api.deezer.com" to (500 to ""), "wikidata.org" to (500 to ""), "musicbrainz.org" to (500 to ""))
+        assertTrue(none.search("aiko", "aiko").offline)
+    }
+
+    @Test fun theChosenArtistsLinksStayToo() = runTest {
+        songs = listOf(song(1, "恋をしたのは"))
+        val (repo, _) = repo(namesakes, noTracks, mbArtist, byMbId, entity("264"), deezerArtist, *images, noWiki)
+        val choice = com.juandev.otobit.domain.model.ArtistCandidate("aiko", "https://cdn-images.dzcdn.net/241.jpg", listOf("Deezer"), spotifyUrl = "https://hers", wikidataId = "Q1")
+        assertTrue(repo.usePicture("aiko", choice))
+        now += PROFILE_STALE_AFTER_MS * 2
+        repo.refreshIfStale("aiko")
+        val row = profiles.rows.value.getValue("aiko")
+        assertEquals("https://hers", row.spotifyUrl)
+        assertEquals("Q1", row.wikidataId)
+        assertFalse(File(tmp.root, ArtistProfileRepositoryImpl.fileName("aiko") + ".about.json").exists())
+    }
+
+    private val wrongLinks = ArtistProfileEntity("aiko", null, "https://wrong", "https://wrong", "mb-wrong", "Q999", 0)
+    private val deezerOnly = com.juandev.otobit.domain.model.ArtistCandidate("aiko", "https://cdn-images.dzcdn.net/264.jpg", listOf("Deezer"))
+
+    @Test fun aChoiceThatNobodyTiesToTheOldArtist_takesTheirLinksAndIntroAway() = runTest {
+        profiles.upsert(wrongLinks)
+        val about = File(tmp.root, ArtistProfileRepositoryImpl.fileName("aiko") + ".about.json").apply { writeText("""{"text":"Wrong","url":"u","language":"en"}""") }
+        val (repo, _) = repo(namesakes, noTracks, *images, noWiki)
+        assertTrue(repo.usePicture("aiko", deezerOnly))
+        val row = profiles.rows.value.getValue("aiko")
+        assertNull(row.spotifyUrl); assertNull(row.youtubeMusicUrl); assertNull(row.mbArtistId); assertNull(row.wikidataId)
+        assertFalse(about.exists())
+        assertEquals("AIKO", repo.image())
+    }
+
+    @Test fun theSameSpotifyArtistKeepsTheLinks() = runTest {
+        profiles.upsert(wrongLinks)
+        val (repo, _) = repo(namesakes, noTracks, *images, noWiki)
+        repo.usePicture("aiko", deezerOnly.copy(spotifyUrl = "https://wrong"))
+        assertEquals("Q999", profiles.rows.value.getValue("aiko").wikidataId)
+    }
+
+    @Test fun afterAChoiceWithoutWikidata_aGuessByNameAddsNothing_butTheUsersSongsDo() = runTest {
+        songs = listOf(song(1, "恋をしたのは"))
+        val (repo, _) = repo(namesakes, noTracks, mbArtist, byMbId, entity("264"), deezerArtist, *images, noWiki)
+        repo.usePicture("aiko", deezerOnly)
+        now += PROFILE_STALE_AFTER_MS * 2
+        repo.refreshIfStale("aiko")
+        val row = profiles.rows.value.getValue("aiko")
+        assertNull(row.wikidataId); assertNull(row.mbArtistId); assertNull(row.spotifyUrl)
+        now += PROFILE_STALE_AFTER_MS * 2
+        overlays.all = listOf(overlay("ja", mb = "mb-aiko"))
+        repo.refreshIfStale("aiko")
+        assertEquals("Q284066", profiles.rows.value.getValue("aiko").wikidataId)
+        assertEquals("AIKO", repo.image())
+    }
+
+    @Test fun duringAnOutageAnotherArtistsPictureDoesNotComeIn() = runTest {
+        val old = File(tmp.root, "old.jpg").apply { writeText("OLD") }
+        profiles.upsert(ArtistProfileEntity("aiko", old.path, null, null, null, "Q1", 0))
+        songs = listOf(song(1, "恋をしたのは"))
+        now = PROFILE_STALE_AFTER_MS * 2
+        val (repo, _) = repo("search/artist" to (503 to ""), "api.deezer.com/search" to (503 to ""), mbArtist, byMbId, entity("264"), deezerArtist, *images, noWiki)
+        repo.refreshIfStale("aiko")
+        assertEquals("OLD", repo.image())
+    }
+
+    @Test fun theChosenPictureIsNeverReplaced() = runTest {
+        repo(namesakes, noTracks, *images, noWiki).first.refreshIfStale("aiko")
+        val (repo, _) = repo(namesakes, tracks(hers), *images, noWiki)
+        assertEquals("WRONG", repo.image())
+        val choice = com.juandev.otobit.domain.model.ArtistCandidate("aiko", "https://cdn-images.dzcdn.net/264.jpg", listOf("Deezer"))
+        now += 10
+        assertTrue(repo.usePicture("aiko", choice))
+        assertEquals("AIKO", repo.image())
+        now += PROFILE_STALE_AFTER_MS * 2
+        repo(namesakes, tracks(hers.replace("264", "241")), *images, noWiki).first.refreshIfStale("aiko")
+        assertEquals("AIKO", repo.image())
+        assertEquals(1, tmp.root.listFiles { f -> f.name.endsWith(".jpg") }!!.size)
+    }
+
+    @Test fun aPictureThatCanNotBeDownloadedChangesNothing() = runTest {
+        val (repo, _) = repo(namesakes, tracks(hers), *images, noWiki)
+        repo.refreshIfStale("aiko")
+        val choice = com.juandev.otobit.domain.model.ArtistCandidate("aiko", "https://cdn-images.dzcdn.net/999.jpg", listOf("Deezer"))
+        assertFalse(repo.usePicture("aiko", choice))
+        assertEquals("AIKO", repo.image())
+    }
+
+    @Test fun onlyStaleOrEditedArtistsAreLookedUp() = runTest {
+        now = PROFILE_STALE_AFTER_MS * 3
+        profiles.upsert(ArtistProfileEntity("fresh", null, null, null, null, null, now))
+        profiles.upsert(ArtistProfileEntity("old", null, null, null, null, null, 0))
+        val (repo, _) = repo()
+        assertEquals(listOf("New", "Old"), repo.stale(listOf("Fresh", "New", "Old", "<unknown>", " ")))
+        overlays.all = listOf(overlay("ja", updatedAt = now + 1))
+        assertEquals(listOf("Fresh", "New", "Old"), repo.stale(listOf("Fresh", "New", "Old")))
+    }
+
     @Test fun anotherPersonsPictureAndLinksDoNotStay() = runTest {
         songs = listOf(song(1, "恋をしたのは"))
         val old = File(tmp.root, "old.jpg").apply { writeText("WRONG") }

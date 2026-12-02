@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.presentation.ui.theme.SystemBarIcons
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -23,8 +24,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -51,7 +50,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
@@ -99,7 +97,6 @@ import com.juandev.otobit.presentation.screens.playlist.AddToPlaylistDialog
 import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
 import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
 import com.juandev.otobit.presentation.ui.components.FavoriteIcon
-import com.juandev.otobit.presentation.ui.components.OtobitDialog
 import com.juandev.otobit.presentation.ui.components.PlayPauseIcon
 import com.juandev.otobit.presentation.ui.components.ToggleGlyph
 import com.juandev.otobit.presentation.ui.components.ToggleMotion
@@ -162,6 +159,8 @@ fun AudioPlayerScreen(
                 onCloseSearch = lyricsViewModel::closeSearch,
                 onCycleReadingMode = lyricsViewModel::cycleReadingMode,
                 onCycleAnimation = lyricsViewModel::cycleAnimation,
+                isFavorite = uiState.isFavorite,
+                onToggleFavorite = { viewModel.onUIEvents(UIEventsPlayer.ToggleFavorite) },
                 menuActions = menuActions,
                 onClose = onClose,
                 modifier = modifier,
@@ -230,6 +229,7 @@ fun PlayerScreenContent(
             immersive = true,
         )
 
+        if (showLyrics || state.background == PlayerBackground.BLUR) SystemBarIcons(light = true)
         OnArtworkTheme(enabled = showLyrics || state.background == PlayerBackground.BLUR) {
         Crossfade(showLyrics, animationSpec = if (reduced) snap() else tween(260), label = "playerOrLyrics") { lyricsShown ->
             if (lyricsShown) {
@@ -241,7 +241,7 @@ fun PlayerScreenContent(
                 }
             } else {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 16.dp)) {
-                    PlayerTopBar(menuActions, onCollapse = { dismiss.finish() })
+                    PlayerTopBar(menuActions)
                     ArtworkCarousel(state, onEvent, Modifier.weight(1f).fillMaxWidth())
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -264,20 +264,16 @@ fun PlayerScreenContent(
                         modifier = Modifier.padding(horizontal = 24.dp),
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ActionPill(
-                            state = state,
-                            sleepLabel = sleepLabel,
-                            onShuffle = { onEvent(UIEventsPlayer.ToggleShuffle) },
-                            onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
-                            onSleep = { showSleepTimer = true },
-                            onLyrics = { showLyrics = true },
-                            onQueue = { showQueue = true },
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        SongMenuButton(menuActions, Modifier.size(48.dp).clip(CircleShape).background(mediaFill()))
-                    }
+                    ActionPill(
+                        state = state,
+                        sleepLabel = sleepLabel,
+                        onShuffle = { onEvent(UIEventsPlayer.ToggleShuffle) },
+                        onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
+                        onSleep = { showSleepTimer = true },
+                        onLyrics = { showLyrics = true },
+                        onQueue = { showQueue = true },
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
                 }
             }
         }
@@ -301,7 +297,7 @@ fun PlayerScreenContent(
         )
     }
     if (showSleepTimer) {
-        SleepTimerDialog(
+        SleepTimerSheet(
             endsAtMs = state.sleepTimerEndsAtMs.takeIf { sleepTimerActive },
             onSelect = { minutes ->
                 onEvent(UIEventsPlayer.SetSleepTimer(minutes))
@@ -312,13 +308,11 @@ fun PlayerScreenContent(
     }
 }
 
-/** Round collapse button at the left, the Spotify / Letras / YouTube Music pill centered (the right side balances it). */
+/** The Spotify / Letras / YouTube Music pill centered and the song menu at the right. Dragging down closes the player. */
 @Composable
-private fun PlayerTopBar(menuActions: SongMenuActions, onCollapse: () -> Unit) {
+private fun PlayerTopBar(menuActions: SongMenuActions) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundButton(onClick = onCollapse, description = "Collapse player") {
-            Icon(painterResource(R.drawable.ic_chunky_collapse), contentDescription = null, modifier = Modifier.size(24.dp))
-        }
+        Spacer(Modifier.size(48.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             PlatformPill(
                 onSpotify = { menuActions.onOpenOnPlatform(MusicPlatform.SPOTIFY) },
@@ -326,17 +320,21 @@ private fun PlayerTopBar(menuActions: SongMenuActions, onCollapse: () -> Unit) {
                 onYouTube = { menuActions.onOpenOnPlatform(MusicPlatform.YOUTUBE_MUSIC) },
             )
         }
-        Spacer(Modifier.size(48.dp))
+        SongMenuButton(menuActions, Modifier.roundChip())
     }
 }
 
 /** Translucent fill taken from the content color, so it is white-on-dark over the blur and tonal elsewhere. */
 @Composable
-private fun mediaFill(strong: Boolean = false) = LocalContentColor.current.copy(alpha = if (strong) 0.28f else 0.14f)
+internal fun mediaFill(strong: Boolean = false) = LocalContentColor.current.copy(alpha = if (strong) 0.28f else 0.14f)
+
+/** The round translucent background every icon of the player and the lyrics sits on. */
+@Composable
+internal fun Modifier.roundChip(): Modifier = size(48.dp).clip(CircleShape).background(mediaFill())
 
 /** Round 48dp tonal button (the touch target is the visual size). */
 @Composable
-private fun RoundButton(onClick: () -> Unit, description: String, content: @Composable () -> Unit) {
+internal fun RoundButton(onClick: () -> Unit, description: String, content: @Composable () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Box(
         contentAlignment = Alignment.Center,
@@ -554,12 +552,12 @@ private fun PillButton(
 private fun ArtworkCarousel(state: PlayerScreenUiState, onEvent: (UIEventsPlayer) -> Unit, modifier: Modifier) {
     val queue = state.queue
     val current = queue.indexOfFirst { it.index == state.currentQueueIndex }
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
         // Sized from the height left over: as big as fits, never wider than the screen minus a margin.
         // Narrower than the screen so the shrunken neighbors peek in at the sides.
-        val art = minOf(maxWidth * 0.84f, maxHeight * 0.94f)
+        val art = minOf(maxWidth * 0.84f, maxHeight * 0.96f - ArtworkTop)
         if (queue.isEmpty() || current < 0) {
-            Artwork(state.currentSelectedSong.artworkImgUri, Modifier.size(art).softShadow())
+            Artwork(state.currentSelectedSong.artworkImgUri, Modifier.padding(top = ArtworkTop).size(art).softShadow())
             return@BoxWithConstraints
         }
         val pagerState = rememberPagerState(initialPage = current) { queue.size }
@@ -582,10 +580,11 @@ private fun ArtworkCarousel(state: PlayerScreenUiState, onEvent: (UIEventsPlayer
             key = { queue[it].index },
             modifier = Modifier.fillMaxSize(),
         ) { page ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Artwork(
                     queue[page].artworkUri,
                     Modifier
+                        .padding(top = ArtworkTop)
                         .size(art)
                         .graphicsLayer {
                             val offset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
@@ -600,6 +599,9 @@ private fun ArtworkCarousel(state: PlayerScreenUiState, onEvent: (UIEventsPlayer
         }
     }
 }
+
+/** Space between the top buttons and the cover. */
+private val ArtworkTop = 8.dp
 
 private val ARTWORK_SHAPE = RoundedCornerShape(28.dp)
 
@@ -650,50 +652,6 @@ private fun TrackTitle(state: PlayerScreenUiState, reduced: Boolean, modifier: M
                 overflow = TextOverflow.Ellipsis,
             )
             RomajiLine(artist, textAlign = TextAlign.Start)
-        }
-    }
-}
-
-private val SLEEP_TIMER_MINUTES = listOf(15, 30, 45, 60, 90, 120)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SleepTimerDialog(endsAtMs: Long?, onSelect: (Int?) -> Unit, onDismiss: () -> Unit) {
-    OtobitDialog(
-        onDismissRequest = onDismiss,
-        title = "Sleep timer",
-        confirmButton = if (endsAtMs != null) {
-            { Button(onClick = { onSelect(null) }) { Text("Turn off") } }
-        } else null,
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    ) {
-        if (endsAtMs != null) {
-            val minutesLeft = ((endsAtMs - System.currentTimeMillis()) / 60_000L) + 1
-            Text("Pauses in about $minutesLeft min", modifier = Modifier.padding(bottom = 12.dp))
-        }
-        FlowRow(
-            maxItemsInEachRow = 3,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SLEEP_TIMER_MINUTES.forEach { minutes ->
-                val source = remember { MutableInteractionSource() }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(64.dp)
-                        .pressBounce(source)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
-                        .clickable(interactionSource = source, indication = LocalIndication.current) { onSelect(minutes) },
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$minutes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        Text("min", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    }
-                }
-            }
         }
     }
 }

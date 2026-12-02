@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.playlist
 
+import com.juandev.otobit.presentation.ui.components.EmptyHint
 import com.juandev.otobit.core.components.LocalBottomChromePadding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -54,17 +55,16 @@ import com.juandev.otobit.presentation.ui.components.LibraryRow
 import com.juandev.otobit.presentation.ui.components.OtobitDialog
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
-import com.juandev.otobit.presentation.ui.components.PatternCover
 import com.juandev.otobit.presentation.ui.components.PlaylistCover
 import com.juandev.otobit.presentation.ui.components.OtobitMessageHost
 import com.juandev.otobit.presentation.ui.components.bounceClickable
 
 /** Playlists that fill themselves: a fixed pattern seed and a chunky icon each. */
-private data class AutoPlaylist(val kind: String, val title: String, val seed: Int, val icon: Int)
+data class AutoPlaylist(val kind: String, val title: String, val seed: Int, val icon: Int)
 
-private const val MONTHLY_TOP = "monthlyTop"
+const val MONTHLY_TOP = "monthlyTop"
 
-private val autoPlaylists = listOf(
+val autoPlaylists = listOf(
     AutoPlaylist(MONTHLY_TOP, "Top this month", 30, R.drawable.ic_chunky_trophy),
     AutoPlaylist(SongCollection.FAVORITES, "Starred", 14, R.drawable.ic_chunky_favorite),
     AutoPlaylist(SongCollection.MOST_PLAYED, "Most played", 18, R.drawable.ic_chunky_top),
@@ -81,6 +81,7 @@ fun PlaylistsScreen(
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val autoCovers by viewModel.autoCovers.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -100,13 +101,13 @@ fun PlaylistsScreen(
             }
             gridItems(autoPlaylists, key = { it.kind }) { auto ->
                 GridCard(title = auto.title, subtitle = "Auto playlist", layout = layout, modifier = Modifier.animateItem(), onClick = { if (auto.kind == MONTHLY_TOP) onMonthlyTopClick() else onCollectionClick(auto.kind, auto.title) }) {
-                    PatternCover(auto.seed, Modifier.fillMaxSize())
+                    PlaylistCover(null, null, autoCovers[auto.kind].orEmpty(), fallbackSeed = auto.seed, modifier = Modifier.fillMaxSize())
                     Icon(
                         painterResource(auto.icon),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).size(40.dp)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f), CircleShape).padding(8.dp),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(if (layout.list) 2.dp else 10.dp).size(if (layout.list) 22.dp else 36.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f), CircleShape).padding(if (layout.list) 4.dp else 8.dp),
                     )
                 }
             }
@@ -145,11 +146,7 @@ fun PlaylistsScreen(
             }
             if (playlists.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        "No playlists yet. Create one, or add a song from its menu.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    EmptyHint("No playlists yet. Create one, or add a song from its menu.", Modifier.padding(8.dp), icon = R.drawable.ic_chunky_playlists)
                 }
             }
         }

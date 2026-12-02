@@ -1,5 +1,10 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.presentation.ui.components.FavoriteIcon
+import com.juandev.otobit.presentation.ui.components.EmptyHint
+import com.juandev.otobit.presentation.ui.components.StateKind
+import com.juandev.otobit.presentation.ui.components.StateView
+import com.juandev.otobit.presentation.ui.components.SearchingView
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import android.os.Build
 import androidx.compose.animation.core.animateDpAsState
@@ -43,8 +48,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -110,6 +113,8 @@ fun LyricsPane(
     onCloseSearch: () -> Unit,
     onCycleReadingMode: () -> Unit,
     onCycleAnimation: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     menuActions: SongMenuActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -148,8 +153,11 @@ fun LyricsPane(
                 Text(artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 RomajiLine(artist)
             }
-            if (state.isJapanese) ReadingModeButton(state.readingMode, onCycleReadingMode)
-            SongMenuButton(menuActions) { dismiss ->
+            if (state.isJapanese) Box(Modifier.padding(end = 8.dp).roundChip(), Alignment.Center) { ReadingModeButton(state.readingMode, onCycleReadingMode) }
+            RoundButton(onClick = onToggleFavorite, description = if (isFavorite) "Remove from favorites" else "Add to favorites") {
+                FavoriteIcon(isFavorite, Modifier.size(24.dp))
+            }
+            SongMenuButton(menuActions, Modifier.padding(start = 8.dp).roundChip()) { dismiss ->
                 OtobitMenuItem(text = "Search lyrics", onClick = { dismiss(); searching = true }, icon = painterResource(R.drawable.ic_chunky_search))
                 val synced = (state.status as? LyricsStatus.Ready)?.lyrics?.takeIf { it.isSynced }
                 if (synced != null) {
@@ -168,9 +176,9 @@ fun LyricsPane(
             contentAlignment = Alignment.Center,
         ) {
             when (val status = state.status) {
-                LyricsStatus.Idle, LyricsStatus.Loading -> CircularProgressIndicator()
-                LyricsStatus.NotFound -> Message("No lyrics found", "Search") { searching = true }
-                LyricsStatus.Offline -> Message("Couldn't reach LRCLIB", "Retry", onRetry)
+                LyricsStatus.Idle, LyricsStatus.Loading -> SearchingView("Looking for lyrics")
+                LyricsStatus.NotFound -> StateView("No lyrics found", icon = R.drawable.ic_chunky_lyrics, actionLabel = "Search", onAction = { searching = true })
+                LyricsStatus.Offline -> StateView("Couldn't reach LRCLIB", kind = StateKind.OFFLINE, actionLabel = "Retry", onAction = onRetry)
                 is LyricsStatus.Ready ->
                     if (status.lyrics.isSynced) SyncedLyrics(status.lyrics, state.activeIndex, onLineClick, state.readings, state.animation, state.positionMs, state.isPlaying, reduceMotion)
                     else PlainLyrics(linesOf(status.lyrics), state.readings)
@@ -186,6 +194,7 @@ fun LyricsPane(
             initialQuery = state.searchQuery,
             results = state.candidates,
             failed = state.searchFailed,
+            searching = state.searching,
             onSearch = onSearch,
             onChoose = { onChoose(it); searching = false },
             onDismiss = { onCloseSearch(); searching = false },
@@ -239,7 +248,7 @@ private fun SyncedLyrics(
  * KARAOKE fills the active line (and its reading) with the playback progress, PLAIN only highlights it.
  */
 @Composable
-private fun LyricLineItem(
+internal fun LyricLineItem(
     line: LyricLine,
     distance: Int,
     secondary: String?,
@@ -332,18 +341,11 @@ private fun PlainLyrics(lines: List<String>, readings: List<String?>) {
 }
 
 @Composable
-private fun Message(text: String, action: String, onAction: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FilledTonalButton(onClick = onAction) { Text(action) }
-    }
-}
-
-@Composable
 private fun LyricsSearchDialog(
     initialQuery: String,
     results: List<LyricsCandidate>?,
     failed: Boolean,
+    searching: Boolean,
     onSearch: (String) -> Unit,
     onChoose: (LyricsCandidate) -> Unit,
     onDismiss: () -> Unit,
@@ -358,9 +360,10 @@ private fun LyricsSearchDialog(
             OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Button(onClick = { onSearch(query) }, enabled = query.isNotBlank()) { Text("Search") }
             when {
-                failed -> Text("Couldn't reach LRCLIB. Try again.", color = MaterialTheme.colorScheme.error)
+                searching -> SearchingView("Searching lyrics")
+                failed -> EmptyHint("Couldn't reach LRCLIB. Try again.", kind = StateKind.OFFLINE)
                 results == null -> Unit
-                results.isEmpty() -> Text("No results", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                results.isEmpty() -> EmptyHint("No lyrics with those words. Try only the title.")
                 else -> LazyColumn(Modifier.fillMaxWidth()) {
                     items(results, key = { it.id }) { result ->
                         Column(Modifier.fillMaxWidth().clickable { onChoose(result) }.padding(vertical = 8.dp)) {

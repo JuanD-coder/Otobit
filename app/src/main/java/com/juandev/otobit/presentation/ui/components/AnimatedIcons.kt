@@ -99,6 +99,7 @@ fun FavoriteIcon(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     tint: Color = LocalContentColor.current,
+    activeTint: Color = MaterialTheme.colorScheme.primary,
 ) {
     val reduced = rememberReducedMotion()
     val scale = remember { Animatable(1f) }
@@ -113,7 +114,7 @@ fun FavoriteIcon(
         }
     }
     val color by animateColorAsState(
-        if (isFavorite) MaterialTheme.colorScheme.primary else tint,
+        if (isFavorite) activeTint else tint,
         animationSpec = if (reduced) snap() else tween(180),
         label = "favoriteTint",
     )

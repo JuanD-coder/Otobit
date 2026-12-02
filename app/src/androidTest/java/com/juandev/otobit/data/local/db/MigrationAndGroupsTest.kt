@@ -156,6 +156,38 @@ class MigrationAndGroupsTest {
     }
 
     @Test
+    fun migrate8To9_countsThePlaysSoFarAsListeningTime_andKeepsArtists() {
+        val noon = java.time.LocalDate.of(2026, 11, 30).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        helper.createDatabase(DB, 8).apply {
+            execSQL("INSERT INTO songs (id, title, artist, displayName, data, durationMs, uri) VALUES (1, 'T', 'A', 'd', 'p', 200000, 'u')")
+            execSQL("INSERT INTO play_events (songId, playedAt) VALUES (1, $noon), (1, ${noon + 1000}), (9, $noon)")
+            execSQL("INSERT INTO artist_profile (artistKey, imagePath, updatedAt) VALUES ('aiko', '/a.jpg', 99)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 9, true)
+
+        db.query("SELECT day, songId, ms FROM listening_time").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals(listOf(java.time.LocalDate.of(2026, 11, 30).toEpochDay(), 1L, 400_000L), (0..2).map { c.getLong(it) })
+        }
+        db.query("SELECT imagePath, updatedAt, picked FROM artist_profile").use { c ->
+            c.moveToFirst()
+            assertEquals("/a.jpg", c.getString(0)); assertEquals(99L, c.getLong(1)); assertEquals(0, c.getInt(2))
+        }
+    }
+
+    @Test
+    fun listeningTime_addsUpPerDayAndSong() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), OtobitDatabase::class.java).build()
+        val dao = db.listeningDao()
+        dao.addListening(10, 1, 5); dao.addListening(10, 1, 7); dao.addListening(10, 2, 1); dao.addListening(11, 1, 3)
+        assertEquals(listOf(DayMs(10, 13), DayMs(11, 3)), dao.observeListening().first())
+        db.close()
+    }
+
+    @Test
     fun artistAndAlbumQueries_groupAndFilterTheLibrary() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), OtobitDatabase::class.java).build()
         val dao = db.songDao()

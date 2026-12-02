@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.ranking
 
+import kotlinx.coroutines.flow.combine
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -39,6 +40,11 @@ class RankingViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val entries: StateFlow<List<RankedSong>> = _month.flatMapLatest { listeningRepository.observeMonthlyTop(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Time listened in the shown month. */
+    val listenedMs: StateFlow<Long> = combine(_month, listeningRepository.observeListening()) { month, days ->
+        days.filterKeys { YearMonth.from(it) == month }.values.sum()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     fun previousMonth() = select(_month.value.minusMonths(1))
 

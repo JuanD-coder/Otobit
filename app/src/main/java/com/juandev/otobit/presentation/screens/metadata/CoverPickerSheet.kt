@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.metadata
 
+import com.juandev.otobit.presentation.ui.components.StateKind
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
@@ -121,10 +122,10 @@ private fun Grid(
             is CoverTiles.Ready -> items(options, key = { it.fullUrl }) { option ->
                 CoverTile(option, onClick = { onPreview(option) }, onFailed = { failed = failed + option.url })
             }
-            CoverTiles.Empty -> item(span = { GridItemSpan(maxLineSpan) }) { EmptyHint("No online covers found for this song. You can still pick one from your gallery.") }
+            CoverTiles.Empty -> item(span = { GridItemSpan(maxLineSpan) }) { EmptyHint("No online covers found for this song. You can still pick one from your gallery.", icon = R.drawable.ic_chunky_albums) }
             CoverTiles.Offline -> item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    EmptyHint("Couldn't reach the cover services. Check your connection.")
+                    EmptyHint("Couldn't reach the cover services. Check your connection.", kind = StateKind.OFFLINE)
                     FilledTonalButton(onClick = onRetry, modifier = Modifier.padding(top = 12.dp)) { Text("Retry") }
                 }
             }

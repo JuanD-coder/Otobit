@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.player.MusicPlayer
+import com.juandev.otobit.domain.model.SongSort
+import com.juandev.otobit.domain.model.SongSortBy
+import com.juandev.otobit.domain.model.sortSongs
+import com.juandev.otobit.domain.repository.AppSettingsRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,9 +23,12 @@ import javax.inject.Inject
 class AllSongsViewModel @Inject constructor(
     private val player: MusicPlayer,
     private val songRepository: SongRepository,
+    private val settings: AppSettingsRepository,
 ) : ViewModel() {
 
-    private val songs = songRepository.observeSongs()
+    val sort: StateFlow<SongSort> = settings.getSongSort().stateIn(viewModelScope, SharingStarted.Eagerly, SongSort())
+
+    private val songs = combine(songRepository.observeSongs(), settings.getSongSort(), ::sortSongs)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val loadState = MutableStateFlow<ScreenLoadState>(ScreenLoadState.Initial)
 
@@ -48,6 +55,10 @@ class AllSongsViewModel @Inject constructor(
             }
             is UIEventsListSongs.PlaySelected -> uiEvent.songs.firstOrNull()?.let { player.playSongs(uiEvent.songs, it.id) }
         }
+    }
+
+    fun sortBy(by: SongSortBy) {
+        viewModelScope.launch { settings.setSongSort(sort.value.choose(by)) }
     }
 
     private fun loadSongData() {

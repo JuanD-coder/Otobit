@@ -1,5 +1,10 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertNull
+import kotlinx.coroutines.CompletableDeferred
+import com.juandev.otobit.domain.model.ArtistCandidate
+import com.juandev.otobit.domain.model.ArtistSearch
 import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.domain.model.ArtistProfile
 import com.juandev.otobit.domain.model.SongData
@@ -44,8 +49,16 @@ class CollectionViewModelTest {
     private val refreshed = mutableListOf<String>()
     private val profiles = object : ArtistProfileRepository {
         override fun observe(artist: String): Flow<ArtistProfile?> = flowOf(null)
-        override suspend fun refreshIfStale(artist: String) { refreshed += artist }
+        override suspend fun refreshIfStale(artist: String): Boolean { refreshed += artist; if (brokenStorage) error("disk full"); return true }
+        override suspend fun search(query: String, artistName: String): ArtistSearch { searched += query to artistName; return answer.await() }
+        override suspend fun usePicture(artistName: String, choice: ArtistCandidate): Boolean { used += choice.name; return pictureWorks }
     }
+    private val searched = mutableListOf<Pair<String, String>>()
+    private val used = mutableListOf<String>()
+    private var pictureWorks = true
+    private var brokenStorage = false
+    private val lamp = ArtistCandidate("Lamp", "http://x/1.jpg", listOf("Deezer"))
+    private var answer = CompletableDeferred(ArtistSearch(listOf(lamp)))
 
     private fun vm(kind: String, key: String = "") =
         CollectionViewModel(SongCollection(kind, key, "Title"), songs, listening, playlists, player, profiles)
@@ -89,5 +102,57 @@ class CollectionViewModelTest {
         assertEquals("Play some songs to see them here.", vm(SongCollection.RECENT).emptyMessage)
         assertEquals("Tap the star on a song to add it here.", vm(SongCollection.FAVORITES).emptyMessage)
         assertEquals("No songs here yet.", vm(SongCollection.ALBUM, "1").emptyMessage)
+    }
+
+    @Test fun aPhotoSearch_startsWithTheArtist_showsTheCandidates_andClosesWhenOneIsKept() {
+        val vm = vm(SongCollection.ARTIST, "lamp")
+        assertNull(vm.photoSearch.value)
+        answer = CompletableDeferred()
+        vm.searchPhotos("lamp")
+        assertTrue(vm.photoSearch.value!!.searching)
+        answer.complete(ArtistSearch(listOf(lamp), failed = listOf("Spotify")))
+        assertFalse(vm.photoSearch.value!!.searching)
+        assertEquals(listOf(lamp), vm.photoSearch.value!!.result.candidates)
+        refreshed.clear()
+        vm.usePhoto(lamp)
+        assertEquals(listOf("Lamp"), used)
+        assertEquals(listOf("lamp"), refreshed) // the intro and links of the artist just chosen
+        assertNull(vm.photoSearch.value)
+    }
+
+    @Test fun anotherQueryReplacesTheFirst_andABlankOneIsIgnored() {
+        val vm = vm(SongCollection.ARTIST, "lamp")
+        val slow = CompletableDeferred<ArtistSearch>()
+        answer = slow
+        vm.searchPhotos("lamp")
+        answer = CompletableDeferred(ArtistSearch())
+        vm.searchPhotos("  Lamp Japan ")
+        slow.complete(ArtistSearch(listOf(lamp))) // too late: it is another search now
+        assertEquals("Lamp Japan", vm.photoSearch.value!!.query)
+        assertEquals(emptyList<ArtistCandidate>(), vm.photoSearch.value!!.result.candidates)
+        vm.searchPhotos("   ")
+        assertEquals(listOf("lamp" to "lamp", "Lamp Japan" to "lamp"), searched)
+    }
+
+    @Test fun aStorageErrorInTheProfile_doesNotCloseTheApp() = runTest {
+        brokenStorage = true
+        val vm = vm(SongCollection.ARTIST, "lamp")
+        vm.searchPhotos("lamp")
+        vm.usePhoto(lamp)
+        assertEquals(listOf("lamp", "lamp"), refreshed)
+        assertNull(vm.photoSearch.value)
+    }
+
+    @Test fun aPictureThatCanNotBeDownloaded_keepsTheSearchOpen_andSaysSo() {
+        pictureWorks = false
+        val vm = vm(SongCollection.ARTIST, "lamp")
+        vm.searchPhotos("lamp")
+        refreshed.clear()
+        vm.usePhoto(lamp)
+        assertTrue(refreshed.isEmpty())
+        assertTrue(vm.photoSearch.value!!.failed)
+        assertNull(vm.photoSearch.value!!.saving)
+        vm.closePhotoSearch()
+        assertNull(vm.photoSearch.value)
     }
 }

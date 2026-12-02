@@ -32,6 +32,12 @@ data class PlayEventEntity(
     val playedAt: Long,
 )
 
+/** Time really spent playing [songId] on [day] (epoch day, local date). Same no-foreign-key rule as [FavoriteEntity]. */
+@Entity(tableName = "listening_time", primaryKeys = ["day", "songId"])
+data class ListeningTimeEntity(val day: Long, val songId: Long, val ms: Long)
+
+data class DayMs(val day: Long, val ms: Long)
+
 /** A song and its play count inside a time range. */
 data class SongPlays(@Embedded val song: SongEntity, val plays: Int)
 
@@ -61,6 +67,12 @@ abstract class ListeningDao {
 
     @Insert
     abstract suspend fun insertPlayEvent(event: PlayEventEntity)
+
+    @Query("INSERT INTO listening_time (day, songId, ms) VALUES (:day, :songId, :ms) ON CONFLICT(day, songId) DO UPDATE SET ms = ms + excluded.ms")
+    abstract suspend fun addListening(day: Long, songId: Long, ms: Long)
+
+    @Query("SELECT day, SUM(ms) AS ms FROM listening_time GROUP BY day ORDER BY day")
+    abstract fun observeListening(): Flow<List<DayMs>>
 
     /** Each song once, by its last play, newest first. */
     @Query(

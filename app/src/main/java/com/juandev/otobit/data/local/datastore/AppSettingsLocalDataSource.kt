@@ -13,6 +13,8 @@ import com.juandev.otobit.domain.model.ColorSource
 import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
+import com.juandev.otobit.domain.model.SongSort
+import com.juandev.otobit.domain.model.SongSortBy
 import com.juandev.otobit.domain.model.ThemeMode
 import com.juandev.otobit.domain.model.LibraryLayout
 import com.juandev.otobit.domain.model.LibrarySection
@@ -42,6 +44,8 @@ class AppSettingsLocalDataSource @Inject constructor(
         fun libraryLayout(section: LibrarySection) = stringPreferencesKey("layout_${section.name.lowercase()}")
         val LYRICS_READING_MODE = stringPreferencesKey("lyrics_reading_mode")
         val LYRICS_ANIMATION = stringPreferencesKey("lyrics_animation")
+        val SONG_SORT = stringPreferencesKey("song_sort")
+        val SONG_SORT_DESCENDING = booleanPreferencesKey("song_sort_descending")
         val PROFILE_NAME = stringPreferencesKey("profile_name")
         val PROFILE_AVATAR = stringPreferencesKey("profile_avatar")
         val LAST_SEED_COLOR = intPreferencesKey("last_seed_color")
@@ -62,6 +66,15 @@ class AppSettingsLocalDataSource @Inject constructor(
 
     suspend fun setReadingMode(mode: ReadingMode) {
         context.dataStore.edit { it[PreferencesKeys.LYRICS_READING_MODE] = mode.name }
+    }
+
+    val songSort: Flow<SongSort> = preferences.map {
+        val by = enumOrDefault(it[PreferencesKeys.SONG_SORT], SongSortBy.TITLE)
+        SongSort(by, it[PreferencesKeys.SONG_SORT_DESCENDING] ?: by.descendingFirst)
+    }
+
+    suspend fun setSongSort(sort: SongSort) {
+        context.dataStore.edit { it[PreferencesKeys.SONG_SORT] = sort.by.name; it[PreferencesKeys.SONG_SORT_DESCENDING] = sort.descending }
     }
 
     val lyricsAnimation: Flow<LyricsAnimation> = preferences.map { enumOrDefault(it[PreferencesKeys.LYRICS_ANIMATION], LyricsAnimation.FOCUS) }

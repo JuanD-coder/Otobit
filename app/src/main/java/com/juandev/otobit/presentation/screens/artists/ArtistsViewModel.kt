@@ -2,6 +2,8 @@ package com.juandev.otobit.presentation.screens.artists
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.juandev.otobit.data.repository.ArtistPhotoQueue
+import com.juandev.otobit.data.repository.PhotoProgress
 import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.ArtistShape
 import com.juandev.otobit.domain.model.LibraryLayout
@@ -29,7 +31,7 @@ data class ArtistItem(val artist: Artist, val picture: String?)
 class ArtistsViewModel @Inject constructor(
     songRepository: SongRepository,
     imageSource: ArtistImageSource,
-    private val profiles: ArtistProfileRepository,
+    private val photoQueue: ArtistPhotoQueue,
     private val settings: AppSettingsRepository,
 ) : ViewModel() {
     private val photos: StateFlow<Map<String, String>> = imageSource.observeImages()
@@ -49,29 +51,9 @@ class ArtistsViewModel @Inject constructor(
         viewModelScope.launch { settings.setLibraryLayout(LibrarySection.ARTISTS, layout) }
     }
 
-    private val requested = HashSet<String>()
-    private val queue = Channel<String>(Channel.UNLIMITED)
+    /** Photos still being looked up in the background, for the header. */
+    val photoProgress: StateFlow<PhotoProgress> = photoQueue.progress
 
-    init {
-        // One artist at a time with a pause; refreshIfStale applies the stale rules and absorbs network errors.
-        viewModelScope.launch {
-            for (name in queue) {
-                profiles.refreshIfStale(name)
-                delay(PAUSE_MS)
-            }
-        }
-    }
-
-    /** Asks for the photo of the visible artists that have none, once each and at most [MAX_FETCHES] per screen visit. */
-    fun onVisible(names: List<String>) {
-        for (name in names) {
-            val key = artistKey(name)
-            if (key !in photos.value && requested.size < MAX_FETCHES && requested.add(key)) queue.trySend(name)
-        }
-    }
-
-    companion object {
-        const val MAX_FETCHES = 40
-        private const val PAUSE_MS = 500L
-    }
+    /** The artists on screen go to the front of the queue. */
+    fun onVisible(names: List<String>) = photoQueue.prioritize(names)
 }
