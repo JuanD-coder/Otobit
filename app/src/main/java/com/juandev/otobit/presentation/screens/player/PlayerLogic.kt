@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.domain.player.RepeatMode
+import com.juandev.otobit.domain.player.QueueItem
 import com.juandev.otobit.domain.model.SongData
 import kotlin.math.abs
 import kotlin.math.max
@@ -27,6 +29,16 @@ fun sleepRemainingLabel(endsAtMs: Long?, nowMs: Long): String? {
     val left = (endsAtMs ?: return null) - nowMs
     if (left <= 0L) return null
     return "${max(1L, (left + 59_999L) / 60_000L)}m"
+}
+
+/** What plays after the current song, [queue] being in play order; null at the end. */
+fun nextUp(queue: List<QueueItem>, currentIndex: Int, repeat: RepeatMode): QueueItem? {
+    val at = queue.indexOfFirst { it.index == currentIndex }
+    return when {
+        at < 0 -> null
+        repeat == RepeatMode.ONE -> queue[at]
+        else -> queue.getOrNull(at + 1) ?: queue.first().takeIf { repeat == RepeatMode.ALL }
+    }
 }
 
 /** Where "Go to album" / "Go to artist" lead; null when the song has no usable tag. */
