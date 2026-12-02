@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.home
 
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -200,7 +201,7 @@ private val BigNumberHeight = 112.dp
 
 /** Time listened: today big, the last seven days as bars (a tap shows one day), then week, month and total. */
 @Composable
-internal fun ListeningCard(summary: ListeningSummary, modifier: Modifier = Modifier) {
+internal fun ListeningCard(summary: ListeningSummary, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val today = summary.week.lastIndex
     var picked by rememberSaveable { mutableIntStateOf(-1) }
@@ -217,6 +218,7 @@ internal fun ListeningCard(summary: ListeningSummary, modifier: Modifier = Modif
                 }
                 Text(hoursLabel(summary.week.getOrNull(shown)?.second ?: 0), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             }
+            FilledTonalButton(onClick = onOpen) { Text("Statistics") }
         }
         val max = summary.week.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
         Row(Modifier.fillMaxWidth().height(96.dp), Arrangement.spacedBy(8.dp)) {

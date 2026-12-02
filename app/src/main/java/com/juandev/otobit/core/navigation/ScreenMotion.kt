@@ -10,7 +10,7 @@ enum class ScreenMotion { FADE_THROUGH, SHARED_AXIS, FADE }
 
 fun routeKind(route: KClass<*>?): RouteKind = when (route) {
     Home::class, AllSongs::class, Albums::class, Artists::class, PlayList::class -> RouteKind.TAB
-    SongCollection::class, PlaylistDetail::class, Settings::class, MetadataEditor::class, MonthlyTop::class -> RouteKind.DRILL
+    SongCollection::class, PlaylistDetail::class, Settings::class, MetadataEditor::class, MonthlyTop::class, Statistics::class -> RouteKind.DRILL
     else -> RouteKind.OVERLAY
 }
 

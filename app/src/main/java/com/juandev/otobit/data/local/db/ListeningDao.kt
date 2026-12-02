@@ -78,6 +78,12 @@ abstract class ListeningDao {
     @Query("SELECT day, SUM(ms) AS ms FROM listening_time GROUP BY day ORDER BY day")
     abstract fun observeListening(): Flow<List<DayMs>>
 
+    @Query("SELECT * FROM listening_time WHERE day >= :from")
+    abstract fun observeListeningSince(from: Long): Flow<List<ListeningTimeEntity>>
+
+    @Query("SELECT * FROM play_events WHERE playedAt >= :from")
+    abstract fun observePlaysSince(from: Long): Flow<List<PlayEventEntity>>
+
     /** Each song once, by its last play, newest first. */
     @Query(
         """

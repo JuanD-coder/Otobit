@@ -1,5 +1,6 @@
 package com.juandev.otobit.core.navigation
 
+import com.juandev.otobit.presentation.screens.stats.StatsScreen
 import com.juandev.otobit.presentation.screens.allsongs.SongRowActions
 import com.juandev.otobit.presentation.screens.allsongs.LocalSongRowActions
 import com.juandev.otobit.presentation.screens.playlist.MONTHLY_TOP
@@ -156,10 +157,18 @@ fun NavigationWrapper(
                     onOpenAlbums = { navController.navigate(Albums) },
                     onOpenCollection = { kind, title -> navController.navigate(SongCollection(kind, kind, title)) },
                     onOpenMonthlyTop = { navController.navigate(MonthlyTop) },
+                    onOpenStatistics = { navController.navigate(Statistics) },
                 )
             }
         }
         composable<MonthlyTop> { RankingScreen(onBack = { navController.popBackStack() }) }
+        composable<Statistics> {
+            StatsScreen(
+                onBack = { navController.popBackStack() },
+                onArtistClick = { name -> navController.navigate(SongCollection(SongCollection.ARTIST, name, name)) },
+                onAlbumClick = { id, title -> navController.navigate(SongCollection(SongCollection.ALBUM, id.toString(), title)) },
+            )
+        }
         composable<Albums> { tab(this) { AlbumsScreen(onAlbumClick = openAlbum) } }
         composable<Search> {
             SearchScreen(
@@ -227,7 +236,7 @@ fun NavigationWrapper(
 
 private val ROUTE_CLASSES = listOf(
     Home::class, AllSongs::class, Albums::class, Artists::class, PlayList::class,
-    SongCollection::class, PlaylistDetail::class, Settings::class, MetadataEditor::class, MonthlyTop::class,
+    SongCollection::class, PlaylistDetail::class, Settings::class, MetadataEditor::class, MonthlyTop::class, Statistics::class,
 )
 
 private fun NavDestination.kind(): RouteKind = routeKind(ROUTE_CLASSES.firstOrNull { hasRoute(it) })

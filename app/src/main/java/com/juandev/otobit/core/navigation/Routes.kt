@@ -58,3 +58,7 @@ data class MetadataEditor(val songId: Long) : RouteDestination
 /** The ranking of the most played songs of a month (current month first, switchable). */
 @Serializable
 data object MonthlyTop : RouteDestination
+
+/** What the user listened to: time, songs, artists, albums and hours. */
+@Serializable
+data object Statistics : RouteDestination

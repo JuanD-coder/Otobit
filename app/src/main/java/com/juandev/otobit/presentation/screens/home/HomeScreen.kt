@@ -61,6 +61,7 @@ fun HomeScreen(
     onOpenAlbums: () -> Unit,
     onOpenCollection: (kind: String, title: String) -> Unit,
     onOpenMonthlyTop: () -> Unit,
+    onOpenStatistics: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
@@ -99,7 +100,7 @@ fun HomeScreen(
             if (monthlyTop.isEmpty()) EmptyHint("Play some songs this month to see your ranking", Modifier.padding(horizontal = 16.dp), icon = R.drawable.ic_chunky_trophy)
             else TopRow(monthlyTop) { entry -> viewModel.playFrom(monthlyTop.map { it.song }, entry.song.id) }
         }
-        staged(12) { ListeningCard(listening, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+        staged(12) { ListeningCard(listening, onOpenStatistics, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
         staged(4) { SectionHeader("Listen again") { onOpenCollection(SongCollection.RECENT, "History") } }
         staged(5) {
             if (recentlyPlayed.isEmpty()) EmptyHint("Play some songs to see them here.", Modifier.padding(horizontal = 16.dp), icon = R.drawable.ic_chunky_history)

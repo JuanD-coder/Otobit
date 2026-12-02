@@ -181,6 +181,9 @@ class FakeListeningRepository : ListeningRepository {
     val listening = MutableStateFlow<Map<java.time.LocalDate, Long>>(emptyMap())
     override suspend fun addListening(songId: Long, ms: Long) = Unit
     override fun observeListening(): Flow<Map<java.time.LocalDate, Long>> = listening
+    val log = MutableStateFlow(com.juandev.otobit.domain.model.ListeningLog())
+    val logsAsked = mutableListOf<java.time.LocalDate?>()
+    override fun observeLog(from: java.time.LocalDate?): Flow<com.juandev.otobit.domain.model.ListeningLog> { logsAsked += from; return log }
     override fun observeRecentlyPlayed(limit: Int): Flow<List<SongData>> = recentlyPlayed
     override fun observeMostPlayed(limit: Int): Flow<List<SongData>> = mostPlayed
     override fun observeForgotten(limit: Int): Flow<List<SongData>> = forgotten
