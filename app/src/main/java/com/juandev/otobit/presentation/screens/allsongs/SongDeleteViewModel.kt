@@ -95,9 +95,12 @@ class SongDeleteViewModel @Inject constructor(
     /** One failing step doesn't stop the others; false when any failed. */
     private suspend fun forget(ids: Set<Long>): Boolean {
         // Last first: removing one item shifts the indexes after it.
-        player.state.value.queue.filter { it.songId in ids }.map { it.index }.sortedDescending().forEach(player::removeQueueItem)
+        val queue = runCatching {
+            player.state.value.queue.filter { it.songId in ids }.map { it.index }.sortedDescending().forEach(player::removeQueueItem)
+        }
         // ponytail: playlist rows and play history of a deleted song stay; every read joins with songs, so they never show.
-        return ids.flatMap { id -> listOf(runCatching { metadata.reset(id) }, runCatching { listening.removeFavorite(id) }) }.all { it.isSuccess }
+        val stored = ids.flatMap { id -> listOf(runCatching { metadata.reset(id) }, runCatching { listening.removeFavorite(id) }) }
+        return (stored + queue).all { it.isSuccess }
     }
 
     private companion object {

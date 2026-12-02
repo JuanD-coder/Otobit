@@ -116,6 +116,17 @@ class SongDeleteViewModelTest {
         assertEquals(listOf("Deleted 2 songs. Some saved info couldn't be removed"), messages)
     }
 
+    @Test fun aPlayerError_doesNotStopTheRest() {
+        val broken = object : com.juandev.otobit.domain.player.MusicPlayer by player {
+            override fun removeQueueItem(index: Int) = error("released")
+        }
+        val vm = SongDeleteViewModel(songs, store, listening, broken)
+        CoroutineScope(Dispatchers.Main).launch { vm.messages.collect { messages += it } }
+        vm.delete(listOf(1)); device = listOf(2, 3, 4); vm.onAnswer(true)
+        assertEquals(setOf(2L, 3L), listening.favoriteIds.value)
+        assertEquals(listOf("Song deleted. Some saved info couldn't be removed"), messages)
+    }
+
     @Test fun aSecondTap_doesNotStartAnotherRequest() {
         val vm = vm()
         vm.delete(listOf(1)); vm.delete(listOf(2))
