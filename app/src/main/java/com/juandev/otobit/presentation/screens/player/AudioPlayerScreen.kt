@@ -1,5 +1,10 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.presentation.ui.components.OtobitMessageHost
+import com.juandev.otobit.presentation.screens.allsongs.DeleteSongsDialog
+import com.juandev.otobit.presentation.screens.allsongs.SongDeleteRequests
+import com.juandev.otobit.presentation.screens.allsongs.SongDeleteViewModel
 import com.juandev.otobit.domain.player.QueueItem
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.theme.SystemBarIcons
@@ -119,11 +124,15 @@ fun AudioPlayerScreen(
     viewModel: PlayerViewModel = hiltViewModel(),
     lyricsViewModel: LyricsViewModel = hiltViewModel(),
     artistLinks: ArtistLinksViewModel = hiltViewModel(),
+    deletion: SongDeleteViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiStatePlayer.collectAsStateWithLifecycle()
     val lyricsState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var addingToPlaylist by remember { mutableStateOf(false) }
+    // The song asked about, not the playing one: that may change while the dialog is open.
+    var deleting by remember { mutableStateOf<SongData?>(null) }
+    SongDeleteRequests(deletion)
     val song = uiState.currentSelectedSong
     val targets = songMenuTargets(song)
     val artistProfile by remember(song.knownArtist) { artistLinks.profileOf(song.knownArtist) }.collectAsStateWithLifecycle(null)
@@ -140,7 +149,9 @@ fun AudioPlayerScreen(
                 openArtistOnPlatform(context, platform, artist, url)
             }
         },
+        onDelete = if (song.id != EMPTY_SONG_DATA.id) ({ deleting = song }) else null,
     )
+    Box(Modifier.fillMaxSize()) {
     PlayerScreenContent(
         state = uiState,
         onCollapse = onCollapse,
@@ -170,6 +181,11 @@ fun AudioPlayerScreen(
             )
         },
     )
+    OtobitMessageHost(deletion.messages, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+    deleting?.let { asked ->
+        DeleteSongsDialog(1, asked.title, onConfirm = { deletion.delete(listOf(asked.id)); deleting = null }, onDismiss = { deleting = null })
+    }
     if (addingToPlaylist && song.id != EMPTY_SONG_DATA.id) {
         AddToPlaylistDialog(songIds = listOf(song.id), onDismiss = { addingToPlaylist = false })
     }

@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
+import com.juandev.otobit.presentation.ui.components.withRomaji
 import com.juandev.otobit.presentation.ui.components.StateView
 import com.juandev.otobit.presentation.ui.components.SearchingView
 import com.juandev.otobit.domain.model.SongSort
@@ -262,7 +263,7 @@ fun SongItem(
             )
             RomajiLine(song.title, color = if (isSelected || checked) content else colors.onSurfaceVariant)
             Text(
-                text = if (trackNumber != null) duration else "${song.artist} · $duration",
+                text = if (trackNumber != null) duration else "${withRomaji(song.artist)} · $duration",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (isSelected || checked) content else colors.onSurfaceVariant,
                 maxLines = 1,

@@ -52,7 +52,6 @@ import com.juandev.otobit.presentation.screens.playlist.PlaylistsScreen
 import com.juandev.otobit.presentation.screens.ranking.RankingScreen
 import com.juandev.otobit.presentation.screens.settings.SettingsScreen
 import com.juandev.otobit.presentation.screens.splash.SplashScreen
-import com.juandev.otobit.presentation.ui.components.ProvideRomaji
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -106,7 +105,6 @@ fun NavigationWrapper(
     val actions = remember(navController) {
         LibraryActions(onSearch = { navController.navigate(Search) { launchSingleTop = true } }, onSettings = { navController.navigate(Settings) { launchSingleTop = true } })
     }
-    ProvideRomaji {
     CompositionLocalProvider(LocalLibraryActions provides actions) {
     SharedTransitionLayout(modifier) {
     val searchBounds: @Composable (androidx.compose.animation.AnimatedVisibilityScope) -> Modifier = { scope ->
@@ -212,7 +210,6 @@ fun NavigationWrapper(
             enterTransition = { if (reduced) EnterTransition.None else slideInHorizontally(slideIn) { it / 10 } + fadeIn(fadeInSpec) },
             popExitTransition = { if (reduced) ExitTransition.None else slideOutHorizontally(slideOut) { it / 10 } + fadeOut(fadeOutSpec) },
         ) { MetadataEditorScreen(onBack = { navController.popBackStack() }, onOpenSettings = { navController.navigate(Settings) }) }
-    }
     }
     }
     }

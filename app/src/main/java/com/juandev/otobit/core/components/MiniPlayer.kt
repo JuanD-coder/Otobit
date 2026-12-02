@@ -1,5 +1,6 @@
 package com.juandev.otobit.core.components
 
+import com.juandev.otobit.presentation.ui.components.romajiOf
 import com.juandev.otobit.presentation.ui.components.discShine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -143,7 +144,8 @@ fun MiniPlayer(
                 androidx.compose.foundation.layout.Column {
                     Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                     Text(
-                        song.artist,
+                        // One line, so the pill keeps its height: how the title is read, then the artist.
+                        listOfNotNull(romajiOf(song.title), romajiOf(song.artist) ?: song.artist).joinToString(" · "),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,

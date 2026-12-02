@@ -115,21 +115,7 @@ fun BoxScope.SongListActions(
     onRemove: ((List<Long>) -> Unit)? = null,
     viewModel: SongDeleteViewModel = hiltViewModel(),
 ) {
-    val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-        viewModel.onAnswer(it.resultCode == Activity.RESULT_OK)
-    }
-    LaunchedEffect(viewModel) {
-        viewModel.deleteRequests.collect { uris ->
-            try {
-                val request = MediaStore.createDeleteRequest(context.contentResolver, uris.map(Uri::parse))
-                launcher.launch(IntentSenderRequest.Builder(request.intentSender).build())
-            } catch (e: Exception) {
-                viewModel.requestUnavailable()
-            }
-        }
-    }
-
+    SongDeleteRequests(viewModel)
     BackHandler(enabled = state.selecting) { state.clear() }
     val above = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomChromePadding.current)
     AnimatedVisibility(
@@ -207,8 +193,27 @@ private fun SelectionPill(
     }
 }
 
+/** Shows the permission requests Android needs for the deletions of [viewModel]. */
 @Composable
-private fun DeleteSongsDialog(count: Int, title: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun SongDeleteRequests(viewModel: SongDeleteViewModel) {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        viewModel.onAnswer(it.resultCode == Activity.RESULT_OK)
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.deleteRequests.collect { uris ->
+            try {
+                val request = MediaStore.createDeleteRequest(context.contentResolver, uris.map(Uri::parse))
+                launcher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            } catch (e: Exception) {
+                viewModel.requestUnavailable()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DeleteSongsDialog(count: Int, title: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     OtobitDialog(
         onDismissRequest = onDismiss,
         title = if (count == 1) "Delete song?" else "Delete $count songs?",
