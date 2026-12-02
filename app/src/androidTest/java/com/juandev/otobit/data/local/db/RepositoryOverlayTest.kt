@@ -30,7 +30,7 @@ class RepositoryOverlayTest {
     private lateinit var playlists: PlaylistRepositoryImpl
 
     @Before
-    fun setUp() = runBlocking {
+    fun setUp() = runBlocking<Unit> {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, OtobitDatabase::class.java).build()
         songs = SongRepositoryImpl(ContentResolverHelper(context), db.songDao(), db.songMetadataDao(), MediaRescan(context))
