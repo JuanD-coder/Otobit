@@ -15,3 +15,7 @@
 local.properties
 .codegraph/
 .kotlin/
+# Signing keys
+*.jks
+*.keystore
+keystore.properties

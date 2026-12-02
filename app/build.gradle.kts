@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -7,6 +9,10 @@ plugins {
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.androidx.room)
 }
+
+// The key that signs what is published lives outside the repository. Without it a release comes out unsigned.
+val ownKey = File(System.getProperty("user.home"), ".android/otobit/keystore.properties").takeIf { it.isFile }
+    ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
 
 android {
     namespace = "com.juandev.otobit"
@@ -26,12 +32,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val ownSigning = ownKey?.let { key ->
+        signingConfigs.create("otobit") {
+            storeFile = File(key.getProperty("storeFile"))
+            storePassword = key.getProperty("storePassword")
+            keyAlias = key.getProperty("keyAlias")
+            keyPassword = key.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
+        // The same key, so a build from Android Studio installs over the published one.
+        debug { if (ownSigning != null) signingConfig = ownSigning }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // ponytail: the debug key, so this build installs over the one from Android Studio; an own key before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = ownSigning
             // No phone is x86 (x86_64 is the emulator).
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
             proguardFiles(
