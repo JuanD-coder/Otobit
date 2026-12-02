@@ -59,10 +59,10 @@ data class EditorForm(
     val savedLocked: Set<MetadataField> = emptySet(),
     val fromOverlay: Set<MetadataField> = emptySet(),
 ) {
-    /** Fields typed over the baseline with a usable value: blank text and non-positive numbers count as unchanged. */
+    /** Fields typed over the baseline with a usable value: blank text (except an emptied language) and non-positive numbers count as unchanged. */
     val changed: Set<MetadataField> = FORM_FIELDS.filterTo(linkedSetOf()) { f ->
         val text = current[f].trim()
-        text.isNotEmpty() && text != original[f].trim() && (f !in NUMERIC || (text.toIntOrNull() ?: 0) > 0)
+        (text.isNotEmpty() || f == LANGUAGE) && text != original[f].trim() && (f !in NUMERIC || (text.toIntOrNull() ?: 0) > 0)
     }
 
     val dirty: Boolean get() = changed.isNotEmpty() || locked != savedLocked
@@ -76,7 +76,9 @@ data class EditorForm(
     /** Typing locks a changed field; putting it back to the saved value releases it again unless it was locked before. */
     fun edit(field: MetadataField, text: String): EditorForm {
         val next = copy(current = current.with(field, if (field in NUMERIC) text.filter(Char::isDigit).take(4) else text))
-        val locked = if (field in next.changed) locked + field else if (field !in savedLocked) locked - field else locked
+        val locked = if (field in next.changed && next.current[field].isNotBlank()) locked + field
+            else if (field in next.changed) locked - field // an emptied language may be found again
+            else if (field !in savedLocked) locked - field else locked
         return next.copy(locked = locked)
     }
 
@@ -97,7 +99,7 @@ data class EditorForm(
     )
 
     /** What a manual save leaves locked; if [locked] differs, the user toggled a lock by hand. */
-    val lockedAfterManualSave: Set<MetadataField> get() = savedLocked + changed
+    val lockedAfterManualSave: Set<MetadataField> get() = savedLocked + changed.filter { current[it].isNotBlank() }
 
     /** After a successful save: the typed values become the baseline. */
     fun saved(): EditorForm {
@@ -195,6 +197,15 @@ sealed interface SearchState {
     data class Results(val candidates: List<MetadataCandidate>) : SearchState
     data object NoResults : SearchState
     data object Offline : SearchState
+}
+
+/** The Japanese names of the song, looked up from the search sheet. */
+sealed interface NamesState {
+    data object Idle : NamesState
+    data object Searching : NamesState
+    data class Found(val names: List<String>) : NamesState
+    data object None : NamesState
+    data object Offline : NamesState
 }
 
 /** Audio recognition in the search sheet: what it is doing, or why it has nothing. Found ends up as search results. */

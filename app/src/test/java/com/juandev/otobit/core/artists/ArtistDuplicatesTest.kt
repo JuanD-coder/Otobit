@@ -1,5 +1,6 @@
 package com.juandev.otobit.core.artists
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,5 +51,13 @@ class ArtistDuplicatesTest {
         val t = System.nanoTime()
         findArtistDuplicates(counts)
         assertTrue("took ${(System.nanoTime() - t) / 1_000_000} ms", (System.nanoTime() - t) / 1_000_000 < 2_000)
+    }
+
+    @Test fun namesGluedTogetherAreOnlySuggested() {
+        val glued = findArtistDuplicates(mapOf("Ann, Tom" to 2, "AnnTom" to 1)).single()
+        assertFalse(glued.strong)
+        assertEquals(listOf(true, false), glued.variants.map { glued.isSafe(it.name) })
+        assertTrue(findArtistDuplicates(mapOf("Earth, Wind & Fire" to 2, "Earth Wind and Fire" to 1)).single().strong)
+        assertTrue(findArtistDuplicates(mapOf("Yoru Shika" to 2, "Yorushika" to 1)).single().strong)
     }
 }

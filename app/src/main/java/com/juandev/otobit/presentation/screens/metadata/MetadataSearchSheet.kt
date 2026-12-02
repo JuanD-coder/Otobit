@@ -1,5 +1,12 @@
 package com.juandev.otobit.presentation.screens.metadata
 
+import com.juandev.otobit.core.metadata.containsHan
+import com.juandev.otobit.core.lyrics.containsKana
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import com.juandev.otobit.presentation.ui.components.SearchingView
 import com.juandev.otobit.presentation.ui.components.StateView
 import com.juandev.otobit.presentation.ui.components.StateKind
@@ -108,6 +115,8 @@ fun MetadataSearchSheet(
     onSelect: (MetadataCandidate?) -> Unit,
     onToggle: (MetadataField) -> Unit,
     onApply: (all: Boolean) -> Unit,
+    onFindNames: () -> Unit,
+    onSearchAs: (String) -> Unit,
     onRecognize: () -> Unit,
     onCancelRecognition: () -> Unit,
     onOpenSettings: (() -> Unit)?,
@@ -121,9 +130,14 @@ fun MetadataSearchSheet(
                 val none = state.search is SearchState.NoResults
                 val weakOnly = (state.search as? SearchState.Results)?.candidates?.none { it.score >= MatchScorer.DEFAULT_THRESHOLD } == true
                 val prominent = none || weakOnly
-                val modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                if (prominent) Button(onClick = onRecognize, modifier = modifier) { Text(RECOGNIZE_LABEL) }
-                else TextButton(onClick = onRecognize, modifier = modifier) { Text(RECOGNIZE_LABEL) }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    val padding = PaddingValues(horizontal = 12.dp)
+                    val japanese = containsKana(state.query) || containsHan(state.query)
+                    if (!japanese) HelpButton(prominent, onFindNames, modifier, padding, state.names != NamesState.Searching) { Text(JAPANESE_NAME_LABEL, maxLines = 1) }
+                    HelpButton(prominent, onRecognize, modifier, padding) { Text(RECOGNIZE_LABEL, maxLines = 1) }
+                }
+                Names(state, onSearchAs, onFindNames)
             }
             Spacer(Modifier.height(12.dp))
             val reduced = rememberReducedMotion()
@@ -170,6 +184,7 @@ fun MetadataSearchSheet(
 }
 
 const val RECOGNIZE_LABEL = "Recognize by audio"
+const val JAPANESE_NAME_LABEL = "Japanese name"
 const val LISTENING_LABEL = "Listening to the song…"
 const val WEAK_MATCH_LABEL = "Weak match"
 
@@ -181,6 +196,40 @@ fun recognitionMessage(state: RecognitionState): String = when (state) {
     RecognitionState.Offline -> "Couldn't reach the recognition service. Check your connection."
     is RecognitionState.Failed -> "Recognition failed: ${state.message}"
     else -> ""
+}
+
+@Composable
+private fun HelpButton(prominent: Boolean, onClick: () -> Unit, modifier: Modifier, padding: PaddingValues, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
+    if (prominent) Button(onClick, modifier, enabled = enabled, contentPadding = padding, content = content)
+    else FilledTonalButton(onClick, modifier, enabled = enabled, contentPadding = padding, content = content)
+
+/** The song's Japanese names as chips; the chosen one is searched, and the title they came from leads back. */
+@Composable
+private fun Names(state: EditorUiState, onSearchAs: (String) -> Unit, onRetry: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    when (val names = state.names) {
+        NamesState.Idle -> Unit
+        NamesState.Searching -> Row(Modifier.padding(top = 12.dp, start = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text("Looking for its Japanese name", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+        NamesState.None -> Text("No Japanese name found for this song.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
+        NamesState.Offline -> Row(Modifier.padding(top = 4.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Couldn't reach the services.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            TextButton(onClick = onRetry) { Text("Retry") }
+        }
+        is NamesState.Found -> Column(Modifier.padding(top = 10.dp)) {
+            Text("Search by this name", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (names.names + state.namedTitle).forEach { name ->
+                    FilterChip(
+                        selected = name == state.query, onClick = { onSearchAs(name) }, shape = CircleShape,
+                        label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -236,6 +285,7 @@ private fun CandidateCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
+    val content = if (best) colors.onPrimaryContainer else colors.onSurface
     Row(
         modifier.fillMaxWidth().clip(shape)
             .background(if (best) colors.primaryContainer else colors.surfaceContainerHigh)
@@ -248,12 +298,12 @@ private fun CandidateCard(
             ArtistAvatar(c.artist, artistImage, 26.dp, Modifier.align(Alignment.BottomEnd).border(2.dp, if (best) colors.primaryContainer else colors.surfaceContainerHigh, CircleShape))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (best) Text("Best match", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colors.primary)
-            Text(c.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(c.artist, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (best) Text("Best match", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = content)
+            Text(c.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(c.artist, style = MaterialTheme.typography.bodyMedium, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(c.album.takeIf { it.isNotBlank() }, c.year?.toString()).joinToString(" · ").ifEmpty { "Single" },
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = if (best) content else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 Chip("${c.score.toInt()}%", if (c.score >= com.juandev.otobit.core.metadata.MatchScorer.DEFAULT_THRESHOLD) colors.primary else colors.surfaceContainerHighest, if (c.score >= com.juandev.otobit.core.metadata.MatchScorer.DEFAULT_THRESHOLD) colors.onPrimary else colors.onSurfaceVariant)

@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation
 
+import androidx.navigation.NavDestination.Companion.hasRoute
+import com.juandev.otobit.presentation.ui.components.ProvideRomaji
 import com.juandev.otobit.presentation.screens.allsongs.LocalFavoriteIds
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -109,19 +111,16 @@ fun BottomNavScreen() {
     val navController = rememberNavController()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRouteString = navBackStackEntry?.destination?.route
-
-    val currentNavItem = NavItemList.navItemList.find { navItem ->
-        val itemRouteString = navItem.route.toString()
-        itemRouteString == currentRouteString || navItem.route::class.qualifiedName == currentRouteString
-    }
+    // Asked of the destination, never by class name: the release build renames classes.
+    val destination = navBackStackEntry?.destination
+    val currentNavItem = NavItemList.navItemList.find { destination?.hasRoute(it.route::class) == true }
 
     // Activity-scoped: the mini player follows playback on every library screen.
     val playerViewModel: PlayerViewModel = hiltViewModel()
     val favorites by playerViewModel.favoriteIds.collectAsStateWithLifecycle()
     val playerState by playerViewModel.uiStatePlayer.collectAsStateWithLifecycle()
 
-    val showMiniPlayer = noMiniPlayerRoutes.none { currentRouteString?.startsWith(it) == true } &&
+    val showMiniPlayer = noMiniPlayerRoutes.none { destination?.hasRoute(it) == true } &&
         playerState.currentSelectedSong.id != EMPTY_SONG_DATA.id
     val barVisible = currentNavItem != null
     // Kept so the bar can still draw its last tab while it slides out.
@@ -139,56 +138,58 @@ fun BottomNavScreen() {
 
     val chromePadding = animatedChrome.coerceAtLeast(0.dp)
 
-    Box(Modifier.fillMaxSize()) {
-        // Content draws behind the floating chrome: Scaffold keeps only the top and side insets, screens pad their
-        // scrolling content with LocalBottomChromePadding.
-        CompositionLocalProvider(LocalBottomChromePadding provides chromePadding, LocalFavoriteIds provides favorites) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-            ) { innerPadding ->
-                NavigationWrapper(
-                    navController = navController,
-                    modifier = Modifier.padding(innerPadding)
-                )
+    ProvideRomaji {
+        Box(Modifier.fillMaxSize()) {
+            // Content draws behind the floating chrome: Scaffold keeps only the top and side insets, screens pad their
+            // scrolling content with LocalBottomChromePadding.
+            CompositionLocalProvider(LocalBottomChromePadding provides chromePadding, LocalFavoriteIds provides favorites) {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                ) { innerPadding ->
+                    NavigationWrapper(
+                        navController = navController,
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
             }
-        }
-        Column(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = BottomBarMargin),
-        ) {
-            val slide: FiniteAnimationSpec<IntOffset> = if (reduced) snap() else motion.defaultSpatialSpec()
-            val fade: FiniteAnimationSpec<Float> = if (reduced) snap() else motion.defaultEffectsSpec()
-            // The mini player follows every library screen, detail lists included.
-            AnimatedVisibility(
-                visible = showMiniPlayer,
-                enter = slideInVertically(slide) { it / 2 } + fadeIn(fade),
-                exit = slideOutVertically(slide) { it / 2 } + fadeOut(fade),
+            Column(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = BottomBarMargin),
             ) {
-                MiniPlayer(
-                    song = playerState.currentSelectedSong,
-                    isPlaying = playerState.isPlaying,
-                    isFavorite = playerState.isFavorite,
-                    progress = playerState.progress,
-                    onOpen = { navController.navigate(PlayerNow) },
-                    onPlayPause = { playerViewModel.onUIEvents(UIEventsPlayer.PlayPause) },
-                    onNext = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToNext) },
-                    onPrevious = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToPrevious) },
-                    onToggleFavorite = { playerViewModel.onUIEvents(UIEventsPlayer.ToggleFavorite) },
-                )
-            }
-            AnimatedVisibility(
-                visible = barVisible,
-                enter = slideInVertically(slide) { it } + fadeIn(fade),
-                exit = slideOutVertically(slide) { it } + fadeOut(fade),
-            ) {
-                Column {
-                    // The gap lives inside the animated region so it opens and closes with the bar.
-                    if (showMiniPlayer) Spacer(Modifier.height(MiniPlayerGap))
-                    lastNavItem?.let { NavigationBar(navController = navController, currentNavItemRoute = it.route) }
+                val slide: FiniteAnimationSpec<IntOffset> = if (reduced) snap() else motion.defaultSpatialSpec()
+                val fade: FiniteAnimationSpec<Float> = if (reduced) snap() else motion.defaultEffectsSpec()
+                // The mini player follows every library screen, detail lists included.
+                AnimatedVisibility(
+                    visible = showMiniPlayer,
+                    enter = slideInVertically(slide) { it / 2 } + fadeIn(fade),
+                    exit = slideOutVertically(slide) { it / 2 } + fadeOut(fade),
+                ) {
+                    MiniPlayer(
+                        song = playerState.currentSelectedSong,
+                        isPlaying = playerState.isPlaying,
+                        isFavorite = playerState.isFavorite,
+                        progress = playerState.progress,
+                        onOpen = { navController.navigate(PlayerNow) },
+                        onPlayPause = { playerViewModel.onUIEvents(UIEventsPlayer.PlayPause) },
+                        onNext = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToNext) },
+                        onPrevious = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToPrevious) },
+                        onToggleFavorite = { playerViewModel.onUIEvents(UIEventsPlayer.ToggleFavorite) },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = barVisible,
+                    enter = slideInVertically(slide) { it } + fadeIn(fade),
+                    exit = slideOutVertically(slide) { it } + fadeOut(fade),
+                ) {
+                    Column {
+                        // The gap lives inside the animated region so it opens and closes with the bar.
+                        if (showMiniPlayer) Spacer(Modifier.height(MiniPlayerGap))
+                        lastNavItem?.let { NavigationBar(navController = navController, currentNavItemRoute = it.route) }
+                    }
                 }
             }
         }
     }
 }
 
-private val noMiniPlayerRoutes = listOf(PlayerNow::class, Splash::class, Settings::class).mapNotNull { it.qualifiedName }
+private val noMiniPlayerRoutes = listOf(PlayerNow::class, Splash::class, Settings::class)

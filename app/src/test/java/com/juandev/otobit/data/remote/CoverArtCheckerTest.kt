@@ -64,4 +64,16 @@ class CoverArtCheckerTest {
         val deezer = candidate.copy(source = "deezer")
         assertEquals(deezer, CoverArtChecker(web("release/rel/" to 404).http).resolve(deezer))
     }
+
+    @Test fun aRedirectToTheImageIsACover_andIsNotFollowed() = runTest {
+        val http = web("release/rel/" to 307).http
+        assertEquals(true, CoverArtChecker(http).exists("https://coverartarchive.org/release/rel/front-250"))
+        assertEquals(false, CoverArtChecker.quick(http).followRedirects)
+        assertTrue(CoverArtChecker.quick(http).callTimeoutMillis in 1..5_000)
+    }
+
+    @Test fun aSlowArchiveGetsTimeToSendTheCover() {
+        assertTrue(OkHttpCoverDownloader.patient(okhttp3.OkHttpClient()).callTimeoutMillis >= 45_000)
+        assertTrue(OkHttpCoverDownloader.patient(okhttp3.OkHttpClient()).readTimeoutMillis >= 30_000)
+    }
 }

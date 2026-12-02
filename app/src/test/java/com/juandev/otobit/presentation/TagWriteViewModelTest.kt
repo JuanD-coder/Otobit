@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.presentation.screens.metadata.FileWrite
 import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.domain.repository.TagData
 import com.juandev.otobit.domain.repository.TagWriteResult
@@ -74,11 +75,12 @@ class TagWriteViewModelTest {
 
     @Test fun only_the_files_really_written_are_reported() {
         writer.access = true; writer.failing += uri1
-        val told = mutableListOf<Long>()
-        val v = vm(); v.saveSongs(listOf(1, 2, 3), onWritten = { told += it })
-        assertEquals(listOf(2L), told)
+        val told = mutableListOf<Pair<Long, FileWrite>>()
+        val v = vm(); v.saveSongs(listOf(1, 2, 3), onFile = { id, write -> told += id to write })
+        val expected = listOf(1L to FileWrite.STARTED, 1L to FileWrite.UNTOUCHED, 2L to FileWrite.STARTED, 2L to FileWrite.WRITTEN)
+        assertEquals(expected, told)
         v.saveSongs(listOf(2)) // a later batch doesn't tell the earlier caller
-        assertEquals(listOf(2L), told)
+        assertEquals(expected, told)
     }
 
     @Test fun with_access_already_granted_no_consent_is_asked() {

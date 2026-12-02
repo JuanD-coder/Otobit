@@ -193,6 +193,7 @@ fun MetadataEditorScreen(
         MetadataSearchSheet(
             state = state, artistImage = artistImage,
             onDismiss = { searching = false; viewModel.cancelRecognition() },
+            onFindNames = viewModel::findNames, onSearchAs = viewModel::searchAs,
             onRecognize = viewModel::recognize, onCancelRecognition = viewModel::cancelRecognition,
             onOpenSettings = onOpenSettings?.let { open -> { searching = false; viewModel.cancelRecognition(); open() } },
             onQuery = viewModel::setQuery, onSearch = viewModel::search, onSelect = viewModel::select,
@@ -365,6 +366,7 @@ private fun LanguageField(
                     .clickable(onClickLabel = "Choose the language", role = Role.DropdownList) { open = true }.padding(horizontal = 16.dp, vertical = 14.dp),
             )
             OtobitMenu(expanded = open, onDismissRequest = { open = false }) {
+                if (code.isNotBlank()) OtobitMenuItem("Not set", { open = false; onPick("") })
                 SONG_LANGUAGES.forEach { l -> OtobitMenuItem(languageName(l), { open = false; onPick(l) }) }
             }
         }

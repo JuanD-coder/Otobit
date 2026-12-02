@@ -6,12 +6,13 @@ import okhttp3.Request
 import java.io.File
 import java.io.IOException
 
-private fun OkHttpClient.open(url: String) = newCall(
-    Request.Builder().url(url).header("User-Agent", MusicBrainzClient.USER_AGENT).build()
+private fun OkHttpClient.open(url: String, language: String? = null) = newCall(
+    Request.Builder().url(url).header("User-Agent", MusicBrainzClient.USER_AGENT)
+        .apply { language?.let { header("Accept-Language", it) } }.build()
 ).execute()
 
 /** Body of a 2xx GET with Otobit's User-Agent. Blocking; failures (including HTTP errors) are [IOException]. */
-internal fun OkHttpClient.getString(url: String): String = open(url).use { r ->
+internal fun OkHttpClient.getString(url: String, language: String? = null): String = open(url, language).use { r ->
     if (!r.isSuccessful) throw IOException("HTTP ${r.code} for ${r.request.url.host}")
     r.body?.string() ?: throw IOException("Empty response")
 }

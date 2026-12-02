@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.presentation.ui.components.withRomaji
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
@@ -190,7 +191,7 @@ private fun QueueRow(item: QueueItem, isCurrent: Boolean, isPlaying: Boolean, on
             RomajiLine(item.title, color = if (isCurrent) content else colors.onSurfaceVariant)
             val duration = if (item.durationMs > 0) " · ${formatDuration(item.durationMs)}" else ""
             Text(
-                "${item.artist}$duration",
+                "${withRomaji(item.artist)}$duration",
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,

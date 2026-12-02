@@ -39,6 +39,7 @@ class SongMenuActions(
     val onOpenMeaning: () -> Unit,
     /** Opens the artist's own page (its profile link when known, else a search); null when the song has no artist. */
     val onOpenArtistOnPlatform: ((MusicPlatform) -> Unit)? = null,
+    val onDelete: (() -> Unit)? = null,
 )
 
 /** Top-right three-dot button with the song options; [extra] adds items (the lyrics view's search and offset). */
@@ -63,6 +64,10 @@ fun SongMenuButton(actions: SongMenuActions, modifier: Modifier = Modifier, extr
                 }
             }
             extra(dismiss)
+            actions.onDelete?.let {
+                HorizontalDivider()
+                OtobitMenuItem("Delete from device", { dismiss(); it() }, painterResource(R.drawable.ic_chunky_trash))
+            }
         }
         }
     }

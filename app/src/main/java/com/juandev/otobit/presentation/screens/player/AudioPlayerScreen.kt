@@ -1,5 +1,12 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.presentation.ui.components.OtobitMessageHost
+import com.juandev.otobit.presentation.screens.allsongs.DeleteSongsDialog
+import com.juandev.otobit.presentation.screens.allsongs.SongDeleteRequests
+import com.juandev.otobit.presentation.screens.allsongs.SongDeleteViewModel
+import com.juandev.otobit.domain.player.QueueItem
+import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.theme.SystemBarIcons
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.activity.compose.BackHandler
@@ -117,11 +124,15 @@ fun AudioPlayerScreen(
     viewModel: PlayerViewModel = hiltViewModel(),
     lyricsViewModel: LyricsViewModel = hiltViewModel(),
     artistLinks: ArtistLinksViewModel = hiltViewModel(),
+    deletion: SongDeleteViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiStatePlayer.collectAsStateWithLifecycle()
     val lyricsState by lyricsViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var addingToPlaylist by remember { mutableStateOf(false) }
+    // The song asked about, not the playing one: that may change while the dialog is open.
+    var deleting by remember { mutableStateOf<SongData?>(null) }
+    SongDeleteRequests(deletion)
     val song = uiState.currentSelectedSong
     val targets = songMenuTargets(song)
     val artistProfile by remember(song.knownArtist) { artistLinks.profileOf(song.knownArtist) }.collectAsStateWithLifecycle(null)
@@ -138,7 +149,9 @@ fun AudioPlayerScreen(
                 openArtistOnPlatform(context, platform, artist, url)
             }
         },
+        onDelete = if (song.id != EMPTY_SONG_DATA.id) ({ deleting = song }) else null,
     )
+    Box(Modifier.fillMaxSize()) {
     PlayerScreenContent(
         state = uiState,
         onCollapse = onCollapse,
@@ -168,6 +181,11 @@ fun AudioPlayerScreen(
             )
         },
     )
+    OtobitMessageHost(deletion.messages, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+    deleting?.let { asked ->
+        DeleteSongsDialog(1, asked.title, onConfirm = { deletion.delete(listOf(asked.id)); deleting = null }, onDismiss = { deleting = null })
+    }
     if (addingToPlaylist && song.id != EMPTY_SONG_DATA.id) {
         AddToPlaylistDialog(songIds = listOf(song.id), onDismiss = { addingToPlaylist = false })
     }
@@ -240,40 +258,48 @@ fun PlayerScreenContent(
                     }
                 }
             } else {
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 16.dp)) {
-                    PlayerTopBar(menuActions)
-                    ArtworkCarousel(state, onEvent, Modifier.weight(1f).fillMaxWidth())
-                    Spacer(Modifier.height(16.dp))
-                    Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TrackTitle(state, reduced, Modifier.weight(1f))
-                        Spacer(Modifier.width(12.dp))
-                        val favorite = if (state.isFavorite) "Remove from favorites" else "Add to favorites"
-                        RoundButton(onClick = { onEvent(UIEventsPlayer.ToggleFavorite) }, description = favorite) {
-                            FavoriteIcon(state.isFavorite, Modifier.size(24.dp))
+                BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 16.dp)) {
+                    val next = remember(state.queue, state.currentQueueIndex, state.repeatMode) { nextUp(state.queue, state.currentQueueIndex, state.repeatMode) }
+                    // On a short screen the cover needs the room more than the next song does.
+                    val roomForNext = maxHeight > maxWidth * ART_WIDTH + CONTROLS_WITH_NEXT
+                    // What is left over is shared between the groups, so no single gap grows.
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f, fill = false)) {
+                            PlayerTopBar(menuActions)
+                            ArtworkCarousel(state, onEvent, Modifier.weight(1f, fill = false).fillMaxWidth())
                         }
+                        Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TrackTitle(state, reduced, Modifier.weight(1f))
+                            Spacer(Modifier.width(12.dp))
+                            val favorite = if (state.isFavorite) "Remove from favorites" else "Add to favorites"
+                            RoundButton(onClick = { onEvent(UIEventsPlayer.ToggleFavorite) }, description = favorite) {
+                                FavoriteIcon(state.isFavorite, Modifier.size(24.dp))
+                            }
+                        }
+                        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
+                            PlayerSeekBar(state, onEvent)
+                            Spacer(Modifier.height(12.dp))
+                            TransportRow(
+                                isPlaying = state.isPlaying,
+                                onPrevious = { onEvent(UIEventsPlayer.SeekToPrevious) },
+                                onPlayPause = { onEvent(UIEventsPlayer.PlayPause) },
+                                onNext = { onEvent(UIEventsPlayer.SeekToNext) },
+                                height = 72.dp,
+                            )
+                        }
+                        ActionPill(
+                            state = state,
+                            sleepLabel = sleepLabel,
+                            onShuffle = { onEvent(UIEventsPlayer.ToggleShuffle) },
+                            onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
+                            onSleep = { showSleepTimer = true },
+                            onLyrics = { showLyrics = true },
+                            // The card below opens the queue too: the button is only for the screens without it.
+                            onQueue = if (roomForNext) null else ({ showQueue = true }),
+                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
+                        )
+                        if (roomForNext) UpNext(next, { showQueue = true }, Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp))
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Column(Modifier.padding(horizontal = 24.dp)) { PlayerSeekBar(state, onEvent) }
-                    Spacer(Modifier.height(8.dp))
-                    TransportRow(
-                        isPlaying = state.isPlaying,
-                        onPrevious = { onEvent(UIEventsPlayer.SeekToPrevious) },
-                        onPlayPause = { onEvent(UIEventsPlayer.PlayPause) },
-                        onNext = { onEvent(UIEventsPlayer.SeekToNext) },
-                        height = 64.dp,
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    ActionPill(
-                        state = state,
-                        sleepLabel = sleepLabel,
-                        onShuffle = { onEvent(UIEventsPlayer.ToggleShuffle) },
-                        onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
-                        onSleep = { showSleepTimer = true },
-                        onLyrics = { showLyrics = true },
-                        onQueue = { showQueue = true },
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
                 }
             }
         }
@@ -436,8 +462,8 @@ private fun TransportPill(
 }
 
 /**
- * One connected pill of toggles (Material 3 Expressive ButtonGroup, as Metrolist does): shuffle, repeat, sleep timer,
- * lyrics, favorite, queue. Each shows its state; the sleep timer grows to show the minutes left.
+ * One connected pill of toggles (Material 3 Expressive ButtonGroup, as Metrolist does): queue (unless [onQueue] is null),
+ * sleep timer, shuffle, lyrics, repeat. Each shows its state; the sleep timer grows to show the minutes left.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -448,13 +474,14 @@ private fun ActionPill(
     onRepeat: () -> Unit,
     onSleep: () -> Unit,
     onLyrics: () -> Unit,
-    onQueue: () -> Unit,
+    onQueue: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val repeating = state.repeatMode != RepeatMode.OFF
+    val first = if (onQueue != null) 0 else 1
     val sleepWeight by animateFloatAsState(if (sleepLabel != null) 1.7f else 1f, label = "sleepWeight")
     ButtonGroup(
-        overflowIndicator = {}, // the five toggles always fit, so there is no overflow menu
+        overflowIndicator = {}, // the toggles always fit, so there is no overflow menu
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
@@ -462,11 +489,11 @@ private fun ActionPill(
             customItem(
                 buttonGroupContent = {
                     val source = remember { MutableInteractionSource() }
-                    PillButton(index, 5, checked, description, onClick, source, Modifier.weight(weight).animateWidth(source), content)
+                    PillButton(index - first, 5 - first, checked, description, onClick, source, Modifier.weight(weight).animateWidth(source), content)
                 },
                 menuContent = {},
             )
-        pill(0, false, 1f, "Queue", onQueue) {
+        if (onQueue != null) pill(0, false, 1f, "Queue", onQueue) {
             Icon(painterResource(R.drawable.ic_chunky_queue), contentDescription = null, modifier = Modifier.size(24.dp))
         }
         pill(1, sleepLabel != null, sleepWeight, "Sleep timer", onSleep) {
@@ -547,6 +574,33 @@ private fun PillButton(
     )
 }
 
+/** The song that plays next, null at the end of the queue; it opens the queue. */
+@Composable
+private fun UpNext(item: QueueItem?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val on = LocalContentColor.current
+    val source = remember { MutableInteractionSource() }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .pressBounce(source)
+            .clip(RoundedCornerShape(20.dp))
+            .background(mediaFill())
+            .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClickLabel = "Open queue", onClick = onClick)
+            .padding(10.dp),
+    ) {
+        ArtworkImage(item?.artworkUri, Modifier.size(44.dp), RoundedCornerShape(12.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Up next", style = MaterialTheme.typography.labelMedium, color = on.copy(alpha = 0.7f))
+            Text(
+                if (item == null) "End of the queue" else listOf(item.title, item.artist).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.titleSmall, color = on, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(painterResource(R.drawable.ic_chunky_queue), contentDescription = null, tint = on.copy(alpha = 0.7f), modifier = Modifier.padding(end = 6.dp).size(22.dp))
+    }
+}
+
 /** Queue artwork in play order; the middle one is full size and the neighbors shrink and dim, so they feel farther away. */
 @Composable
 private fun ArtworkCarousel(state: PlayerScreenUiState, onEvent: (UIEventsPlayer) -> Unit, modifier: Modifier) {
@@ -555,7 +609,7 @@ private fun ArtworkCarousel(state: PlayerScreenUiState, onEvent: (UIEventsPlayer
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
         // Sized from the height left over: as big as fits, never wider than the screen minus a margin.
         // Narrower than the screen so the shrunken neighbors peek in at the sides.
-        val art = minOf(maxWidth * 0.84f, maxHeight * 0.96f - ArtworkTop)
+        val art = minOf(maxWidth * ART_WIDTH, maxHeight - ArtworkTop)
         if (queue.isEmpty() || current < 0) {
             Artwork(state.currentSelectedSong.artworkImgUri, Modifier.padding(top = ArtworkTop).size(art).softShadow())
             return@BoxWithConstraints
@@ -578,7 +632,7 @@ private fun ArtworkCarousel(state: PlayerScreenUiState, onEvent: (UIEventsPlayer
             contentPadding = PaddingValues(horizontal = (maxWidth - art) / 2),
             pageSpacing = 12.dp,
             key = { queue[it].index },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth().height(art + ArtworkTop),
         ) { page ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Artwork(
@@ -599,6 +653,10 @@ private fun ArtworkCarousel(state: PlayerScreenUiState, onEvent: (UIEventsPlayer
         }
     }
 }
+
+/** How much of the screen's width the cover takes, and the height of everything else when the next song shows too. */
+private const val ART_WIDTH = 0.86f
+private val CONTROLS_WITH_NEXT = 428.dp
 
 /** Space between the top buttons and the cover. */
 private val ArtworkTop = 8.dp

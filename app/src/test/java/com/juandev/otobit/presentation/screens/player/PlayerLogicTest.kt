@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.domain.player.RepeatMode
+import com.juandev.otobit.domain.player.QueueItem
 import com.juandev.otobit.domain.model.SongData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,5 +66,24 @@ class PlayerLogicTest {
         val targets = songMenuTargets(song)
         assertNull(targets.albumId)
         assertNull(targets.artist)
+    }
+
+    private fun item(index: Int) = QueueItem(index, index.toLong(), "t$index", "a", null)
+
+    @Test fun nextUp_followsThePlayOrder() {
+        val queue = listOf(item(2), item(0), item(1)) // shuffled: the play order is not the index order
+        assertEquals(item(1), nextUp(queue, 0, RepeatMode.OFF))
+    }
+
+    @Test fun nextUp_afterTheLastSong_dependsOnRepeat() {
+        val queue = listOf(item(0), item(1))
+        assertNull(nextUp(queue, 1, RepeatMode.OFF))
+        assertEquals(item(0), nextUp(queue, 1, RepeatMode.ALL))
+        assertEquals(item(1), nextUp(queue, 1, RepeatMode.ONE)) // it plays again
+    }
+
+    @Test fun nextUp_withoutACurrentSong_isNothing() {
+        assertNull(nextUp(emptyList(), -1, RepeatMode.ALL))
+        assertNull(nextUp(listOf(item(0)), 7, RepeatMode.ALL))
     }
 }

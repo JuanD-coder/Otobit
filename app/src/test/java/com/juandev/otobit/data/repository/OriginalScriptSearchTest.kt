@@ -56,13 +56,15 @@ class OriginalScriptSearchTest {
     }
 
     @Test fun anotherSongOfTheArtistWithTheSameLengthDoesNotStopTheSearch() = runTest {
-        // The artist-only stage brings a kanji title of the same length: a guess, not an answer.
+        // The artist-only stage, reached when the stores don't help, brings a kanji title of the same length: a guess, not an answer.
         val guess = 200 to """{"recordings":[{"id":"r2","title":"微熱","length":362000,"artist-credit":[{"name":"aiko"}],"releases":[]}]}"""
         val (repo, web) = search(*store, noDeezer, "query=artist" to guess, "musicbrainz.org" to emptyMb)
         val found = repo.search("koi wo shita nowa", "aiko", null, 362_000)
         assertEquals("恋をしたのは", found.first().title)
-        assertTrue(found.first { it.ids.recording == "r2" }.score < MatchScorer.DEFAULT_THRESHOLD)
+        assertTrue(found.none { it.ids.recording == "r2" && it.score >= MatchScorer.DEFAULT_THRESHOLD })
         assertTrue(web.requests.any { it.url.host == "itunes.apple.com" })
+        val (alone, _) = search(noDeezer, "query=artist" to guess, "musicbrainz.org" to emptyMb)
+        assertTrue(alone.search("koi wo shita nowa", "aiko", null, 362_000).first { it.ids.recording == "r2" }.score < MatchScorer.DEFAULT_THRESHOLD)
     }
 
     @Test fun oneFailingSourceDoesNotStopTheOther() = runTest {

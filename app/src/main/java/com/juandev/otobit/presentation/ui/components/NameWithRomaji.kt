@@ -26,6 +26,10 @@ val LocalRomaji = compositionLocalOf<Map<String, String>> { emptyMap() }
 @Composable
 fun romajiOf(name: String): String? = LocalRomaji.current[name]
 
+/** [name] and its romaji in one line, where there is no room for a second one. */
+@Composable
+fun withRomaji(name: String): String = listOfNotNull(name, romajiOf(name)).joinToString(" · ")
+
 /** [name] with its romaji (smaller, muted, one line) underneath; the second line fades in when it is ready. */
 @Composable
 fun NameWithRomaji(

@@ -28,7 +28,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // ponytail: the debug key, so this build installs over the one from Android Studio; an own key before publishing.
+            signingConfig = signingConfigs.getByName("debug")
+            // No phone is x86 (x86_64 is the emulator).
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

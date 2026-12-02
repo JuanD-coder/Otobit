@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.remote
 
+import java.util.concurrent.TimeUnit
 import com.juandev.otobit.core.metadata.CoverArt
 import com.juandev.otobit.core.metadata.MetadataCandidate
 import kotlinx.coroutines.Dispatchers
@@ -13,10 +14,12 @@ import javax.inject.Singleton
 
 /**
  * Asks the Cover Art Archive whether a front cover exists, so the app never offers one that then fails to download.
- * A HEAD on the 250 px front (redirects are followed); definitive answers (200 / 404) are cached for the session.
+ * A HEAD on the 250 px front; definitive answers are cached for the session. The archive redirects to a slow image host
+ * when there is a cover, so the redirect itself is the answer.
  */
 @Singleton
-class CoverArtChecker @Inject constructor(private val http: OkHttpClient) {
+class CoverArtChecker @Inject constructor(http: OkHttpClient) {
+    private val http = quick(http)
     private val cache = ConcurrentHashMap<String, Boolean>()
 
     /** True/false when the archive answered; null when it could not be asked (offline, 5xx, rate limit): not cached. */
@@ -25,7 +28,7 @@ class CoverArtChecker @Inject constructor(private val http: OkHttpClient) {
         val answer = withContext(Dispatchers.IO) {
             try {
                 http.newCall(Request.Builder().url(url).head().header("User-Agent", MusicBrainzClient.USER_AGENT).build()).execute()
-                    .use { r -> when { r.isSuccessful -> true; r.code == 404 -> false; else -> null } }
+                    .use { r -> when { r.isSuccessful || r.isRedirect -> true; r.code == 404 -> false; else -> null } }
             } catch (e: IOException) {
                 null
             }
@@ -57,5 +60,9 @@ class CoverArtChecker @Inject constructor(private val http: OkHttpClient) {
             }
         }
         return c.copy(coverUrl = null, coverUrlLarge = null, coverUnavailable = true)
+    }
+
+    internal companion object {
+        fun quick(http: OkHttpClient): OkHttpClient = http.newBuilder().followRedirects(false).callTimeout(5, TimeUnit.SECONDS).build()
     }
 }

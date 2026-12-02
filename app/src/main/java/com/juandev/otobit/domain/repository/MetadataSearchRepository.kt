@@ -11,6 +11,12 @@ interface MetadataSearchRepository {
     suspend fun search(title: String, artist: String?, album: String?, durationMs: Long?): List<MetadataCandidate>
 
     /**
+     * What a song with a [title] in Latin letters may be called in Japanese, the name most services give first; empty when
+     * none is known or the title is Japanese already. Throws IOException when offline.
+     */
+    suspend fun japaneseTitles(title: String, artist: String?, durationMs: Long?): List<String> = emptyList()
+
+    /**
      * The candidates of one MusicBrainz recording (one per release, best first), e.g. from audio recognition.
      * Empty when the id is unknown. Throws IOException when offline or the service is unavailable.
      */

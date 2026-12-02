@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.artists
 
+import com.juandev.otobit.presentation.screens.metadata.FileWrite
 import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.presentation.FakeMetadataRepository
@@ -40,8 +41,13 @@ class ArtistMergeViewModelTest {
     private val store = object : com.juandev.otobit.domain.repository.MetadataRepository by metadata {
         override suspend fun save(patch: MetadataOverlay, manual: Boolean) { saving.await(); metadata.save(patch, manual) }
     }
-    private val merger by lazy { ArtistMerger(flaky, store) }
-    private fun vm() = ArtistMergeViewModel(flaky, merger, Dispatchers.Main).also { v ->
+    private val file = java.io.File.createTempFile("merges", ".json").apply { delete(); deleteOnExit() }
+    private fun merger(songs: com.juandev.otobit.domain.repository.SongRepository = flaky) =
+        ArtistMerger(songs, store, CoroutineScope(Dispatchers.Main), file, Dispatchers.Main)
+    private var merger = lazy { merger() }
+    /** The process ended: what comes back is only what was stored. */
+    private fun restart() { merger = lazy { merger() } }
+    private fun vm() = ArtistMergeViewModel(flaky, merger.value, Dispatchers.Main).also { v ->
         CoroutineScope(Dispatchers.Main).launch { v.state.collect {} }
         CoroutineScope(Dispatchers.Main).launch { v.duplicateCount.collect {} }
     }
@@ -186,7 +192,7 @@ class ArtistMergeViewModelTest {
     @Test fun a_song_written_to_its_file_is_no_longer_undone() {
         val v = vm(); val id = v.group().id
         v.toggle(id, "Radiohea"); v.merge(id)                                       // songs 4 and 5
-        v.fileWritten(4); v.fileWritten(4); v.fileWritten(99)
+        v.onFile(4, FileWrite.WRITTEN); v.onFile(4, FileWrite.WRITTEN); v.onFile(99, FileWrite.WRITTEN)
         assertEquals("Merged 2 songs into Radiohead. 1 music file was changed too; Undo covers the rest", v.state.value.notice?.text)
         v.undo()
         assertEquals(setOf(4L), metadata.overlays.value.keys)                       // the file and the app still agree
@@ -194,7 +200,7 @@ class ArtistMergeViewModelTest {
     }
 
     @Test fun nothing_can_be_undone_once_every_file_is_written() {
-        val v = vm(); v.merge(v.group().id); v.fileWritten(5)
+        val v = vm(); v.merge(v.group().id); v.onFile(5, FileWrite.WRITTEN)
         assertEquals("Merged 1 song into Radiohead. The music files were changed too, so this can't be undone here", v.state.value.notice?.text)
         assertFalse(v.state.value.notice!!.undoable)
         v.undo()
@@ -205,7 +211,7 @@ class ArtistMergeViewModelTest {
         val broken = object : com.juandev.otobit.domain.repository.SongRepository by songs {
             override fun observeSongs() = kotlinx.coroutines.flow.flow<List<com.juandev.otobit.domain.model.SongData>> { error("db") }
         }
-        val m = ArtistMerger(broken, metadata)
+        val m = merger(broken)
         m.merge(setOf("Radiohea"), "Radiohead")
         assertEquals(MergeStatus(false, MergeNotice("Couldn't read the library", emptyList())), m.status.value)
     }
@@ -213,5 +219,101 @@ class ArtistMergeViewModelTest {
     @Test fun undo_with_no_later_edit_leaves_no_overlay() {
         val v = vm(); v.merge(v.group().id); v.undo()
         assertTrue(metadata.overlays.value.isEmpty())
+    }
+
+    @Test fun undo_waits_for_a_file_that_is_being_written() {
+        val left = vm(); val id = left.group().id
+        left.toggle(id, "Radiohea"); left.merge(id)                                 // songs 4 and 5
+        left.onFile(4, FileWrite.STARTED)
+        left.viewModelScope.cancel()                                                // the write goes on
+        val back = vm()
+        assertTrue(back.state.value.busy)
+        back.undo()
+        assertEquals(setOf(4L, 5L), metadata.overlays.value.keys)
+        back.onFile(4, FileWrite.WRITTEN)
+        assertFalse(back.state.value.busy)
+        back.undo()
+        assertEquals(setOf(4L), metadata.overlays.value.keys)
+    }
+
+    @Test fun a_file_that_could_not_be_written_is_still_undone() {
+        val v = vm(); v.merge(v.group().id)
+        v.onFile(5, FileWrite.STARTED); v.onFile(5, FileWrite.UNTOUCHED)
+        assertFalse(v.state.value.busy)
+        v.undo()
+        assertTrue(metadata.overlays.value.isEmpty())
+    }
+
+    /** Merges "Radiohea" (song 4) and then, as another merge, "Blur" (song 6) into "Oasis". */
+    private fun twoMerges(v: ArtistMergeViewModel) {
+        val id = v.group().id
+        v.toggle(id, "radiohead "); v.toggle(id, "Radiohea"); v.merge(id)
+        merger.value.merge(setOf("Blur"), "Oasis")
+    }
+
+    @Test fun several_merges_are_undone_newest_first() {
+        val v = vm(); twoMerges(v)
+        assertEquals(setOf(4L, 6L), metadata.overlays.value.keys)
+        v.undo()
+        assertEquals(setOf(4L), metadata.overlays.value.keys)
+        assertEquals("Restored 1 song. Undo still applies to the merge into Radiohead", v.state.value.notice?.text)
+        assertEquals(listOf(4L), v.state.value.notice?.songIds)
+        v.undo()
+        assertTrue(metadata.overlays.value.isEmpty())
+        assertEquals("Restored 1 song", v.state.value.notice?.text)
+        assertFalse(v.state.value.notice!!.undoable)
+    }
+
+    @Test fun merges_can_be_undone_after_the_app_was_closed() {
+        twoMerges(vm())
+        restart()
+        val v = vm()
+        assertEquals("Last merge: 1 song into Oasis", v.state.value.notice?.text)
+        v.undo()
+        restart()
+        val again = vm()
+        assertEquals("Last merge: 1 song into Radiohead", again.state.value.notice?.text)
+        again.undo()
+        assertTrue(metadata.overlays.value.isEmpty())
+        restart()
+        assertNull(vm().state.value.notice)
+    }
+
+    @Test fun a_merge_the_app_was_closed_in_the_middle_of_can_be_undone() {
+        saving = CompletableDeferred()
+        val v = vm(); val id = v.group().id
+        v.toggle(id, "Radiohea"); v.merge(id)                                       // stuck before song 4 is saved
+        kotlinx.coroutines.runBlocking { metadata.save(MetadataOverlay(4, artist = "Radiohead"), true) } // it got that far
+        restart()
+        saving = CompletableDeferred(Unit)
+        val back = vm()
+        back.undo()
+        assertTrue(metadata.overlays.value.isEmpty())
+        assertEquals("Restored 1 song; 1 was edited since and left alone", back.state.value.notice?.text)
+    }
+
+    @Test fun a_file_being_written_when_the_app_closed_is_not_undone() {
+        val v = vm(); val id = v.group().id
+        v.toggle(id, "Radiohea"); v.merge(id)                                       // songs 4 and 5
+        v.onFile(4, FileWrite.STARTED)
+        restart()
+        val back = vm(); back.undo()
+        assertEquals(setOf(4L), metadata.overlays.value.keys)
+    }
+
+    @Test fun writing_the_files_of_the_last_merge_leaves_the_one_before_to_undo() {
+        val v = vm(); twoMerges(v)
+        v.onFile(6, FileWrite.STARTED); v.onFile(6, FileWrite.WRITTEN)
+        assertEquals("Merged 1 song into Oasis. The music files were changed too, so this can't be undone here. Undo still applies to the merge into Radiohead", v.state.value.notice?.text)
+        v.undo()
+        assertEquals(setOf(6L), metadata.overlays.value.keys)
+    }
+
+    @Test fun a_broken_history_file_is_ignored() {
+        file.writeText("{not json")
+        val v = vm()
+        assertNull(v.state.value.notice); assertFalse(v.state.value.busy)
+        v.merge(v.group().id)
+        assertEquals("Merged 1 song into Radiohead", v.state.value.notice?.text)
     }
 }

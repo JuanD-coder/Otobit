@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.presentation.screens.metadata.NamesState
 import com.juandev.otobit.core.metadata.MatchScorer
 import com.juandev.otobit.core.metadata.MetadataCandidate
 import com.juandev.otobit.core.metadata.MetadataIds
@@ -229,6 +230,41 @@ class MetadataEditorTest {
         v.setQuery("  "); search.error = null; search.result = listOf(candidate)
         v.search() // blank query: nothing happens
         assertEquals(SearchState.Offline, v.state.value.search)
+    }
+
+    @Test
+    fun theJapaneseName_isOffered_andSearchesWhenChosen() {
+        val v = vm()
+        val gate = CompletableDeferred<Unit>().also { search.gate = it }
+        search.names = listOf("恋人へ", "恋人")
+        v.findNames()
+        assertEquals(NamesState.Searching, v.state.value.names)
+        gate.complete(Unit)
+        assertEquals(NamesState.Found(listOf("恋人へ", "恋人")), v.state.value.names)
+        assertEquals(listOf<Any?>("Koibito", "Tokyo", 200_000L), search.nameQueries.single())
+
+        search.result = listOf(candidate)
+        v.searchAs("恋人へ")
+        assertEquals("恋人へ", v.state.value.query)
+        assertEquals("恋人へ", search.queries.single().first())
+        assertEquals(NamesState.Found(listOf("恋人へ", "恋人")), v.state.value.names) // the others stay at hand
+        v.searchAs("Koibito") // and so does the way back
+        assertEquals("Koibito", v.state.value.query)
+        assertEquals("Koibito", v.state.value.form.current.title) // the song itself is not renamed by searching
+    }
+
+    @Test
+    fun theJapaneseName_unknownOrOffline_saysSo_andATypedTitleStartsOver() {
+        val v = vm()
+        v.findNames()
+        assertEquals(NamesState.None, v.state.value.names)
+        search.namesError = IOException("offline")
+        v.findNames()
+        assertEquals(NamesState.Offline, v.state.value.names)
+        v.setQuery("Other")
+        assertEquals(NamesState.Idle, v.state.value.names)
+        v.setQuery(" "); v.findNames()
+        assertEquals(2, search.nameQueries.size)
     }
 
     @Test

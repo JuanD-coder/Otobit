@@ -1,5 +1,7 @@
 package com.juandev.otobit.data.remote
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
 import com.juandev.otobit.core.lyrics.containsKana
 import com.juandev.otobit.core.metadata.MetadataCandidate
 import com.juandev.otobit.core.metadata.containsHan
@@ -19,24 +21,42 @@ import javax.inject.Singleton
 /**
  * Keyless iTunes search. Its stores name one track in their own script ("Koi wo Shita nowa" in the US, "恋をしたのは" in
  * Japan) under the same id, which is how a title typed in romaji gets its Japanese one.
- * Two requests per search (about 20 a minute are allowed). Network and format problems surface as [IOException].
+ * Two to four requests per search (about 20 a minute are allowed). Network and format problems surface as [IOException].
  */
 @Singleton
 class ITunesClient @Inject constructor(private val http: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun searchTracks(title: String, artist: String?): List<MetadataCandidate> {
+    /**
+     * A title in Latin letters is asked to both stores: the Japanese one knows songs by their English name too, and
+     * answers with the Japanese one.
+     */
+    suspend fun searchTracks(title: String, artist: String?): List<MetadataCandidate> = coroutineScope {
         val term = listOfNotNull(artist?.takeIf { it.isNotBlank() }, title).joinToString(" ")
-        val (home, other) = if (containsKana(term) || containsHan(term)) JAPAN to US else US to JAPAN
-        var store = home
-        val found = search(term, home).ifEmpty { store = other; search(term, other) }
-        if (found.isEmpty()) return emptyList()
-        val twins = try { lookup(found.map { it.trackId }, if (store == US) JAPAN else US) } catch (e: IOException) { emptyList() }.associateBy { it.trackId }
-        return found.map { t ->
-            val twin = twins[t.trackId]
-            if (store == US) candidate(native = twin ?: t, latin = t) else candidate(native = t, latin = twin ?: t)
+        val (us, japan) = if (containsKana(term) || containsHan(term)) {
+            val home = search(term, JAPAN)
+            (if (home.isEmpty()) search(term, US) else emptyList()) to home
+        } else {
+            val other = async { attempt { search(term, JAPAN) } }
+            val home = attempt { search(term, US) }
+            if (home.isFailure && other.await().isFailure) home.getOrThrow()
+            home.getOrDefault(emptyList()) to other.await().getOrDefault(emptyList())
+        }
+        val inUs = us.associateBy { it.trackId }
+        val inJapan = japan.associateBy { it.trackId }
+        val japanTwins = async { twins(inUs.keys - inJapan.keys, JAPAN) }
+        val usTwins = twins(inJapan.keys - inUs.keys, US)
+        (inUs.keys + inJapan.keys).map { id ->
+            val latin = inUs[id] ?: usTwins[id]
+            val native = inJapan[id] ?: japanTwins.await()[id]
+            candidate(native = native ?: latin!!, latin = latin ?: native!!)
         }
     }
+
+    private suspend fun twins(ids: Set<Long>, country: String): Map<Long, TrackDto> =
+        if (ids.isEmpty()) emptyMap() else attempt { lookup(ids.toList(), country) }.getOrDefault(emptyList()).associateBy { it.trackId }
+
+    private suspend fun <T> attempt(block: suspend () -> T): Result<T> = try { Result.success(block()) } catch (e: IOException) { Result.failure(e) }
 
     private fun candidate(native: TrackDto, latin: TrackDto): MetadataCandidate {
         // Only a Japanese spelling is worth showing instead: the other store's may be just another edition's wording.

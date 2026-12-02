@@ -58,6 +58,9 @@ data class EditorUiState(
     val cover: String? = null,
     val query: String = "",
     val search: SearchState = SearchState.Idle,
+    val names: NamesState = NamesState.Idle,
+    /** The title [names] were looked up for: the way back from them. */
+    val namedTitle: String = "",
     val recognition: RecognitionState = RecognitionState.Idle,
     val selected: MetadataCandidate? = null,
     val checked: Set<MetadataField> = emptySet(),
@@ -101,6 +104,7 @@ class MetadataEditorViewModel @Inject constructor(
     private var baseCover: String? = null
     private var coverOverride: String? = null
     private var searchJob: Job? = null
+    private var namesJob: Job? = null
     private var recognizeJob: Job? = null
     private var enrichJob: Job? = null
     private var pickerJob: Job? = null
@@ -153,7 +157,37 @@ class MetadataEditorViewModel @Inject constructor(
 
     fun toggleLock(field: MetadataField) = _state.update { it.copy(form = it.form.toggleLock(field)) }
 
-    fun setQuery(text: String) = _state.update { it.copy(query = text) }
+    /** A title typed by hand is another search: the names found for the one before no longer apply. */
+    fun setQuery(text: String) {
+        namesJob?.cancel()
+        _state.update { it.copy(query = text, names = NamesState.Idle) }
+    }
+
+    /** Looks up what the song may be called in Japanese. */
+    fun findNames() {
+        val s = _state.value
+        val query = s.query.trim()
+        if (query.isEmpty()) return
+        namesJob?.cancel()
+        _state.update { it.copy(names = NamesState.Searching, namedTitle = query) }
+        namesJob = viewModelScope.launch {
+            val result = try {
+                val found = searchRepository.japaneseTitles(query, s.form.current.artist.trim().ifEmpty { null }, s.song?.duration?.toLong())
+                if (found.isEmpty()) NamesState.None else NamesState.Found(found)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                NamesState.Offline
+            }
+            _state.update { it.copy(names = result) }
+        }
+    }
+
+    /** Searches by another name of the song; the names found stay to choose from. */
+    fun searchAs(name: String) {
+        _state.update { it.copy(query = name) }
+        search()
+    }
 
     /** Saves the edits to the overlay; [onSaved] runs once they are stored (at once when there is nothing to save). */
     fun save(onSaved: () -> Unit = {}) {

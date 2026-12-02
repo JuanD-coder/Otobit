@@ -7,13 +7,15 @@ import java.util.Locale
 data class ArtistVariant(val name: String, val songs: Int)
 
 /**
- * Artist spellings that are very likely one artist. [keep] is the suggested name. Variants with the same
- * [artistDuplicateKey] as [keep] are a strong match (safe to preselect); the others are only suggestions
- * (one character off).
+ * Artist spellings that are very likely one artist. [keep] is the suggested name. Variants that are [isSafe] are a
+ * strong match (safe to preselect); the others are only suggestions (one character off, or a credit glued together).
  */
 data class DuplicateGroup(val variants: List<ArtistVariant>, val keep: String) {
     val keepKey: String get() = artistDuplicateKey(keep)
-    val strong: Boolean get() = variants.all { artistDuplicateKey(it.name) == keepKey }
+    val strong: Boolean get() = variants.all { isSafe(it.name) }
+    /** [name] is [keep] spelled another way; a credit ("Ann, Tom") only when its words are the same too, unlike "AnnTom". */
+    fun isSafe(name: String): Boolean = artistDuplicateKey(name) == keepKey &&
+        (listOf(name, keep).none(COLLAB::containsMatchIn) || artistWords(name) == artistWords(keep))
     /** Stable across recomputation while the group's variants stay the same. */
     val id: String get() = variants.map { it.name }.sorted().joinToString("\u0000")
 }
@@ -25,7 +27,9 @@ private val COLLAB = Regex("""[,;/&+]|\b(and|feat|ft|featuring|with|vs|x)\b""", 
  * punctuation and symbols are ignored, "&" reads as "and", a leading "the" is dropped. Kana/kanji/hangul only get
  * the normalization (their readings are not guessed). Blank when nothing is left.
  */
-fun artistDuplicateKey(name: String): String {
+fun artistDuplicateKey(name: String): String = artistWords(name).joinToString("")
+
+private fun artistWords(name: String): List<String> {
     val nfd = Normalizer.normalize(Normalizer.normalize(name, Normalizer.Form.NFKC), Normalizer.Form.NFD)
         .lowercase(Locale.ROOT).replace("&", " and ")
     val tokens = mutableListOf<StringBuilder>()
@@ -40,7 +44,7 @@ fun artistDuplicateKey(name: String): String {
         }
     }
     if (tokens.size > 1 && tokens[0].toString() == "the") tokens.removeAt(0)
-    return tokens.joinToString("")
+    return tokens.map { it.toString() }
 }
 
 private fun isLatin(key: String) = key.all { it.code < 0x250 || it.code in 0x1E00..0x1EFF }
