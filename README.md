@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="Ícono de Otobit: un disco que también es el sol, con olas japonesas">
+
 # Otobit
 
 Reproductor de música para Android que toca las canciones guardadas en el teléfono. Está pensado
@@ -37,6 +39,12 @@ pide permiso para instalar apps de fuera de la tienda.
 - Une artistas escritos de formas distintas.
 - Puede guardar los cambios dentro de los archivos de música.
 
+**Copia de seguridad**
+- Guarda en un solo archivo las playlists, favoritos, estadísticas, letras, datos editados, imágenes y
+  ajustes, y los recupera en el mismo teléfono o en otro.
+- No incluye los archivos de música ni las claves de Spotify y AcoustID.
+- Restaurar reemplaza lo que haya en la app.
+
 ## Permisos y privacidad
 
 | Permiso | Para qué |
@@ -60,6 +68,9 @@ Hace falta el SDK de Android 37 y JDK 17 o superior.
 ./gradlew :app:testDebugUnitTest      # pruebas del código
 ./gradlew :app:connectedDebugAndroidTest   # pruebas en un emulador
 ```
+
+`assembleRelease` firma con la clave de `~/.android/otobit/keystore.properties`. Sin ese archivo el APK
+sale sin firmar y no se puede instalar.
 
 Las pruebas en dispositivo desinstalan la app al terminar: conviene usar un emulador.
 

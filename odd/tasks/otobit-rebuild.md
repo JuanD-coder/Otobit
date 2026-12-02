@@ -100,6 +100,12 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
   - S26.10 The numbers of the top are cut at the bottom: fix.
   - S26.11 Mini player: the margin of the cover is thin, not a thick line.
 
+- **S27 (user 2026-12-02, verbatim in L87-L89), branch `feat/backup`:**
+  - S27.1 The three checks left from S26 (playlist with an own picture, mail and GitHub links, exporting twice).
+  - S27.2 "llanza una relise y actuliza el readme": README and a published release, signed with an own key ("la recomenddada").
+  - S27.3 "haz que la app pueda crear bakup": save and restore a backup. Assumption: made by hand from Settings, not by itself; keys and music files left out; a restore replaces what is there.
+  - S27.4 A professional app icon in the style and identity of the app, from references.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
@@ -183,6 +189,10 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R6-T4 | S26.4 | inline | done | 326e95a: PlaylistFileTest, PlaylistTransferViewModelTest green (parser, similarity, fingerprint) |
 | R6-T5 | S26.8, S26.9 | inline | done | d133425: 619 JVM tests, lint and release build pass |
 | R6-T6 | S26.7, all | inline | done | Release build on emulator-5554: options sheet, locate button with 263 songs (frames like a fling), lyrics search, collage light/dark, export, import by similarity and by fingerprint, reorder, album, settings, developer; 48 connected tests, 620 JVM tests, lint; native assess: medium, under_budget |
+| R7-T1 | S27.1 | inline | done | emulator-5554: own picture as hero, mail and both GitHub links open, second export is "Night drive (1).m3u8" |
+| R7-T2 | S27.3 | inline | done | b4431b5; RED: unresolved Backup; 634 JVM, 53 connected; emulator: backup, app data cleared, restored with its picture |
+| R7-T3 | S27.4 | inline | done | 3b483e4; four and then three proposals compared at 32-260 px; A dropped (like a Poke Ball), F chosen; monochrome seen rendered, not on a launcher |
+| R7-T4 | S27.2 | inline | in progress | e801526 README; 2880fd3 own key in ~/.android/otobit (not in git); release pending |
 
 ## Pending
 
@@ -337,3 +347,6 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L84 (2026-12-02, user, verbatim):** "Si haz eso y sube los cambios" (branch pushed, device selector untracked: e39a135); then "si yy una cosa y en que en el reproductor quedo redundate la colo de repoducion donde muestra el siguinte y el boton de arriba, elimina el boton de arribapara quitar la redundancia" (merge to main authorized).
 - **L85 (2026-12-02, user, verbatim):** "Si, Ademas mejjora la busqueda de letras y el dieno del componente que lo botones no estan alioneados, en la lista de canciones cuando periono el inidcador que me lleva a la cancion en lla lista sse ve trabado haz que se mas fluido ademas mejoras las opciones de las canciones y agrega icoonos, haz que to pueda importar o exportar una play liista y las caniones que no encuntra busca la pareciidad o huella y si no esta nbo muestrte el campo de la cancion, para la playt list te pedi este fondo y portada [Image #5] es tipo collage con las canciiones, hazlo y clao quuee to puedo colocar mis portadas personllizadas, mejora como se presentan las caniones de los abunes y los fondos de ello, es decir mejorra la interfaz ayudate de skill y de laas referecnias, ademas agrega un pagina donde indique el desarrollador y sus datos publicos como correo  y mejora como se presenta la pagina de configuraciones que se alinean al estilo e identidad, los numeros del top se corta por la parte inferior solucionalo y sobre la margen del pequeno reporiuctor d ela portada era algo delagdo no una margen o linea gruesa" ("Si" answers deleting `feat/player-and-search`: deleted after PR #5, 281ed02, which held it all.)
 - L86 (2026-12-02): S26 implemented in 00eee87, 54c037d, 031ca1b, 326e95a, d133425 and the fix after the emulator run. Risk: none for stored data; album order now follows track numbers (S26.6). Export writes Chromaprint fingerprints (about 4 s a song on the emulator, can be skipped). Not checked: custom cover as hero with a real picture, mail and GitHub links opened.
+- **L87 (2026-12-02, user, verbatim):** "prubalas y con esto llanza una relise y actuliza el readme".
+- **L88 (2026-12-02, user, verbatim):** "la recomenddada ademas haz que la app pueda crear bakup" (own signing key). Risk: item 1 (a restore replaces stored data), item 5 (signing); independent verifier launched; native assess high, review due.
+- **L89 (2026-12-02, user, verbatim):** "Listo lo ultimo para cerras fusca referecncias a unestro estilo e identidad para que disenes un inbic para la app profesional al estilo que quermeos transmitir y lo que representa". Assumption: "inbic" = icon.
