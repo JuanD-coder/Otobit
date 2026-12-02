@@ -14,11 +14,11 @@ import androidx.compose.runtime.Composable
  * The content then pads itself with statusBarsPadding / navigationBarsPadding.
  */
 @Composable
-fun Modifier.bleedIntoSystemBars(): Modifier {
+fun Modifier.bleedIntoSystemBars(bottomToo: Boolean = true): Modifier {
     val density = LocalDensity.current
     val insets = WindowInsets.systemBars
     val top by rememberUpdatedState(insets.getTop(density))
-    val bottom by rememberUpdatedState(insets.getBottom(density))
+    val bottom by rememberUpdatedState(if (bottomToo) insets.getBottom(density) else 0)
     return layout { measurable, constraints ->
         val extra = top + bottom
         val placeable = measurable.measure(

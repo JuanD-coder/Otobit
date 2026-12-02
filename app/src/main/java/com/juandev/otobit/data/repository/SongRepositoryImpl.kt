@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.repository
 
+import com.juandev.otobit.domain.model.albumOrder
 import com.juandev.otobit.data.local.ContentResolverHelper
 import com.juandev.otobit.data.local.db.SongDao
 import com.juandev.otobit.data.local.db.SongMetadataDao
@@ -58,6 +59,6 @@ class SongRepositoryImpl @Inject constructor(
         }
 
     override fun observeSongsByAlbum(albumId: Long): Flow<List<SongData>> =
-        songDao.observeByAlbum(albumId).withOverlays(metadataDao).map { songs -> songs.sortedBy { it.title.lowercase() } }
+        songDao.observeByAlbum(albumId).withOverlays(metadataDao).map(::albumOrder)
 
 }

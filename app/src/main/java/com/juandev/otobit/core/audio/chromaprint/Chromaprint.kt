@@ -219,6 +219,75 @@ class Chromaprint {
             return base64(head + pack(normal, 3) + pack(exceptional, 5))
         }
 
+        /** Undoes [encode]; null for anything that isn't one of its fingerprints. The text may come from a file of someone else. */
+        fun decode(text: String): IntArray? {
+            val data = unbase64(text) ?: return null
+            if (data.size < 4 || data[0].toInt() != ALGORITHM) return null
+            val size = (data[1].toInt() and 255 shl 16) or (data[2].toInt() and 255 shl 8) or (data[3].toInt() and 255)
+            // Every value takes three bits or more.
+            if (size == 0 || size * 3L > (data.size - 4) * 8L) return null
+            fun bits(start: Int, index: Int, width: Int): Int? {
+                var v = 0
+                for (b in 0 until width) {
+                    val pos = index * width + b
+                    val byte = data.getOrNull(start + (pos shr 3))?.toInt() ?: return null
+                    v = v or ((byte shr (pos and 7) and 1) shl b)
+                }
+                return v
+            }
+            val normal = ArrayList<Int>()
+            var ends = 0
+            while (ends < size) {
+                val v = bits(4, normal.size, 3) ?: return null
+                normal.add(v)
+                if (v == 0) ends++
+            }
+            val exceptions = 4 + (normal.size * 3 + 7) / 8
+            val out = IntArray(size)
+            var at = 0
+            var bit = 0
+            var taken = 0
+            for (v in normal) {
+                if (v == 0) {
+                    if (at > 0) out[at] = out[at] xor out[at - 1]
+                    at++; bit = 0
+                    continue
+                }
+                bit += if (v == 7) 7 + (bits(exceptions, taken++, 5) ?: return null) else v
+                if (bit > 32) return null
+                out[at] = out[at] or (1 shl (bit - 1))
+            }
+            return out
+        }
+
+        /** How much two sounds are the same, 0..1 (about half for two that have nothing in common), wherever each one starts. */
+        fun similarity(a: IntArray, b: IntArray): Double {
+            var best = 0.0
+            for (shift in -MAX_SHIFT..MAX_SHIFT) {
+                val from = maxOf(0, -shift)
+                val until = minOf(a.size, b.size - shift)
+                if (until - from < MIN_OVERLAP) continue
+                var wrong = 0L
+                for (i in from until until) wrong += Integer.bitCount(a[i] xor b[i + shift])
+                best = maxOf(best, 1.0 - wrong / (32.0 * (until - from)))
+            }
+            return best
+        }
+
+        private const val MAX_SHIFT = 60 // about 7 seconds
+        private const val MIN_OVERLAP = 80 // about 10 seconds
+
+        private fun unbase64(text: String): ByteArray? {
+            val values = text.map { c -> B64.indexOf(c).also { if (it < 0) return null } }
+            if (values.size % 4 == 1) return null
+            return ByteArray(values.size * 6 / 8) { i ->
+                val bit = i * 8
+                val k = bit / 6
+                val pair = (values[k] shl 6) or values[k + 1]
+                (pair shr (4 - bit % 6)).toByte()
+            }
+        }
+
         /** Little-endian bit packing, [bits] per value, as PackInt3Array / PackInt5Array. */
         private fun pack(values: List<Int>, bits: Int): ByteArray {
             val out = ByteArray((values.size * bits + 7) / 8)

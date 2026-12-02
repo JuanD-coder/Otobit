@@ -1,5 +1,8 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -56,6 +59,32 @@ internal fun playingPlace(row: Int?, firstVisible: Int, lastVisible: Int): Playi
     else -> PlayingPlace.VISIBLE
 }
 
+/** The row to start gliding from so that only about a [page] of rows goes by, however far [target] is; null when it is near. */
+internal fun glideStart(target: Int, first: Int, page: Int): Int? {
+    val end = target - page / 3
+    return when {
+        end - first > page -> end - page
+        first - end > page -> end + page
+        else -> null
+    }?.coerceAtLeast(0)
+}
+
+/** Brings row [to] a third of the way down in one even movement: rows in between that nobody could read are skipped. */
+private suspend fun LazyListState.glideTo(to: Int, reduced: Boolean) {
+    val third = layoutInfo.viewportSize.height / 3
+    if (!reduced) {
+        glideStart(to, firstVisibleItemIndex, layoutInfo.visibleItemsInfo.size)?.let { scrollToItem(it) }
+        val seen = layoutInfo.visibleItemsInfo
+        val rowHeight = if (seen.isEmpty()) 0 else seen.sumOf { it.size } / seen.size
+        val distance = (to - firstVisibleItemIndex) * rowHeight - firstVisibleItemScrollOffset - third
+        animateScrollBy(distance.toFloat(), tween(GLIDE_MS, easing = FastOutSlowInEasing))
+    }
+    // Where it already is, unless a row was taller than the average.
+    scrollToItem(to, -third)
+}
+
+private const val GLIDE_MS = 450
+
 /** A small pill, there only while the playing song ([row]) is out of sight; it scrolls the list to it. */
 @Composable
 fun NowPlayingButton(rows: LazyListState, row: Int?, isPlaying: Boolean, modifier: Modifier = Modifier) {
@@ -78,9 +107,7 @@ fun NowPlayingButton(rows: LazyListState, row: Int?, isPlaying: Boolean, modifie
         Surface(
             onClick = {
                 val to = target ?: return@Surface
-                // The row lands a third of the way down, not glued to the top.
-                val offset = -rows.layoutInfo.viewportSize.height / 3
-                scope.launch { if (reduced) rows.scrollToItem(to, offset) else rows.animateScrollToItem(to, offset) }
+                scope.launch { rows.glideTo(to, reduced) }
             },
             shape = CircleShape,
             color = colors.secondaryContainer.copy(alpha = 0.94f),

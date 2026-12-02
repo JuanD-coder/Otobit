@@ -40,6 +40,9 @@ abstract class RepositoryModule {
     abstract fun bindMusicPlayer(playerConnection: PlayerConnection): MusicPlayer
 
     @Binds
+    abstract fun bindPlaylistFiles(impl: com.juandev.otobit.data.repository.PlaylistFilesImpl): com.juandev.otobit.domain.repository.PlaylistFiles
+
+    @Binds
     @Singleton
     abstract fun bindPlaylistRepository(impl: PlaylistRepositoryImpl): PlaylistRepository
 

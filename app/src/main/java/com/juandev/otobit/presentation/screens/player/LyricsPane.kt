@@ -1,7 +1,6 @@
 package com.juandev.otobit.presentation.screens.player
 
 import com.juandev.otobit.presentation.ui.components.FavoriteIcon
-import com.juandev.otobit.presentation.ui.components.EmptyHint
 import com.juandev.otobit.presentation.ui.components.StateKind
 import com.juandev.otobit.presentation.ui.components.StateView
 import com.juandev.otobit.presentation.ui.components.SearchingView
@@ -42,18 +41,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,7 +63,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.juandev.otobit.R
-import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.domain.model.LyricLine
 import com.juandev.otobit.domain.model.Lyrics
 import com.juandev.otobit.domain.model.LyricsAnimation
@@ -78,7 +72,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.withFrameNanos
 import kotlin.math.max
 import com.juandev.otobit.domain.model.ReadingMode
-import com.juandev.otobit.presentation.ui.components.OtobitDialog
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
 import java.util.Locale
@@ -108,7 +101,7 @@ fun LyricsPane(
     onLineClick: (LyricLine) -> Unit,
     onAdjustOffset: (Long) -> Unit,
     onRetry: () -> Unit,
-    onSearch: (String) -> Unit,
+    onSearch: (title: String, artist: String) -> Unit,
     onChoose: (LyricsCandidate) -> Unit,
     onCloseSearch: () -> Unit,
     onCycleReadingMode: () -> Unit,
@@ -190,8 +183,10 @@ fun LyricsPane(
     }
 
     if (searching) PlainTheme {
-        LyricsSearchDialog(
-            initialQuery = state.searchQuery,
+        LyricsSearchSheet(
+            title = state.searchTitle,
+            artist = state.searchArtist,
+            durationMs = state.durationMs,
             results = state.candidates,
             failed = state.searchFailed,
             searching = state.searching,
@@ -334,50 +329,6 @@ private fun PlainLyrics(lines: List<String>, readings: List<String?>) {
                 Text(line, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
                 readings.getOrNull(index)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LyricsSearchDialog(
-    initialQuery: String,
-    results: List<LyricsCandidate>?,
-    failed: Boolean,
-    searching: Boolean,
-    onSearch: (String) -> Unit,
-    onChoose: (LyricsCandidate) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var query by rememberSaveable { mutableStateOf(initialQuery) }
-    OtobitDialog(
-        onDismissRequest = onDismiss,
-        title = "Search lyrics",
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { onSearch(query) }, enabled = query.isNotBlank()) { Text("Search") }
-            when {
-                searching -> SearchingView("Searching lyrics")
-                failed -> EmptyHint("Couldn't reach LRCLIB. Try again.", kind = StateKind.OFFLINE)
-                results == null -> Unit
-                results.isEmpty() -> EmptyHint("No lyrics with those words. Try only the title.")
-                else -> LazyColumn(Modifier.fillMaxWidth()) {
-                    items(results, key = { it.id }) { result ->
-                        Column(Modifier.fillMaxWidth().clickable { onChoose(result) }.padding(vertical = 8.dp)) {
-                            Text(result.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "${result.artist} · ${formatDuration((result.durationSec * 1000).toLong())} · " +
-                                    if (result.syncedLrc != null) "synced" else "plain",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
                 }
             }
         }

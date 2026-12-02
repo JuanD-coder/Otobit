@@ -28,4 +28,6 @@ data class LyricsCandidate(
     val syncedLrc: String?,
     val plain: String?,
     val instrumental: Boolean,
+    /** How well it fits the song, 0..100; only set in search results. */
+    val score: Double = 0.0,
 )

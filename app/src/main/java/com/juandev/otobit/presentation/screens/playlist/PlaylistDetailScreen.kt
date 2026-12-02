@@ -1,37 +1,27 @@
 package com.juandev.otobit.presentation.screens.playlist
 
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.ui.graphics.RectangleShape
+import com.juandev.otobit.presentation.ui.components.bleedIntoSystemBars
+import com.juandev.otobit.presentation.ui.components.HeroTopBar
+import com.juandev.otobit.presentation.ui.components.HeroAction
+import com.juandev.otobit.presentation.ui.components.HeroHeader
 import com.juandev.otobit.core.components.LibraryActionButtons
 import androidx.compose.foundation.layout.PaddingValues
-import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import com.juandev.otobit.presentation.ui.components.artworkEnter
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,12 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -57,24 +45,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juandev.otobit.R
 import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.core.player.songCountLabel
-import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.presentation.screens.allsongs.SongItem
 import com.juandev.otobit.presentation.screens.allsongs.SongListActions
 import com.juandev.otobit.presentation.screens.allsongs.rememberSongListState
 import com.juandev.otobit.presentation.screens.allsongs.songListBottomPadding
-import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
 import com.juandev.otobit.presentation.ui.components.OtobitMessageHost
 import com.juandev.otobit.presentation.ui.components.PlaylistCover
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistDetailScreen(
     onBack: () -> Unit,
     onEditInfo: (songId: Long) -> Unit = {},
     viewModel: PlaylistDetailViewModel = hiltViewModel(),
+    transfer: PlaylistTransferViewModel = hiltViewModel(),
 ) {
+    val pickers = rememberPlaylistPickers(transfer)
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val currentSongId by viewModel.currentSongId.collectAsStateWithLifecycle()
@@ -94,48 +81,21 @@ fun PlaylistDetailScreen(
     var dragDelta by remember { mutableFloatStateOf(0f) }
     val listState = rememberLazyListState()
 
-    Box(Modifier.fillMaxSize()) {
-        // Blurred artwork of the first song; custom images and patterns get the gradient.
-        val backdropArt = playlist?.takeIf { it.coverUri == null && it.coverPattern == null }?.artworks?.firstOrNull()
-        ArtworkBackdrop(if (backdropArt != null) PlayerBackground.BLUR else PlayerBackground.GRADIENT, backdropArt)
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    title = {},
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    navigationIcon = {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                    },
-                    actions = {
-                        LibraryActionButtons()
-                        Box {
-                            IconButton(onClick = { menu = true }) {
-                                Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "More options")
-                            }
-                            OtobitMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                OtobitMenuItem("Rename", { menu = false; renaming = true })
-                                OtobitMenuItem("Change cover", { menu = false; changingCover = true })
-                                OtobitMenuItem("Delete", { menu = false; deleting = true })
-                            }
-                        }
-                    },
-                )
-            },
-        ) { padding ->
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = songListBottomPadding(list))) {
+    Box(Modifier.fillMaxSize().bleedIntoSystemBars(bottomToo = false)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = songListBottomPadding(list))) {
                 item(key = "header") {
-                    Header(
-                        name = playlist?.name.orEmpty(),
-                        cover = {
-                            playlist?.let {
-                                PlaylistCover(it.coverUri, it.coverPattern, it.artworks, it.id.toInt(), Modifier.fillMaxSize(), RoundedCornerShape(28.dp))
-                            }
-                        },
-                        subtitle = "${songCountLabel(songs.size)} · ${formatDuration(songs.sumOf { it.duration.toLong() })}",
+                    HeroHeader(
+                        title = playlist?.name.orEmpty(),
+                        meta = "${songCountLabel(songs.size)} · ${formatDuration(songs.sumOf { it.duration.toLong() })}",
                         onPlay = viewModel::playAll,
                         onShuffle = viewModel::shuffle,
-                    )
+                        canPlay = songs.isNotEmpty(),
+                        action = HeroAction(R.drawable.ic_chunky_image, "Change cover") { changingCover = true },
+                    ) {
+                        playlist?.let {
+                            PlaylistCover(it.coverUri, it.coverPattern, it.artworks, it.id.toInt(), Modifier.fillMaxSize(), RectangleShape, pitch = 0.445f)
+                        }
+                    }
                 }
                 if (songs.isEmpty()) item(key = "empty") {
                     Text(
@@ -154,54 +114,68 @@ fun PlaylistDetailScreen(
                             .then(if (dragging) Modifier.zIndex(1f).graphicsLayer { translationY = dragDelta }.shadow(8.dp, RoundedCornerShape(16.dp)) else Modifier)
                             .fillMaxWidth(),
                     ) {
-                        Box(
-                            Modifier.padding(start = 8.dp).size(40.dp).pointerInput(song.id) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { draggingId = song.id; dragDelta = 0f },
-                                    onDrag = { change, amount ->
-                                        change.consume()
-                                        dragDelta += amount.y
-                                        val info = listState.layoutInfo.visibleItemsInfo
-                                        val me = info.find { it.key == song.id }
-                                        if (me != null) {
-                                            val center = me.offset + me.size / 2 + dragDelta
-                                            val target = info.find { it.key != song.id && it.key is Long && center >= it.offset && center <= it.offset + it.size }
-                                            if (target != null) {
-                                                order = moveItem(order, order.indexOfFirst { it.id == song.id }, order.indexOfFirst { it.id == target.key })
-                                                dragDelta += me.offset - target.offset
-                                            }
-                                        }
-                                    },
-                                    onDragEnd = { viewModel.reorder(order.map { it.id }); draggingId = null; dragDelta = 0f },
-                                    onDragCancel = { order = latestSongs; draggingId = null; dragDelta = 0f },
-                                )
-                            },
-                            contentAlignment = Alignment.Center,
+                        SongItem(
+                            song = song,
+                            onItemClick = { viewModel.play(song.id) },
+                            isSelected = song.id == currentSongId,
+                            isPlaying = isPlaying,
+                            menuItems = list.menuFor(song, onEditInfo, viewModel::remove),
+                            list = list,
                         ) {
-                            Icon(
-                                painterResource(R.drawable.ic_chunky_queue),
-                                contentDescription = "Hold to reorder",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Box(Modifier.weight(1f)) {
-                            SongItem(
-                                song = song,
-                                onItemClick = { viewModel.play(song.id) },
-                                isSelected = song.id == currentSongId,
-                    isPlaying = isPlaying,
-                                menuItems = list.menuFor(song, onEditInfo, viewModel::remove),
-                                list = list,
-                            )
+                            Box(
+                                Modifier.size(40.dp).pointerInput(song.id) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { draggingId = song.id; dragDelta = 0f },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            dragDelta += amount.y
+                                            val info = listState.layoutInfo.visibleItemsInfo
+                                            val me = info.find { it.key == song.id }
+                                            if (me != null) {
+                                                val center = me.offset + me.size / 2 + dragDelta
+                                                val target = info.find { it.key != song.id && it.key is Long && center >= it.offset && center <= it.offset + it.size }
+                                                if (target != null) {
+                                                    order = moveItem(order, order.indexOfFirst { it.id == song.id }, order.indexOfFirst { it.id == target.key })
+                                                    dragDelta += me.offset - target.offset
+                                                }
+                                            }
+                                        },
+                                        onDragEnd = { viewModel.reorder(order.map { it.id }); draggingId = null; dragDelta = 0f },
+                                        onDragCancel = { order = latestSongs; draggingId = null; dragDelta = 0f },
+                                    )
+                                },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_chunky_drag),
+                                    contentDescription = "Hold to reorder",
+                                    tint = if (song.id == currentSongId) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
             }
+        HeroTopBar(playlist?.name.orEmpty(), listState, onBack) {
+            LibraryActionButtons()
+            Box {
+                FilledTonalIconButton(onClick = { menu = true }) {
+                    Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "More options")
+                }
+                OtobitMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    OtobitMenuItem("Rename", { menu = false; renaming = true }, painterResource(R.drawable.ic_chunky_rename))
+                    OtobitMenuItem("Change cover", { menu = false; changingCover = true }, painterResource(R.drawable.ic_chunky_image))
+                    OtobitMenuItem("Export", { menu = false; playlist?.let { pickers.export(it.id, it.name) } }, painterResource(R.drawable.ic_chunky_export))
+                    OtobitMenuItem("Delete", { menu = false; deleting = true }, painterResource(R.drawable.ic_chunky_trash))
+                }
+            }
         }
-        OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
+        OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter).padding(bottom = songListBottomPadding(list)))
+        OtobitMessageHost(transfer.messages, Modifier.align(Alignment.BottomCenter).padding(bottom = songListBottomPadding(list)))
         SongListActions(list, order, onPlay = viewModel::playOnly, onRemove = { ids -> ids.forEach(viewModel::remove) })
     }
 
+    PlaylistTransferDialog(transfer)
     if (renaming) {
         PlaylistNameDialog(
             title = "Rename playlist",
@@ -224,40 +198,5 @@ fun PlaylistDetailScreen(
             onConfirm = { viewModel.delete(); deleting = false; onBack() },
             onDismiss = { deleting = false },
         )
-    }
-}
-
-@Composable
-private fun Header(
-    name: String,
-    cover: @Composable () -> Unit,
-    subtitle: String,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.artworkEnter().size(220.dp).shadow(16.dp, RoundedCornerShape(28.dp))) { cover() }
-        Text(
-            name,
-            style = MaterialTheme.typography.headlineSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 20.dp),
-        )
-        RomajiLine(name, MaterialTheme.typography.titleMedium, TextAlign.Center)
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.padding(top = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onPlay, shape = CircleShape) {
-                Icon(painterResource(R.drawable.ic_chunky_play), contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Play")
-            }
-            FilledTonalButton(onClick = onShuffle, shape = CircleShape) {
-                Icon(painterResource(R.drawable.ic_chunky_shuffle), contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Shuffle")
-            }
-        }
     }
 }

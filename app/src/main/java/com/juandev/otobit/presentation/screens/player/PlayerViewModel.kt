@@ -58,6 +58,8 @@ class PlayerViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlayerScreenUiState())
 
+    fun toggleFavorite(songId: Long) { viewModelScope.launch { listeningRepository.toggleFavorite(songId) } }
+
     val favoriteIds: StateFlow<Set<Long>> = listeningRepository.observeFavoriteIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 

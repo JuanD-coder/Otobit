@@ -1,5 +1,12 @@
 package com.juandev.otobit.presentation.screens.settings
 
+import com.juandev.otobit.domain.model.UserProfile
+import com.juandev.otobit.presentation.ui.components.PatternShape
+import com.juandev.otobit.presentation.ui.components.JapanesePatternBackground
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
 import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
 import com.juandev.otobit.core.permissions.PermissionStatus
 import androidx.compose.ui.draw.rotate
@@ -119,6 +126,7 @@ fun SettingsScreen(
         SettingsPage.PERMISSIONS to if (toReview == 0) "All set" else "$toReview to review",
         SettingsPage.SERVICES to "Spotify: ${spotifyStatus(spotifyStatus, spotifyAttempt).lowercase()} · AcoustID: ${audioKeyStatus(audioKeySet).lowercase()}",
         SettingsPage.FILES to "Write edited info into the music",
+        SettingsPage.DEVELOPER to "Who makes Otobit, and how to reach them",
         SettingsPage.ABOUT to "Version $version",
     )
 
@@ -136,13 +144,14 @@ fun SettingsScreen(
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ChunkyIconButton(onClick = { if (shown == null) onBack() else page = null }) { Icon(painterResource(R.drawable.ic_chunky_back), contentDescription = "Back") }
-                Text(shown?.title ?: "Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(shown?.title ?: "Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             }
             // The previews stay in sight while the choices scroll under them.
             when (shown) {
                 SettingsPage.APPEARANCE -> AppearancePreview(settings, nowPlaying, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 SettingsPage.LYRICS -> LyricsPreview(readingMode, lyricsAnimation, nowPlaying, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                else -> Unit
+                null, SettingsPage.DEVELOPER -> Unit
+                else -> PageBanner(shown, shown.purpose)
             }
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = LocalBottomChromePadding.current),
@@ -150,30 +159,25 @@ fun SettingsScreen(
             ) {
             when (shown) {
             null -> {
-                Section("Profile") {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ProfileAvatar(
-                            profile, 72.dp, textSize = MaterialTheme.typography.headlineMedium.fontSize,
-                            modifier = Modifier.bounceClickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        )
-                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                            Text(profile.name.ifBlank { "Your name" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("Shown in the home banner", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ProfileCard(
+                    profile,
+                    onPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onName = { editingName = true },
+                    onRemove = viewModel::removeAvatar,
+                )
+                SettingsGroup.entries.forEach { group ->
+                    val pages = SettingsPage.entries.filter { it.group == group }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        GroupTitle(group.title)
+                        pages.forEachIndexed { index, target ->
+                            PageRow(target, summaries.getValue(target), connectedRow(index, pages.size)) { page = target }
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill("Edit name", Modifier.weight(1f), selected = true) { editingName = true }
-                        Pill("Change photo", Modifier.weight(1f), selected = false) {
-                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }
-                        if (profile.avatarPath != null) Pill("Remove", Modifier.weight(1f), selected = false, onClick = viewModel::removeAvatar)
-                    }
                 }
-                Section("Everything else") {
-                    SettingsPage.entries.forEach { target ->
-                        PageRow(target, summaries.getValue(target)) { page = target }
-                    }
-                }
+                Text(
+                    "音  Otobit $version", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                )
             }
             SettingsPage.APPEARANCE -> {
                 Section("Colors") {
@@ -272,6 +276,7 @@ fun SettingsScreen(
                     }
                 }
             }
+            SettingsPage.DEVELOPER -> DeveloperPage(version)
             SettingsPage.ABOUT -> {
                 Section("Otobit") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -300,37 +305,134 @@ fun SettingsScreen(
     if (editingName) NameDialog(profile.name, onSave = { viewModel.setName(it); editingName = false }, onDismiss = { editingName = false })
 }
 
+private enum class SettingsGroup(val title: String) { LOOK("How it looks"), MUSIC("Your music"), APP("The app") }
+
 /** The pages of the settings; the list of them comes first. */
-private enum class SettingsPage(val title: String, @DrawableRes val icon: Int) {
-    APPEARANCE("Appearance", R.drawable.ic_chunky_palette), LYRICS("Lyrics", R.drawable.ic_chunky_lyrics),
-    PERMISSIONS("Permissions", R.drawable.ic_chunky_shield), SERVICES("Services", R.drawable.ic_chunky_services),
-    FILES("Song files", R.drawable.ic_chunky_folder), ABOUT("About", R.drawable.ic_chunky_info),
+private enum class SettingsPage(val title: String, @DrawableRes val icon: Int, val group: SettingsGroup, val pattern: PatternShape) {
+    APPEARANCE("Appearance", R.drawable.ic_chunky_palette, SettingsGroup.LOOK, PatternShape.SEIGAIHA),
+    LYRICS("Lyrics", R.drawable.ic_chunky_lyrics, SettingsGroup.LOOK, PatternShape.SEIGAIHA),
+    SERVICES("Services", R.drawable.ic_chunky_services, SettingsGroup.MUSIC, PatternShape.SHIPPO),
+    FILES("Song files", R.drawable.ic_chunky_folder, SettingsGroup.MUSIC, PatternShape.KIKKO),
+    PERMISSIONS("Permissions", R.drawable.ic_chunky_shield, SettingsGroup.APP, PatternShape.ASANOHA),
+    DEVELOPER("Developer", R.drawable.ic_chunky_person, SettingsGroup.APP, PatternShape.SEIGAIHA),
+    ABOUT("About", R.drawable.ic_chunky_info, SettingsGroup.APP, PatternShape.UROKO),
+}
+
+private val SettingsPage.purpose
+    get() = when (this) {
+        SettingsPage.SERVICES -> "Extra matches and links, with your own accounts"
+        SettingsPage.FILES -> "Write edited info into the music itself"
+        SettingsPage.PERMISSIONS -> "What Otobit may use, and what for"
+        else -> "A player for the music on your phone"
+    }
+
+/** Each group has its own color, in the list and on its pages. */
+@Composable
+private fun SettingsGroup.colors(): Pair<Color, Color> = with(MaterialTheme.colorScheme) {
+    when (this@colors) {
+        SettingsGroup.LOOK -> primaryContainer to onPrimaryContainer
+        SettingsGroup.MUSIC -> tertiaryContainer to onTertiaryContainer
+        SettingsGroup.APP -> secondaryContainer to onSecondaryContainer
+    }
+}
+
+private fun connectedRow(index: Int, count: Int): RoundedCornerShape {
+    val top = if (index == 0) 28.dp else 8.dp
+    val bottom = if (index == count - 1) 28.dp else 8.dp
+    return RoundedCornerShape(top, top, bottom, bottom)
 }
 
 @Composable
-private fun PageRow(page: SettingsPage, summary: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().bounceClickable(onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBubble(page.icon)
+private fun GroupTitle(title: String) {
+    Text(
+        title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 12.dp, bottom = 5.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun PageRow(page: SettingsPage, summary: String, shape: RoundedCornerShape, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val (container, content) = page.group.colors()
+    Row(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainerHigh).bounceClickable(onClick).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(container), Alignment.Center) {
+            Icon(painterResource(page.icon), contentDescription = null, tint = content, modifier = Modifier.size(26.dp))
+        }
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(page.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(painterResource(R.drawable.ic_chunky_back), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp).rotate(180f))
+        Icon(painterResource(R.drawable.ic_chunky_back), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp).rotate(180f))
+    }
+}
+
+/** The page's icon and what it is for, over a pattern of its own. */
+@Composable
+private fun PageBanner(page: SettingsPage, summary: String) {
+    val (container, content) = page.group.colors()
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(32.dp)).background(container)) {
+        JapanesePatternBackground(page.pattern, Modifier.matchParentSize(), alpha = 0.14f)
+        Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(64.dp).background(content, CircleShape), Alignment.Center) {
+                Icon(painterResource(page.icon), contentDescription = null, tint = container, modifier = Modifier.size(32.dp))
+            }
+            Text(summary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = content, modifier = Modifier.padding(start = 16.dp))
+        }
+    }
+}
+
+/** Who listens: the picture, the name, and the buttons to change them, over waves. */
+@Composable
+private fun ProfileCard(profile: UserProfile, onPhoto: () -> Unit, onName: () -> Unit, onRemove: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(colors.primaryContainer)) {
+        JapanesePatternBackground(PatternShape.SEIGAIHA, Modifier.matchParentSize(), alpha = 0.16f)
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.background(colors.surface, CircleShape).padding(3.dp)) {
+                    ProfileAvatar(profile, 84.dp, textSize = MaterialTheme.typography.headlineMedium.fontSize, modifier = Modifier.clip(CircleShape).bounceClickable(onPhoto))
+                }
+                Column(Modifier.weight(1f).padding(start = 18.dp)) {
+                    Text(
+                        profile.name.ifBlank { "Your name" }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black,
+                        color = colors.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text("Shown in the home banner", style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProfileButton("Name", R.drawable.ic_chunky_rename, Modifier.weight(1f), onName)
+                ProfileButton("Photo", R.drawable.ic_chunky_image, Modifier.weight(1f), onPhoto)
+                if (profile.avatarPath != null) ProfileButton("Remove", R.drawable.ic_chunky_trash, Modifier.weight(1f), onRemove)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileButton(label: String, @DrawableRes icon: Int, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.height(48.dp).clip(CircleShape).background(colors.surface).bounceClickable(onClick).padding(horizontal = 12.dp),
+        Arrangement.Center, Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = colors.onSurface, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
 /** A titled group: a primary-colored label over a rounded card. */
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 12.dp).semantics { heading() })
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) { content() }
     }
 }
 
 @Composable
-private fun IconBubble(@DrawableRes icon: Int) {
-    Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+internal fun IconBubble(@DrawableRes icon: Int) {
+    Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
     }
 }

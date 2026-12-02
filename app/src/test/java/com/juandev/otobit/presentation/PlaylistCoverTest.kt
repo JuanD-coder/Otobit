@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.domain.model.trackLabels
+import com.juandev.otobit.domain.model.albumOrder
 import com.juandev.otobit.domain.model.collageArtworks
 import com.juandev.otobit.presentation.ui.components.PatternShape
 import com.juandev.otobit.presentation.ui.components.patternSpec
@@ -35,14 +37,30 @@ class PlaylistCoverTest {
     }
 
     @Test
-    fun collageArtworks_takesTheFirstFourDistinctNonNull() {
-        val uris = listOf(null, "a", "a", "b", null, "c", "b", "d", "e")
-        assertEquals(listOf("a", "b", "c", "d"), collageArtworks(uris))
+    fun collageArtworks_takesTheFirstNineDistinctNonNull() {
+        val uris = listOf(null, "a", "a", "b", null, "c", "b", "d", "e", "f", "g", "h", "i", "j")
+        assertEquals(('a'..'i').map { it.toString() }, collageArtworks(uris))
     }
 
     @Test
     fun collageArtworks_keepsFewerWhenThereAreNotEnough() {
         assertEquals(listOf("a"), collageArtworks(listOf("a", "a", null)))
         assertEquals(emptyList<String>(), collageArtworks(emptyList()))
+    }
+
+    @Test
+    fun albumOrder_followsTheTrackNumbers_andLeavesTheUnnumberedLastByTitle() {
+        fun track(id: Long, n: Int?, title: String) = song(id).copy(title = title, trackNumber = n)
+        val album = listOf(track(1, null, "b"), track(2, 2, "a"), track(3, 1, "z"), track(4, null, "A"))
+        assertEquals(listOf(3L, 2L, 4L, 1L), albumOrder(album).map { it.id })
+    }
+
+    @Test
+    fun trackLabels_areTheRealNumbers_unlessTheyAreMissingOrRepeated() {
+        fun tracks(vararg n: Int?) = trackLabels(n.mapIndexed { i, t -> song(i + 1L).copy(trackNumber = t) })
+        assertEquals(listOf(2, 5), tracks(2, 5))
+        assertEquals(listOf(1, 2), tracks(2, null))
+        assertEquals(listOf(1, 2), tracks(1, 1))
+        assertEquals(listOf(1, 2), tracks(0, 3))
     }
 }

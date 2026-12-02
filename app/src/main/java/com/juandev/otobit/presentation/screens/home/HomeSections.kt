@@ -1,5 +1,9 @@
 package com.juandev.otobit.presentation.screens.home
 
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import com.juandev.otobit.domain.model.RankMovement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,14 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,21 +159,44 @@ internal fun TopRow(entries: List<RankedSong>, onPlay: (RankedSong) -> Unit) {
     }
 }
 
+/** The rank, drawn by its real outline: whatever font the phone uses, its foot rests on the bottom edge and is never cut. */
 @Composable
 private fun BigNumber(rank: Int, modifier: Modifier) {
-    val density = LocalDensity.current
     val colors = MaterialTheme.colorScheme
-    // Part of the drawing: it does not grow with the font size of the phone.
-    val size = with(density) { 148.dp.toSp() }
-    val style = TextStyle(fontSize = size, lineHeight = size, fontWeight = FontWeight.Black)
-    Box(modifier.offset(y = (-8).dp)) {
-        Text(rank.toString(), style = style.copy(color = colors.surfaceContainerHighest))
-        Text(
-            rank.toString(), modifier = Modifier.clearAndSetSemantics {},
-            style = style.copy(color = colors.primary, drawStyle = Stroke(with(density) { 3.dp.toPx() }, join = StrokeJoin.Round)),
-        )
-    }
+    val fill = colors.surfaceContainerHighest.toArgb()
+    val line = colors.primary.toArgb()
+    Spacer(
+        modifier.size(BigNumberWidth, BigNumberHeight).semantics { contentDescription = rank.toString() }.drawWithCache {
+            val text = rank.toString()
+            val stroke = 3.dp.toPx()
+            val bounds = android.graphics.Rect()
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 900, false)
+                strokeWidth = stroke
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                textSize = size.height
+            }
+            paint.getTextBounds(text, 0, text.length, bounds)
+            paint.textSize = size.height * minOf((size.height - stroke) / bounds.height(), (size.width - stroke) / bounds.width())
+            paint.getTextBounds(text, 0, text.length, bounds)
+            onDrawBehind {
+                drawIntoCanvas { canvas ->
+                    val x = stroke / 2 - bounds.left
+                    val y = size.height - stroke / 2 - bounds.bottom
+                    paint.style = android.graphics.Paint.Style.FILL
+                    paint.color = fill
+                    canvas.nativeCanvas.drawText(text, x, y, paint)
+                    paint.style = android.graphics.Paint.Style.STROKE
+                    paint.color = line
+                    canvas.nativeCanvas.drawText(text, x, y, paint)
+                }
+            }
+        },
+    )
 }
+
+private val BigNumberWidth = 96.dp
+private val BigNumberHeight = 112.dp
 
 /** Time listened: today big, the last seven days as bars (a tap shows one day), then week, month and total. */
 @Composable

@@ -1,5 +1,7 @@
 package com.juandev.otobit.core.navigation
 
+import com.juandev.otobit.presentation.screens.allsongs.SongRowActions
+import com.juandev.otobit.presentation.screens.allsongs.LocalSongRowActions
 import com.juandev.otobit.presentation.screens.playlist.MONTHLY_TOP
 import com.juandev.otobit.core.components.LocalLibraryActions
 import com.juandev.otobit.core.components.LibraryTopBar
@@ -57,6 +59,7 @@ import com.juandev.otobit.presentation.screens.splash.SplashScreen
 @Composable
 fun NavigationWrapper(
     navController: NavHostController,
+    onToggleFavorite: (Long) -> Unit,
     modifier: Modifier
 ) {
 
@@ -105,7 +108,14 @@ fun NavigationWrapper(
     val actions = remember(navController) {
         LibraryActions(onSearch = { navController.navigate(Search) { launchSingleTop = true } }, onSettings = { navController.navigate(Settings) { launchSingleTop = true } })
     }
-    CompositionLocalProvider(LocalLibraryActions provides actions) {
+    val songActions = remember(navController, onToggleFavorite) {
+        SongRowActions(
+            onToggleFavorite = onToggleFavorite,
+            onOpenAlbum = { navController.navigate(SongCollection(SongCollection.ALBUM, it.albumId.toString(), it.album.ifBlank { "Album" })) },
+            onOpenArtist = { navController.navigate(SongCollection(SongCollection.ARTIST, it, it)) },
+        )
+    }
+    CompositionLocalProvider(LocalLibraryActions provides actions, LocalSongRowActions provides songActions) {
     SharedTransitionLayout(modifier) {
     val searchBounds: @Composable (androidx.compose.animation.AnimatedVisibilityScope) -> Modifier = { scope ->
         Modifier.sharedBounds(
