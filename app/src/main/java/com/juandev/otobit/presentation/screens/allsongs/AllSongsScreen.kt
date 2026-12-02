@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.animation.Crossfade
@@ -53,6 +55,7 @@ import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.SongData
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
+import com.juandev.otobit.presentation.ui.components.CompactDisc
 import com.juandev.otobit.presentation.ui.components.NowPlayingBars
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
@@ -150,6 +153,8 @@ data class SongMenuItem(val label: String, val onClick: () -> Unit)
  * The current song gets a primaryContainer pill and animated bars. With a [list], a long press selects the row, and
  * while something is selected a tap toggles it.
  */
+private val DiscPeek = 22.dp
+
 @Composable
 fun SongItem(
     song: SongData,
@@ -206,6 +211,12 @@ fun SongItem(
             ) {
                 Text(trackNumber.toString(), style = MaterialTheme.typography.labelLarge, color = content)
             }
+        } else if (isSelected) {
+            // The playing song: its cover with a disc tucked behind it. The row keeps its 52 dp height.
+            Box(Modifier.width(52.dp + DiscPeek).height(52.dp)) {
+                CompactDisc(spinning = isPlaying, modifier = Modifier.size(52.dp).align(Alignment.CenterEnd))
+                ArtworkImage(song.artworkImgUri, Modifier.size(52.dp), RoundedCornerShape(14.dp))
+            }
         } else {
             ArtworkImage(song.artworkImgUri, Modifier.size(52.dp), RoundedCornerShape(14.dp))
         }
@@ -229,7 +240,7 @@ fun SongItem(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (isSelected) NowPlayingBars(animate = isPlaying, color = colors.primary, modifier = Modifier.padding(end = 4.dp))
+        if (isSelected && (checked || trackNumber != null)) NowPlayingBars(animate = isPlaying, color = colors.primary, modifier = Modifier.padding(end = 4.dp))
         Box {
             IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty() && !selecting) {
                 Icon(
