@@ -101,6 +101,21 @@ class PlaylistDaoTest {
         assertEquals(listOf("art://2", "art://1"), playlists.observeArtworks().first().map { it.artworkUri })
     }
 
+    @Test
+    fun reorder_keepsHiddenSongsInTheirPlace_andPositionsUnique() = runBlocking {
+        val all = (1L..4L).map { song(it, "s$it") }
+        songs.sync(all)
+        val id = playlists.insertPlaylist(PlaylistEntity(name = "Mix", createdAt = 0))
+        all.forEach { playlists.addSong(id, it.id) }
+        songs.sync(all.filter { it.id != 2L }) // song 2 is missing for a while
+
+        playlists.reorder(id, listOf(4, 1, 3))
+        playlists.addSong(id, 2) // already there: changes nothing
+        songs.sync(all)
+
+        assertEquals(listOf(4L, 2L, 1L, 3L), playlists.observeSongs(id).first().map { it.id })
+    }
+
     private fun song(id: Long, title: String, artwork: String? = null) = SongEntity(
         id = id, title = title, artist = "artist", displayName = "$title.mp3", data = "/m/$title.mp3",
         durationMs = 1_000, uri = "content://x/$id", artworkUri = artwork,

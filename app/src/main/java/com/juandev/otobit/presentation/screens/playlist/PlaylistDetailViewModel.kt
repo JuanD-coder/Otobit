@@ -96,6 +96,12 @@ class PlaylistDetailViewModel @Inject constructor(
     }
 }
 
+/** [songs] in the order of [order]: songs no longer there are dropped, new ones go to the end. */
+fun followOrder(order: List<SongData>, songs: List<SongData>): List<SongData> {
+    val place = order.withIndex().associate { (i, s) -> s.id to i }
+    return songs.sortedBy { place[it.id] ?: Int.MAX_VALUE }
+}
+
 /** [items] with the element at [from] moved to [to]; unchanged when either index is out of range. */
 fun <T> moveItem(items: List<T>, from: Int, to: Int): List<T> {
     if (from !in items.indices || to !in items.indices) return items

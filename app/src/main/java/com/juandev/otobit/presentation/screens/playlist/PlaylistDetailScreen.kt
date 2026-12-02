@@ -33,10 +33,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,9 +83,12 @@ fun PlaylistDetailScreen(
     var deleting by rememberSaveable { mutableStateOf(false) }
     var addingToPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    // Local order while dragging; the database order replaces it whenever it changes.
-    var order by remember(songs) { mutableStateOf(songs) }
+    // Local order while dragging. One state for the whole screen: the drag callbacks outlive a recomposition, so a state
+    // recreated per list would leave them writing to the old one. The database order replaces it when nothing is dragged.
+    var order by remember { mutableStateOf(songs) }
     var draggingId by remember { mutableStateOf<Long?>(null) }
+    val latestSongs by rememberUpdatedState(songs)
+    LaunchedEffect(songs) { order = if (draggingId == null) songs else followOrder(order, songs) }
     var dragDelta by remember { mutableFloatStateOf(0f) }
     val listState = rememberLazyListState()
 
@@ -165,7 +170,7 @@ fun PlaylistDetailScreen(
                                         }
                                     },
                                     onDragEnd = { viewModel.reorder(order.map { it.id }); draggingId = null; dragDelta = 0f },
-                                    onDragCancel = { order = songs; draggingId = null; dragDelta = 0f },
+                                    onDragCancel = { order = latestSongs; draggingId = null; dragDelta = 0f },
                                 )
                             },
                             contentAlignment = Alignment.Center,

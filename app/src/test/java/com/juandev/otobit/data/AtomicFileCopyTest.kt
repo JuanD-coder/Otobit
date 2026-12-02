@@ -21,6 +21,15 @@ class AtomicFileCopyTest {
         assertFalse(target.resolveSibling("avatar.jpg.tmp").exists())
     }
 
+    @Test fun aSourceOverTheLimit_failsAndKeepsThePreviousFile() {
+        val target = tmp.root.resolve("avatar.jpg").apply { writeText("old") }
+        "12345".byteInputStream().copyToFileAtomically(target, maxBytes = 5)
+        assertEquals("12345", target.readText())
+        assertTrue(runCatching { "123456".byteInputStream().copyToFileAtomically(target, maxBytes = 5) }.exceptionOrNull() is IOException)
+        assertEquals("12345", target.readText())
+        assertFalse(target.resolveSibling("avatar.jpg.tmp").exists())
+    }
+
     @Test fun aFailedCopy_keepsThePreviousFile_andLeavesNoTemp() {
         val target = tmp.root.resolve("avatar.jpg").apply { writeText("old") }
         val broken = object : InputStream() { override fun read(): Int = throw IOException("disk") }

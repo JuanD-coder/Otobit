@@ -2,7 +2,9 @@ package com.juandev.otobit.presentation
 
 import androidx.lifecycle.SavedStateHandle
 import com.juandev.otobit.presentation.screens.playlist.PlaylistDetailViewModel
+import com.juandev.otobit.presentation.screens.playlist.followOrder
 import com.juandev.otobit.presentation.screens.playlist.moveItem
+import com.juandev.otobit.presentation.screens.playlist.previewSeeds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -69,6 +71,25 @@ class PlaylistDetailViewModelTest {
         assertEquals(listOf(2, 3, 1), moveItem(listOf(1, 2, 3), 0, 2))
         assertEquals(listOf(3, 1, 2), moveItem(listOf(1, 2, 3), 2, 0))
         assertEquals(listOf(1, 2, 3), moveItem(listOf(1, 2, 3), 1, 7))
+    }
+
+    @Test
+    fun followOrder_keepsTheDraggedOrder_dropsRemovedSongs_andAddsNewOnesAtTheEnd() {
+        val dragged = listOf(song(3), song(1), song(2))
+        assertEquals(listOf(3L, 1L, 2L), followOrder(dragged, listOf(song(1), song(2), song(3))).map { it.id })
+        assertEquals(listOf(3L, 2L, 4L), followOrder(dragged, listOf(song(2), song(3), song(4))).map { it.id })
+        // Values come from the library, not from the copy held while dragging.
+        assertEquals("new", followOrder(dragged, listOf(song(1, "new"))).single().title)
+    }
+
+    @Test
+    fun previewSeeds_areNeverRepeated() {
+        val repeating = object : kotlin.random.Random() {
+            var n = 0
+            override fun nextBits(bitCount: Int) = 0
+            override fun nextInt(from: Int, until: Int) = 1 + n++ / 2 // 1, 1, 2, 2, ...
+        }
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), previewSeeds(repeating))
     }
 
     @Test
