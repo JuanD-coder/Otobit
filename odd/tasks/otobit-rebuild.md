@@ -177,12 +177,12 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R5-T4 | S25.5 | inline | done | P34 6c171d7 (ArtistMergeViewModelTest, RED first); P27, P11 2d28a13; P16 b157457, a5b62d9 (release APK 22 MB). Release build checked on the emulator |
 | R5-T5 | S25.6 | inline | done | dc65cc5, f24fa41: app icon (round, square, themed); seen in the launcher. 48e1d11: best match text |
 | R5-T6 | S25.7 | inline | done | Queue button only on the screens without room for the card; the card stays at the end of the queue. Checked on the emulator (layout only, no JVM test) |
-| R6-T1 | S26.2, S26.3, S26.10, S26.11 | inline | pending | |
-| R6-T2 | S26.1 | inline | pending | |
-| R6-T3 | S26.5, S26.6 | inline | pending | |
-| R6-T4 | S26.4 | inline | pending | Parser, matcher and file tests first |
-| R6-T5 | S26.8, S26.9 | inline | pending | |
-| R6-T6 | S26.7, all | inline | pending | Emulator checks on the release build |
+| R6-T1 | S26.2, S26.3, S26.10, S26.11 | inline | done | 00eee87: SongSortTest, SongDeleteViewModelTest green |
+| R6-T2 | S26.1 | inline | done | 54c037d: Lyrics tests green (several searches, ranking, romaji) |
+| R6-T3 | S26.5, S26.6 | inline | done | 031ca1b: TiltedCollageTest, PlaylistCoverTest green |
+| R6-T4 | S26.4 | inline | done | 326e95a: PlaylistFileTest, PlaylistTransferViewModelTest green (parser, similarity, fingerprint) |
+| R6-T5 | S26.8, S26.9 | inline | done | d133425: 619 JVM tests, lint and release build pass |
+| R6-T6 | S26.7, all | inline | done | Release build on emulator-5554: options sheet, locate button with 263 songs (frames like a fling), lyrics search, collage light/dark, export, import by similarity and by fingerprint, reorder, album, settings, developer; 48 connected tests, 620 JVM tests, lint; native assess: medium, under_budget |
 
 ## Pending
 
@@ -336,3 +336,4 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L83 (2026-12-02, user, verbatim):** "1" (review consent). Independent verifier on the release build: no problem found (static). Native review of 2d28a13..090d7d0 (lineage review-b8e9f07d07cc53fd; risk, reliability): approved without correction and acknowledged; advisory findings kept as P54-P57.
 - **L84 (2026-12-02, user, verbatim):** "Si haz eso y sube los cambios" (branch pushed, device selector untracked: e39a135); then "si yy una cosa y en que en el reproductor quedo redundate la colo de repoducion donde muestra el siguinte y el boton de arriba, elimina el boton de arribapara quitar la redundancia" (merge to main authorized).
 - **L85 (2026-12-02, user, verbatim):** "Si, Ademas mejjora la busqueda de letras y el dieno del componente que lo botones no estan alioneados, en la lista de canciones cuando periono el inidcador que me lleva a la cancion en lla lista sse ve trabado haz que se mas fluido ademas mejoras las opciones de las canciones y agrega icoonos, haz que to pueda importar o exportar una play liista y las caniones que no encuntra busca la pareciidad o huella y si no esta nbo muestrte el campo de la cancion, para la playt list te pedi este fondo y portada [Image #5] es tipo collage con las canciiones, hazlo y clao quuee to puedo colocar mis portadas personllizadas, mejora como se presentan las caniones de los abunes y los fondos de ello, es decir mejorra la interfaz ayudate de skill y de laas referecnias, ademas agrega un pagina donde indique el desarrollador y sus datos publicos como correo  y mejora como se presenta la pagina de configuraciones que se alinean al estilo e identidad, los numeros del top se corta por la parte inferior solucionalo y sobre la margen del pequeno reporiuctor d ela portada era algo delagdo no una margen o linea gruesa" ("Si" answers deleting `feat/player-and-search`: deleted after PR #5, 281ed02, which held it all.)
+- L86 (2026-12-02): S26 implemented in 00eee87, 54c037d, 031ca1b, 326e95a, d133425 and the fix after the emulator run. Risk: none for stored data; album order now follows track numbers (S26.6). Export writes Chromaprint fingerprints (about 4 s a song on the emulator, can be skipped). Not checked: custom cover as hero with a real picture, mail and GitHub links opened.
