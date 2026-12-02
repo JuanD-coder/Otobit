@@ -219,6 +219,13 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P49 (done, 6032da2). A song search with nothing good in MusicBrainz takes 15 s or more: its stages wait one second each before the other sources are asked.
 - P50 (done, 6303535). Artist profile: one failing Deezer title search drops its whole result until the next day; a language can be changed but not emptied. [verifier]
 
+### From the native review of 2d28a13..090d7d0 (approved; advisory)
+- P54. The release build is signed with the debug key and nothing stops that APK from being handed out: an own key before sharing it. [R1-001, R3-002]
+- P55. Audio recognition, Spotify and writing a merge to files were not tried on the shrunk release build. [R3-001]
+- P56. No test covers which bottom bar tab belongs to which screen. [R3-003]
+- P57. The themed icon was only seen in a preview, not on a launcher with themed icons on.
+- R3-004 asked whether minSdk is at least 26 for the launcher icon: it is 30, nothing to do.
+
 ## Log
 
 - **L1 (2026-12-01, user, verbatim):** "listo vamos a armar el plan para este repoductor de nuevo ya que el que tenia se perido, la app tenia la razon para qque funcionara con caniones locales y que puediera completar los metadatos de la canciones descargadas, como portaada, nombre, album, year, artista y perfil de spotify o youtube, estaba mas enfocada para uso personal, que tambien encontrara las letras de las canciones y las sincornizara, mas que todo para las cncienes japonesas con su funcionalidad de alternar entre hiragana y katakana, para eso ya ahii servicios de letras, tambbein conectar o enviar a lla pagina de https://www.letras.com/ para el signfcado de la cancion, sobre las app de referncia tengo al nivel de personalizacion a metrolist, oto music, retro music, etc... mas que todo enfocada a la a las leras japonesas como lo hace metro list [Image #1], tambien usar material desing 3 y las ptracticas recomendada de android en su documenttacion para estos servicions y la arquitectura, si teien ddudas me trevisstas"
@@ -305,3 +312,4 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L80 (2026-12-02):** R5-T2 to R5-T4 written on `feat/player-and-search`. Risk: item 5 (P16: shrinking and signing of the release build); none for the rest. assess: medium, under budget for 6032da2, 6303535, 6c171d7, 2d28a13; high for b157457 (raised by hand). The emulator was in use by another project's session, so the checks on it wait.
 - **L81 (2026-12-02, user, verbatim):** "haz la prueba y mientras disena un icono para la que muestr la iudentidad de la app"
 - **L82 (2026-12-02):** release build exercised on emulator-5554, installed over the debug one: playback, real deletion from the player, lyrics with romaji, metadata search, tag written to a file and put back, merge, closing the app and undo. No crash. Found there and fixed: the bottom bar was missing because it compared class names, which R8 changes (a5b62d9); unreadable text on the best match (48e1d11). Not exercised on the release build: audio recognition, Spotify, writing a merge to files. 589 JVM and 48 instrumented tests, lint passes. Next: native review consent for b157457..HEAD (high, item 5) and publishing are the user's decision.
+- **L83 (2026-12-02, user, verbatim):** "1" (review consent). Independent verifier on the release build: no problem found (static). Native review of 2d28a13..090d7d0 (lineage review-b8e9f07d07cc53fd; risk, reliability): approved without correction and acknowledged; advisory findings kept as P54-P57.
