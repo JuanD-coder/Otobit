@@ -1,4 +1,4 @@
-<img src="docs/icon.png" width="128" alt="Ícono de Otobit: un disco que también es el sol, con olas japonesas">
+<img src="docs/icon.png" width="128" alt="Ícono de Otobit: un círculo de pincel japonés y un sello rojo con el kanji de sonido hecho de píxeles">
 
 # Otobit
 
