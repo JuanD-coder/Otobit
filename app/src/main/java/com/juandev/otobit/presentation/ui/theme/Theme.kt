@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.juandev.otobit.domain.model.ColorSource
+import com.juandev.otobit.domain.model.ColorStyle
 import com.juandev.otobit.domain.model.ThemeMode
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
@@ -86,6 +87,28 @@ fun vividSeed(seed: Color): Color {
     return if (hct.chroma in NEUTRAL_CHROMA..MIN_CHROMA) Color(hct.withChroma(MIN_CHROMA).toInt()) else seed
 }
 
+/** The palette style of [this] and the Material spec it exists in (2025 only defines the first four; the rest are 2021). */
+internal fun ColorStyle.palette(): Pair<PaletteStyle, ColorSpec.SpecVersion> = when (this) {
+    ColorStyle.TONAL -> PaletteStyle.TonalSpot to ColorSpec.SpecVersion.SPEC_2025
+    ColorStyle.VIBRANT -> PaletteStyle.Vibrant to ColorSpec.SpecVersion.SPEC_2025
+    ColorStyle.EXPRESSIVE -> PaletteStyle.Expressive to ColorSpec.SpecVersion.SPEC_2025
+    ColorStyle.NEUTRAL -> PaletteStyle.Neutral to ColorSpec.SpecVersion.SPEC_2025
+    ColorStyle.FAITHFUL -> PaletteStyle.Fidelity to ColorSpec.SpecVersion.SPEC_2021
+    ColorStyle.CONTENT -> PaletteStyle.Content to ColorSpec.SpecVersion.SPEC_2021
+    ColorStyle.RAINBOW -> PaletteStyle.Rainbow to ColorSpec.SpecVersion.SPEC_2021
+    ColorStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad to ColorSpec.SpecVersion.SPEC_2021
+    ColorStyle.MONOCHROME -> PaletteStyle.Monochrome to ColorSpec.SpecVersion.SPEC_2021
+}
+
+/** The scheme [style] builds from the cover's [seed]. Only the vivid styles lift a washed-out seed; the others keep it as it is. */
+fun artworkScheme(seed: Color, style: ColorStyle, dark: Boolean, amoled: Boolean): ColorScheme {
+    val (palette, spec) = style.palette()
+    val vivid = style == ColorStyle.VIBRANT || style == ColorStyle.EXPRESSIVE
+    return dynamicColorScheme(
+        if (vivid) vividSeed(seed) else seed, isDark = dark, isAmoled = amoled, style = palette, specVersion = spec,
+    )
+}
+
 /**
  * The app palette (Tokyo Night) stays the identity of the app: it is used for [ColorSource.APP],
  * and for [ColorSource.ARTWORK] until a seed exists (the last one is remembered across launches).
@@ -101,11 +124,8 @@ fun OtobitTheme(
     val context = LocalContext.current
     val target = when {
         settings.colorSource == ColorSource.ARTWORK && seedColor != null ->
-            remember(seedColor, appearance) {
-                dynamicColorScheme(
-                    vividSeed(seedColor), isDark = appearance.dark, isAmoled = appearance.amoled,
-                    style = PaletteStyle.Vibrant, specVersion = ColorSpec.SpecVersion.SPEC_2025,
-                )
+            remember(seedColor, appearance, settings.colorStyle) {
+                artworkScheme(seedColor, settings.colorStyle, appearance.dark, appearance.amoled)
             }
 
         settings.colorSource == ColorSource.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->

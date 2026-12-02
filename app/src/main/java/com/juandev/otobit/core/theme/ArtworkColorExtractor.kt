@@ -2,13 +2,11 @@ package com.juandev.otobit.core.theme
 
 import android.content.Context
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
-import com.materialkolor.ktx.themeColors
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,7 +19,7 @@ fun interface ArtworkSeedSource {
     suspend fun seedColor(artworkUri: String?): Color?
 }
 
-/** Picks a Material seed color from a song's artwork (Material Color Utilities quantizer + score). */
+/** Picks a seed color from a song's artwork (Material Color Utilities quantizer, area-weighted: see [pickSeed]). */
 @Singleton
 class ArtworkColorExtractor @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -41,14 +39,15 @@ class ArtworkColorExtractor @Inject constructor(
         val seed = result?.let {
             runCatching {
                 withContext(Dispatchers.Default) {
-                    it.image.toBitmap().asImageBitmap()
-                        .themeColors(fallback = Color.Unspecified)
-                        .first()
-                        .takeIf { color -> color != Color.Unspecified }
+                    val bitmap = it.image.toBitmap()
+                    val pixels = IntArray(bitmap.width * bitmap.height)
+                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    pickSeed(pixels)?.let { argb -> Color(argb) }
                 }
             }.getOrNull()
         }
-        cache[artworkUri] = seed
+        // A MediaStore album-art URI keeps its address when the file's cover changes, so only files we own are cached.
+        if (!artworkUri.startsWith("content:")) cache[artworkUri] = seed
         return seed
     }
 

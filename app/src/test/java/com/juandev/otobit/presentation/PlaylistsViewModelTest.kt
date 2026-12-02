@@ -25,7 +25,7 @@ class PlaylistsViewModelTest {
     @Test
     fun blankNames_createNothing() {
         val repo = FakePlaylistRepository()
-        val vm = PlaylistsViewModel(repo)
+        val vm = PlaylistsViewModel(repo, FakeAppSettingsRepository())
 
         vm.create("   ")
         vm.createWithSongs("", listOf(7))
@@ -36,7 +36,7 @@ class PlaylistsViewModelTest {
     @Test
     fun createWithSongs_createsThePlaylistHoldingThem_andAddSongsAppendsInOrder() {
         val repo = FakePlaylistRepository()
-        val vm = PlaylistsViewModel(repo)
+        val vm = PlaylistsViewModel(repo, FakeAppSettingsRepository())
 
         vm.createWithSongs("Night", listOf(7))
         vm.addSongs(playlistId = 1, listOf(9, 8))
@@ -48,7 +48,7 @@ class PlaylistsViewModelTest {
     @Test
     fun renameAndCover_updateThePlaylist_blankRenameIgnored() {
         val repo = FakePlaylistRepository()
-        val vm = PlaylistsViewModel(repo)
+        val vm = PlaylistsViewModel(repo, FakeAppSettingsRepository())
         vm.createWithSongs("Night", listOf(7))
 
         vm.rename(1, "  ")
@@ -64,7 +64,7 @@ class PlaylistsViewModelTest {
     @Test
     fun failedCoverImage_reportsAMessage_andKeepsTheCover() = runTest {
         val repo = FakePlaylistRepository().apply { failCoverImage = true }
-        val vm = PlaylistsViewModel(repo)
+        val vm = PlaylistsViewModel(repo, FakeAppSettingsRepository())
         vm.setImage(1, "content://x")
         assertEquals("Couldn't use that image", vm.messages.first())
         assertEquals(null, repo.covers[1L])

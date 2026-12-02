@@ -44,6 +44,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -65,6 +66,7 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.juandev.otobit.R
+import com.juandev.otobit.core.metadata.MatchScorer
 import com.juandev.otobit.core.metadata.MetadataCandidate
 import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
@@ -77,10 +79,12 @@ import com.juandev.otobit.presentation.ui.components.rememberEffectsSpec
 import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
 import kotlin.math.abs
 
-private enum class Panel { IDLE, SEARCHING, RESULTS, EMPTY, OFFLINE, DIFF }
+private enum class Panel { IDLE, SEARCHING, RESULTS, EMPTY, OFFLINE, DIFF, LISTENING, RECOGNITION }
 
 private fun EditorUiState.panel() = when {
     selected != null -> Panel.DIFF
+    recognition == RecognitionState.Listening -> Panel.LISTENING
+    recognition != RecognitionState.Idle -> Panel.RECOGNITION
     else -> when (search) {
         SearchState.Idle -> Panel.IDLE
         SearchState.Searching -> Panel.SEARCHING
@@ -100,11 +104,23 @@ fun MetadataSearchSheet(
     onSelect: (MetadataCandidate?) -> Unit,
     onToggle: (MetadataField) -> Unit,
     onApply: (all: Boolean) -> Unit,
+    onRecognize: () -> Unit,
+    onCancelRecognition: () -> Unit,
+    onOpenSettings: (() -> Unit)?,
 ) {
     OtobitSheet(onDismissRequest = onDismiss, heightFraction = 0.92f) {
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp)) {
             Text("Find metadata", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
             QueryField(state.query, onQuery, onSearch)
+            val listening = state.recognition == RecognitionState.Listening
+            if (state.selected == null && !listening) {
+                val none = state.search is SearchState.NoResults
+                val weakOnly = (state.search as? SearchState.Results)?.candidates?.none { it.score >= MatchScorer.DEFAULT_THRESHOLD } == true
+                val prominent = none || weakOnly
+                val modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                if (prominent) Button(onClick = onRecognize, modifier = modifier) { Text(RECOGNIZE_LABEL) }
+                else TextButton(onClick = onRecognize, modifier = modifier) { Text(RECOGNIZE_LABEL) }
+            }
             Spacer(Modifier.height(12.dp))
             val reduced = rememberReducedMotion()
             AnimatedContent(
@@ -122,7 +138,23 @@ fun MetadataSearchSheet(
                     Panel.IDLE -> EmptyHint("Search MusicBrainz for this song's title, artist, album, year and cover.")
                     Panel.SEARCHING -> ShimmerList()
                     Panel.RESULTS -> Results(state, artistImage, onSelect)
-                    Panel.EMPTY -> EmptyHint("No matches. Try a shorter title or fix the spelling above, then search again.")
+                    Panel.EMPTY -> EmptyHint("No matches. Try a shorter title or fix the spelling above, then search again, or recognize the song by its audio.")
+                    Panel.LISTENING -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                        CircularProgressIndicator()
+                        Text(LISTENING_LABEL, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
+                        TextButton(onClick = onCancelRecognition) { Text("Cancel") }
+                    }
+                    Panel.RECOGNITION -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                        EmptyHint(recognitionMessage(state.recognition))
+                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (state.recognition == RecognitionState.NoKey || state.recognition == RecognitionState.InvalidKey) {
+                                onOpenSettings?.let { FilledTonalButton(onClick = it) { Text("Open Settings") } }
+                            } else if (state.recognition != RecognitionState.NotFound) {
+                                FilledTonalButton(onClick = onRecognize) { Text("Retry") }
+                            }
+                            TextButton(onClick = onCancelRecognition) { Text("Back to search") }
+                        }
+                    }
                     Panel.OFFLINE -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
                         EmptyHint("Couldn't reach MusicBrainz. Check your connection.")
                         FilledTonalButton(onClick = onSearch, modifier = Modifier.padding(top = 12.dp)) { Text("Retry") }
@@ -133,6 +165,20 @@ fun MetadataSearchSheet(
             Spacer(Modifier.navigationBarsPadding().height(12.dp))
         }
     }
+}
+
+const val RECOGNIZE_LABEL = "Recognize by audio"
+const val LISTENING_LABEL = "Listening to the song…"
+const val WEAK_MATCH_LABEL = "Weak match"
+
+/** What each recognition outcome that found nothing tells the user. */
+fun recognitionMessage(state: RecognitionState): String = when (state) {
+    RecognitionState.NotFound -> "Couldn't recognize this song. Try searching by title or artist."
+    RecognitionState.NoKey -> "Audio recognition needs a free AcoustID key. Add it in Settings, under Audio recognition."
+    RecognitionState.InvalidKey -> "AcoustID rejected your key. Check it in Settings, under Audio recognition."
+    RecognitionState.Offline -> "Couldn't reach the recognition service. Check your connection."
+    is RecognitionState.Failed -> "Recognition failed: ${state.message}"
+    else -> ""
 }
 
 @Composable
@@ -209,6 +255,7 @@ private fun CandidateCard(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 Chip("${c.score.toInt()}%", if (c.score >= com.juandev.otobit.core.metadata.MatchScorer.DEFAULT_THRESHOLD) colors.primary else colors.surfaceContainerHighest, if (c.score >= com.juandev.otobit.core.metadata.MatchScorer.DEFAULT_THRESHOLD) colors.onPrimary else colors.onSurfaceVariant)
+                if (MatchScorer.isWeak(c)) Chip(WEAK_MATCH_LABEL, colors.errorContainer, colors.onErrorContainer)
                 if (c.coverUnavailable) Chip(NO_COVER_LABEL, colors.surfaceContainerHighest, colors.onSurfaceVariant)
                 durationDelta(songDurationMs, c.durationMs)?.let { Chip(it, colors.secondaryContainer, colors.onSecondaryContainer) }
                 Chip(sourceLabel(c.source), colors.tertiaryContainer, colors.onTertiaryContainer)

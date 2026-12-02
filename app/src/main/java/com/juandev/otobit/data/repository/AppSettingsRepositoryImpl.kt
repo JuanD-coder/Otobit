@@ -6,6 +6,8 @@ import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.datastore.AppSettingsLocalDataSource
 import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
+import com.juandev.otobit.domain.model.LibraryLayout
+import com.juandev.otobit.domain.model.LibrarySection
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.model.UserProfile
 import com.juandev.otobit.domain.repository.AppSettingsRepository
@@ -27,6 +29,10 @@ class AppSettingsRepositoryImpl @Inject constructor(
 
     override suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) =
         localDataSource.updateThemeSettings(transform)
+
+    override fun getLibraryLayout(section: LibrarySection): Flow<LibraryLayout> = localDataSource.libraryLayout(section)
+
+    override suspend fun setLibraryLayout(section: LibrarySection, layout: LibraryLayout) = localDataSource.setLibraryLayout(section, layout)
 
     override fun getReadingMode(): Flow<ReadingMode> = localDataSource.readingMode
 

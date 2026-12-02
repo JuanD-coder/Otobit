@@ -10,5 +10,7 @@ enum class PlayerBackground { GRADIENT, BLUR, PLAIN }
 data class ThemeSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val colorSource: ColorSource = ColorSource.ARTWORK,
-    val playerBackground: PlayerBackground = PlayerBackground.GRADIENT,
+    val playerBackground: PlayerBackground = PlayerBackground.BLUR,
+    val colorStyle: ColorStyle = ColorStyle.FAITHFUL,
+    val artistShape: ArtistShape = ArtistShape.CIRCLE,
 )

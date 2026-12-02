@@ -31,6 +31,7 @@ class SafeTagSaverTest {
         var gone = false
         var modifiedAt = 0L
         var duringSave: () -> Unit = {}
+        var duringRestore: () -> Unit = {}
         val events = mutableListOf<String>()
         val restored = mutableListOf<String>()
         var savedPictures: Array<Picture>? = null
@@ -48,6 +49,7 @@ class SafeTagSaverTest {
         }
         override fun restore(uri: String, backup: File) {
             if (restoreDenied) throw SecurityException("no grant")
+            duringRestore()
             if (restoreThrows) throw java.io.IOException("disk gone")
             events += "restore"
             restored += backup.readText()
@@ -161,6 +163,31 @@ class SafeTagSaverTest {
         ops.restoreDenied = false
         saver().recoverInterrupted()
         assertEquals(listOf("orig"), ops.restored); assertEquals(emptyList<File>(), backups())
+    }
+
+    @Test fun a_refused_restore_still_protects_a_later_edit_by_another_app() {
+        dieWhileSaving()
+        val marker = work.listFiles()!!.single { it.name.endsWith(".target") }
+        val died = System.currentTimeMillis() - 60 * 60_000L
+        marker.setLastModified(died); ops.modifiedAt = died
+        ops.restoreDenied = true
+        saver().recoverInterrupted()
+        ops.restoreDenied = false; ops.modifiedAt = System.currentTimeMillis() // edited since, minutes after the refusal
+        saver().recoverInterrupted()
+        assertTrue(ops.restored.isEmpty())
+        assertEquals(listOf("orig"), recovery.listFiles()!!.map { it.readText() })
+    }
+
+    @Test fun a_restore_that_broke_halfway_is_not_taken_for_a_later_edit() {
+        dieWhileSaving()
+        val marker = work.listFiles()!!.single { it.name.endsWith(".target") }
+        val died = System.currentTimeMillis() - 60 * 60_000L
+        marker.setLastModified(died); ops.modifiedAt = died
+        ops.restoreThrows = true; ops.duringRestore = { ops.modifiedAt = System.currentTimeMillis() }
+        saver().recoverInterrupted()
+        ops.restoreThrows = false
+        saver().recoverInterrupted()
+        assertEquals(listOf("orig"), ops.restored); assertFalse(recovery.exists())
     }
 
     @Test fun a_failed_restore_is_tried_again_later() {

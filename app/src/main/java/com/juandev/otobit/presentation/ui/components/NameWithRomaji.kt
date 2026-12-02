@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,14 +44,14 @@ fun NameWithRomaji(
 
 /** Just the romaji line of [name] (nothing while unknown), for places that lay out the original name themselves. */
 @Composable
-fun RomajiLine(name: String, style: TextStyle = MaterialTheme.typography.labelSmall, textAlign: TextAlign? = null, modifier: Modifier = Modifier) {
+fun RomajiLine(name: String, style: TextStyle = MaterialTheme.typography.labelSmall, textAlign: TextAlign? = null, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     val romaji = romajiOf(name)
     val spec = rememberEffectsSpec()
     AnimatedVisibility(romaji != null, modifier, enter = fadeIn(spec) + expandVertically(), exit = androidx.compose.animation.ExitTransition.None) {
         Text(
             romaji.orEmpty(),
             style = style,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = textAlign,

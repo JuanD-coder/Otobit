@@ -21,6 +21,7 @@ import com.juandev.otobit.domain.player.PlaybackState
 import com.juandev.otobit.domain.player.QueueItem
 import com.juandev.otobit.domain.player.RepeatMode
 import com.juandev.otobit.domain.player.next
+import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +45,7 @@ import javax.inject.Singleton
 @Singleton
 class PlayerConnection @Inject constructor(
     @ApplicationContext private val context: Context,
+    songRepository: SongRepository,
 ) : MusicPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -62,6 +64,16 @@ class PlayerConnection @Inject constructor(
             connected?.let { lastPositionMs = it.currentPosition }
             emit(lastPositionMs)
             delay(POSITION_POLL_MS)
+        }
+    }
+
+    init {
+        // An edited cover must reach the running queue (player, theme seed, notification) without restarting playback.
+        scope.launch {
+            songRepository.observeSongs().collect { songs ->
+                val updates = _state.value.queue.artworkUpdates(songs)
+                if (updates.isNotEmpty()) withController { applyArtwork(it, updates) }
+            }
         }
     }
 
@@ -162,6 +174,17 @@ class PlayerConnection @Inject constructor(
                     }
                 }
             }, ContextCompat.getMainExecutor(context))
+        }
+    }
+
+    /** Replaces only the metadata of the items: same URI, so ExoPlayer updates them in place and playback goes on. */
+    private fun applyArtwork(controller: MediaController, updates: List<QueueArtworkUpdate>) {
+        for (update in updates) {
+            if (update.index >= controller.mediaItemCount) continue
+            val item = controller.getMediaItemAt(update.index)
+            if (item.mediaId != update.songId.toString()) continue
+            val metadata = item.mediaMetadata.buildUpon().setArtworkUri(update.artworkUri.toUri()).build()
+            controller.replaceMediaItem(update.index, item.buildUpon().setMediaMetadata(metadata).build())
         }
     }
 

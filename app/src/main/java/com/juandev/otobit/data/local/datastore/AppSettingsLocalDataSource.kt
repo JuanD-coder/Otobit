@@ -14,6 +14,8 @@ import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.ThemeMode
+import com.juandev.otobit.domain.model.LibraryLayout
+import com.juandev.otobit.domain.model.LibrarySection
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.model.UserProfile
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,6 +37,9 @@ class AppSettingsLocalDataSource @Inject constructor(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val COLOR_SOURCE = stringPreferencesKey("color_source")
         val PLAYER_BACKGROUND = stringPreferencesKey("player_background")
+        val COLOR_STYLE = stringPreferencesKey("color_style")
+        val ARTIST_SHAPE = stringPreferencesKey("artist_shape")
+        fun libraryLayout(section: LibrarySection) = stringPreferencesKey("layout_${section.name.lowercase()}")
         val LYRICS_READING_MODE = stringPreferencesKey("lyrics_reading_mode")
         val LYRICS_ANIMATION = stringPreferencesKey("lyrics_animation")
         val PROFILE_NAME = stringPreferencesKey("profile_name")
@@ -72,7 +77,17 @@ class AppSettingsLocalDataSource @Inject constructor(
             prefs[PreferencesKeys.THEME_MODE] = settings.themeMode.name
             prefs[PreferencesKeys.COLOR_SOURCE] = settings.colorSource.name
             prefs[PreferencesKeys.PLAYER_BACKGROUND] = settings.playerBackground.name
+            prefs[PreferencesKeys.COLOR_STYLE] = settings.colorStyle.name
+            prefs[PreferencesKeys.ARTIST_SHAPE] = settings.artistShape.name
         }
+    }
+
+    fun libraryLayout(section: LibrarySection): Flow<LibraryLayout> = preferences.map {
+        LibraryLayout.decode(it[PreferencesKeys.libraryLayout(section)], LibraryLayout.default(section))
+    }
+
+    suspend fun setLibraryLayout(section: LibrarySection, layout: LibraryLayout) {
+        context.dataStore.edit { it[PreferencesKeys.libraryLayout(section)] = layout.encode() }
     }
 
     val lastSeedColor: Flow<Int?> = preferences.map { it[PreferencesKeys.LAST_SEED_COLOR] }
@@ -103,6 +118,8 @@ private fun Preferences.toThemeSettings(): ThemeSettings {
         themeMode = enumOrDefault(this[AppSettingsLocalDataSource.PreferencesKeys.THEME_MODE], defaults.themeMode),
         colorSource = enumOrDefault(this[AppSettingsLocalDataSource.PreferencesKeys.COLOR_SOURCE], defaults.colorSource),
         playerBackground = enumOrDefault(this[AppSettingsLocalDataSource.PreferencesKeys.PLAYER_BACKGROUND], defaults.playerBackground),
+        colorStyle = enumOrDefault(this[AppSettingsLocalDataSource.PreferencesKeys.COLOR_STYLE], defaults.colorStyle),
+        artistShape = enumOrDefault(this[AppSettingsLocalDataSource.PreferencesKeys.ARTIST_SHAPE], defaults.artistShape),
     )
 }
 

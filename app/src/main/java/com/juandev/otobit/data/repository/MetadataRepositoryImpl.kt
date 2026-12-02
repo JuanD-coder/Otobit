@@ -9,6 +9,9 @@ import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.domain.model.merged
 import com.juandev.otobit.domain.repository.MetadataRepository
+import coil3.SingletonImageLoader
+import com.juandev.otobit.domain.repository.hasNothing
+import com.juandev.otobit.domain.repository.withArtistRestored
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -41,9 +44,16 @@ class MetadataRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun restoreArtist(songId: Long, expected: String, artist: String?, locked: Boolean): Boolean = writes.withLock {
+        val next = dao.get(songId)?.toOverlay().withArtistRestored(expected, artist, locked, System.currentTimeMillis()) ?: return@withLock false
+        if (next.hasNothing()) dao.delete(songId) else dao.upsert(next.toEntity())
+        true
+    }
+
     override suspend fun reset(songId: Long) {
         writes.withLock { dao.delete(songId) }
         withContext(Dispatchers.IO) { deleteCovers(coversDir, songId, keep = null) }
+        forgetMediaStoreArt()
     }
 
     override suspend fun clearCover(songId: Long) {
@@ -52,6 +62,16 @@ class MetadataRepositoryImpl @Inject constructor(
             dao.upsert(old.copy(coverPath = null, lockedFields = old.lockedFields - MetadataField.COVER, updatedAt = System.currentTimeMillis()).toEntity())
         }
         withContext(Dispatchers.IO) { deleteCovers(coversDir, songId, keep = null) }
+        forgetMediaStoreArt()
+    }
+
+    /**
+     * Without an overlay the cover is the MediaStore album-art URI, which keeps its address when the file's tags change:
+     * Coil would keep showing the bytes it loaded before.
+     */
+    private fun forgetMediaStoreArt() {
+        // Best effort: a missing image loader (unit tests) must not fail the edit.
+        runCatching { SingletonImageLoader.get(context).memoryCache?.clear() }
     }
 
     override suspend fun setLockedFields(songId: Long, locked: Set<MetadataField>) {

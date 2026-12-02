@@ -47,7 +47,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juandev.otobit.R
 import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.core.player.songCountLabel
+import com.juandev.otobit.domain.model.LibraryLayout
 import com.juandev.otobit.domain.model.Playlist
+import com.juandev.otobit.presentation.ui.components.LibraryHeader
+import com.juandev.otobit.presentation.ui.components.LibraryRow
 import com.juandev.otobit.presentation.ui.components.OtobitDialog
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
@@ -78,6 +81,7 @@ fun PlaylistsScreen(
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val layout by viewModel.layout.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -85,14 +89,17 @@ fun PlaylistsScreen(
 
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = LocalBottomChromePadding.current),
+            columns = GridCells.Fixed(if (layout.list) 1 else layout.columns),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = LocalBottomChromePadding.current),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                LibraryHeader("Playlists", playlists.size, layout, viewModel::setLayout)
+            }
             gridItems(autoPlaylists, key = { it.kind }) { auto ->
-                GridCard(title = auto.title, subtitle = "Auto playlist", modifier = Modifier.animateItem(), onClick = { if (auto.kind == MONTHLY_TOP) onMonthlyTopClick() else onCollectionClick(auto.kind, auto.title) }) {
+                GridCard(title = auto.title, subtitle = "Auto playlist", layout = layout, modifier = Modifier.animateItem(), onClick = { if (auto.kind == MONTHLY_TOP) onMonthlyTopClick() else onCollectionClick(auto.kind, auto.title) }) {
                     PatternCover(auto.seed, Modifier.fillMaxSize())
                     Icon(
                         painterResource(auto.icon),
@@ -104,7 +111,7 @@ fun PlaylistsScreen(
                 }
             }
             item(key = "new") {
-                GridCard(title = "New playlist", subtitle = "Create one", modifier = Modifier.animateItem(), onClick = { creating = true }) {
+                GridCard(title = "New playlist", subtitle = "Create one", layout = layout, modifier = Modifier.animateItem(), onClick = { creating = true }) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer), Alignment.Center) {
                         Icon(
                             painterResource(R.drawable.ic_chunky_playlists),
@@ -121,6 +128,7 @@ fun PlaylistsScreen(
                     GridCard(
                         title = playlist.name,
                         subtitle = songCountLabel(playlist.songCount),
+                        layout = layout,
                         onClick = { onPlaylistClick(playlist) },
                         onLongClick = { menu = true },
                     ) {
@@ -185,16 +193,25 @@ fun PlaylistsScreen(
 private fun GridCard(
     title: String,
     subtitle: String,
+    layout: LibraryLayout,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     cover: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
+    if (layout.list) {
+        LibraryRow(onClick, modifier, onLongClick, picture = { Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)), content = cover) }) {
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        return
+    }
+    val narrow = layout.columns == 4
     val clickable = if (onLongClick == null) Modifier.bounceClickable(onClick) else Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick)
-    Column(modifier.clip(RoundedCornerShape(24.dp)).then(clickable).padding(8.dp)) {
+    Column(modifier.clip(RoundedCornerShape(24.dp)).then(clickable).padding(if (narrow) 4.dp else 8.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)), content = cover)
-        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(title, style = if (narrow) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        if (!narrow) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 

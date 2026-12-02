@@ -11,7 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.WavyProgressIndicatorDefaults
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.layout.fillMaxSize
+import com.juandev.otobit.presentation.ui.components.discSpin
+import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,7 +48,6 @@ import com.juandev.otobit.presentation.ui.components.FavoriteIcon
 import com.juandev.otobit.presentation.ui.components.PlayPauseIcon
 import com.juandev.otobit.presentation.ui.components.SwipeSkip
 import com.juandev.otobit.presentation.ui.components.pressBounce
-import com.juandev.otobit.presentation.ui.components.rememberCookieShape
 import com.juandev.otobit.presentation.ui.components.swipeSkip
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
@@ -48,6 +55,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
  * Floating pill player (Metrolist style) shown above the navigation bar; tap opens the full player,
  * swipe up opens it, swipe left/right skips next/previous (all also exposed as accessibility actions).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MiniPlayer(
     song: SongData,
@@ -107,16 +115,24 @@ fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 8.dp, end = 10.dp),
         ) {
-            AsyncImage(
-                model = song.artworkImgUri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                error = painterResource(R.drawable.ic_music_note),
+            // A disc: round, with a small hole, turning while it plays and holding its angle when paused.
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(rememberCookieShape())
+                    .discSpin(isPlaying)
+                    .clip(CircleShape)
                     .background(colors.surfaceContainerHighest),
-            )
+            ) {
+                AsyncImage(
+                    model = song.artworkImgUri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    error = painterResource(R.drawable.ic_music_note),
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(Modifier.size(12.dp).background(colors.primaryContainer, CircleShape))
+            }
             Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 androidx.compose.foundation.layout.Column {
                     Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
@@ -125,7 +141,7 @@ fun MiniPlayer(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.onPrimaryContainer.copy(alpha = 0.75f),
+                        color = colors.onPrimaryContainer,
                     )
                 }
             }
@@ -136,24 +152,29 @@ fun MiniPlayer(
                     .size(44.dp)
                     .pressBounce(heartSource)
                     .clip(CircleShape)
-                    .background(colors.surface.copy(alpha = 0.55f))
                     .clickable(interactionSource = heartSource, indication = null, onClick = onToggleFavorite)
                     .semantics { contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites" },
             ) {
                 FavoriteIcon(isFavorite = isFavorite, tint = colors.onPrimaryContainer)
             }
             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(start = 8.dp).size(52.dp)) {
-                CircularProgressIndicator(
-                    progress = { progress / 100f },
-                    color = colors.primary,
-                    trackColor = Color.Transparent,
-                    strokeWidth = 3.dp,
+                // Wavy while it plays; flat when paused or with reduced motion (amplitude 0), which also holds at progress 0 and 100.
+                val wavy = isPlaying && !rememberReducedMotion()
+                val stroke = with(LocalDensity.current) { Stroke(3.dp.toPx(), cap = StrokeCap.Round) }
+                CircularWavyProgressIndicator(
+                    progress = { (progress / 100f).coerceIn(0f, 1f) },
+                    color = colors.onPrimaryContainer,
+                    trackColor = colors.onPrimaryContainer.copy(alpha = 0.18f),
+                    stroke = stroke,
+                    trackStroke = stroke,
                     gapSize = 0.dp,
+                    amplitude = { p -> if (wavy) WavyProgressIndicatorDefaults.indicatorAmplitude(p) else 0f },
                     modifier = Modifier.size(52.dp),
                 )
                 ChunkyIconButton(
                     onClick = onPlayPause,
-                    modifier = Modifier.size(44.dp).background(colors.onPrimaryContainer, CircleShape),
+                    // Drawn smaller than it is touched, so the wave has room around it.
+                    modifier = Modifier.size(52.dp).drawBehind { drawCircle(colors.onPrimaryContainer, 17.dp.toPx()) },
                 ) {
                     PlayPauseIcon(
                         isPlaying = isPlaying,

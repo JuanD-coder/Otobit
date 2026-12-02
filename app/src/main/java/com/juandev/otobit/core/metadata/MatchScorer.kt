@@ -18,7 +18,11 @@ import kotlin.math.min
  */
 object MatchScorer {
     const val DEFAULT_THRESHOLD = 70.0
+    /** Below this a result is shown but labelled weak; it is far under [DEFAULT_THRESHOLD], so it is never auto-applied. */
+    const val WEAK_THRESHOLD = 50.0
     private const val MIN_LEAD = 5.0
+    /** Under this similarity it is another artist, not another spelling of the same one. */
+    private const val SAME_ARTIST = 0.6
 
     private val decorations = Regex("""\([^)]*\)|\[[^\]]*]|\bf(ea)?t\.?\s.*|\bfeaturing\s.*""", RegexOption.IGNORE_CASE)
     private val notAlnum = Regex("""[^\p{L}\p{N}]""")
@@ -84,13 +88,23 @@ object MatchScorer {
         var weight = 0.0
         fun part(w: Double, s: Double?) { weight += w; total += w * (s ?: incomparable) }
         part(50.0, similarity(query.title, c.title))
-        query.artist?.takeIf { it.isNotBlank() }?.let { part(30.0, similarity(it, c.artist)) }
+        val artistSim = query.artist?.takeIf { it.isNotBlank() }?.let { wanted -> similarity(wanted, c.artist).also { part(30.0, it) } }
         if (query.durationMs != null) part(20.0, duration ?: 0.0)
         var result = total / weight * 100
         val albumSim = query.album?.takeIf { it.isNotBlank() && c.album.isNotBlank() }?.let { similarity(it, c.album) }
         if (albumSim != null && albumSim >= 0.9) result += 5
-        return result.coerceIn(0.0, 100.0)
+        // Same title and length by someone else: worth showing, never good enough to apply by itself.
+        val otherArtist = artistSim != null && artistSim < SAME_ARTIST
+        return result.coerceIn(0.0, if (otherArtist) DEFAULT_THRESHOLD - 1 else 100.0)
     }
+
+    fun isWeak(c: MetadataCandidate) = c.score < WEAK_THRESHOLD
+
+    /** Best score of [c] against any of [queries] (the plain query and its "Artist - Title" reading). */
+    fun score(queries: List<MetadataQuery>, c: MetadataCandidate): Double = queries.maxOf { score(it, c) }
+
+    fun rank(queries: List<MetadataQuery>, candidates: List<MetadataCandidate>): List<MetadataCandidate> =
+        candidates.map { it.copy(score = score(queries, it)) }.sortedByDescending { it.score }
 
     /** Candidates with their score filled in, best first. Ties keep the incoming (release preference) order. */
     fun rank(query: MetadataQuery, candidates: List<MetadataCandidate>): List<MetadataCandidate> =
@@ -118,4 +132,21 @@ fun queryFrom(title: String, artist: String?, album: String? = null, durationMs:
         .replace('_', ' ').replace(Regex("""\s+"""), " ").trim().ifEmpty { title.trim() }
     fun known(s: String?) = s?.trim()?.takeIf { it.isNotEmpty() && !it.equals("<unknown>", true) && !it.equals("unknown", true) }
     return MetadataQuery(cleaned, known(artist), known(album), durationMs?.takeIf { it > 0 })
+}
+
+private val searchNoise = Regex(
+    """\([^)]*\)|\[[^\]]*]|\bf(ea)?t\.?\s.*|\bfeaturing\s.*|\b\d{2,3}\s*kbps\b|\bofficial\s+(music\s+)?(video|audio)\b|\blyrics?\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** [title] without "(Remastered)", "[Official Video]", "feat. X", "320kbps": what to ask a search service. */
+fun searchTitle(title: String): String =
+    searchNoise.replace(title, " ").replace(Regex("""\s+"""), " ").trim().ifEmpty { title.trim() }
+
+/** "Artist - Title" read as a query, only when the artist is unknown; null otherwise. */
+fun splitArtistTitle(query: MetadataQuery): MetadataQuery? {
+    if (query.artist != null) return null
+    val parts = query.title.split(Regex("""\s+[-–—]\s+"""), limit = 2)
+    if (parts.size < 2 || parts.any { it.isBlank() }) return null
+    return query.copy(title = parts[1].trim(), artist = parts[0].trim())
 }

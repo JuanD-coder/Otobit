@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -48,9 +49,9 @@ fun WavySeekBar(
     isPlaying: Boolean,
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
 ) {
     val currentOnSeek by rememberUpdatedState(onSeek)
-    val colors = MaterialTheme.colorScheme
     // The position shown while the user drags (and briefly after release, until playback catches up).
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     var released by remember { mutableStateOf(false) }
@@ -117,18 +118,18 @@ fun WavySeekBar(
             }
         }
         drawLine(
-            color = colors.primary.copy(alpha = 0.3f),
+            color = color.copy(alpha = 0.3f),
             start = Offset(endX, cy),
             end = Offset(size.width, cy),
             strokeWidth = stroke,
             cap = StrokeCap.Round,
         )
-        drawPath(wave, colors.primary, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        drawPath(wave, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
 
         val thumbW = 4.dp.toPx()
         val thumbH = 20.dp.toPx()
         drawRoundRect(
-            color = colors.primary,
+            color = color,
             topLeft = Offset(endX.coerceIn(thumbW / 2, size.width - thumbW / 2) - thumbW / 2, cy - thumbH / 2),
             size = Size(thumbW, thumbH),
             cornerRadius = CornerRadius(thumbW / 2),

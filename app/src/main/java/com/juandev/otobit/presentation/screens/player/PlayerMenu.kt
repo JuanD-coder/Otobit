@@ -27,6 +27,7 @@ import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
 import com.juandev.otobit.presentation.ui.components.OtobitDialog
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
+import com.juandev.otobit.presentation.ui.components.PlainTheme
 
 /** What the song menu does; [onGoToAlbum] / [onGoToArtist] are null when the song has no such tag. */
 class SongMenuActions(
@@ -49,23 +50,26 @@ fun SongMenuButton(actions: SongMenuActions, modifier: Modifier = Modifier, extr
         ChunkyIconButton(onClick = { expanded = true }) {
             Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "Song options")
         }
+        PlainTheme {
         OtobitMenu(expanded = expanded, onDismissRequest = dismiss) {
-            OtobitMenuItem("Edit info", { dismiss(); actions.onEditInfo() })
-            OtobitMenuItem("Add to playlist", { dismiss(); actions.onAddToPlaylist() })
-            actions.onGoToAlbum?.let { OtobitMenuItem("Go to album", { dismiss(); it() }) }
-            actions.onGoToArtist?.let { OtobitMenuItem("Go to artist", { dismiss(); it() }) }
-            HorizontalDivider()
-            MusicPlatform.entries.forEach { platform ->
-                OtobitMenuItem("Open in ${platform.label}", { dismiss(); actions.onOpenOnPlatform(platform) })
-            }
+            OtobitMenuItem("Edit info", { dismiss(); actions.onEditInfo() }, painterResource(R.drawable.ic_chunky_edit))
+            OtobitMenuItem("Add to playlist", { dismiss(); actions.onAddToPlaylist() }, painterResource(R.drawable.ic_chunky_playlists))
+            actions.onGoToAlbum?.let { OtobitMenuItem("Go to album", { dismiss(); it() }, painterResource(R.drawable.ic_chunky_album)) }
+            actions.onGoToArtist?.let { OtobitMenuItem("Go to artist", { dismiss(); it() }, painterResource(R.drawable.ic_chunky_artist)) }
             actions.onOpenArtistOnPlatform?.let { open ->
+                HorizontalDivider()
                 MusicPlatform.entries.forEach { platform ->
-                    OtobitMenuItem("Open artist on ${platform.label}", { dismiss(); open(platform) })
+                    OtobitMenuItem("Open artist on ${platform.label}", { dismiss(); open(platform) }, painterResource(platform.iconRes()))
                 }
             }
-            OtobitMenuItem("Song meaning", { dismiss(); actions.onOpenMeaning() })
             extra(dismiss)
+        }
         }
     }
 }
 
+
+internal fun MusicPlatform.iconRes() = when (this) {
+    MusicPlatform.SPOTIFY -> R.drawable.ic_chunky_spotify
+    MusicPlatform.YOUTUBE_MUSIC -> R.drawable.ic_chunky_youtube_music
+}

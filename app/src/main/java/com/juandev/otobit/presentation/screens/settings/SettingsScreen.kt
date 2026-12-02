@@ -1,5 +1,11 @@
 package com.juandev.otobit.presentation.screens.settings
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.juandev.otobit.domain.model.ArtistShape
+import com.juandev.otobit.domain.model.ColorStyle
+import com.juandev.otobit.presentation.ui.components.toShape
 import com.juandev.otobit.core.components.LocalBottomChromePadding
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -79,6 +85,8 @@ fun SettingsScreen(
     val spotifyStatus by viewModel.spotifyStatus.collectAsStateWithLifecycle()
     val spotifyAttempt by viewModel.spotifyAttempt.collectAsStateWithLifecycle()
     var spotifySheet by rememberSaveable { mutableStateOf(false) }
+    val audioKeySet by viewModel.audioKeySet.collectAsStateWithLifecycle()
+    var audioKeyDialog by rememberSaveable { mutableStateOf(false) }
     val colorSources = ColorSource.entries.filter {
         it != ColorSource.WALLPAPER || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
@@ -126,9 +134,15 @@ fun SettingsScreen(
                     ChoiceSetting(R.drawable.ic_chunky_albums, "Colors from", colorSources, settings.colorSource, { it.label }) { source ->
                         viewModel.update { it.copy(colorSource = source) }
                     }
+                    if (settings.colorSource == ColorSource.ARTWORK) {
+                        ChoiceSetting(R.drawable.ic_chunky_star, "Color style", ColorStyle.entries, settings.colorStyle, { it.label }) { style ->
+                            viewModel.update { it.copy(colorStyle = style) }
+                        }
+                    }
                     ChoiceSetting(R.drawable.ic_chunky_playlists, "Player background", PlayerBackground.entries, settings.playerBackground, { it.label }) { background ->
                         viewModel.update { it.copy(playerBackground = background) }
                     }
+                    ArtistShapeSetting(settings.artistShape) { shape -> viewModel.update { it.copy(artistShape = shape) } }
                 }
                 Section("Lyrics") {
                     ChoiceSetting(R.drawable.ic_chunky_reading, "Reading mode", ReadingMode.entries, readingMode, { it.label }, onSelect = viewModel::setReadingMode)
@@ -171,6 +185,19 @@ fun SettingsScreen(
                         }
                     }
                 }
+                Section("Audio recognition (optional)") {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(R.drawable.ic_chunky_search)
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text(audioKeyStatus(audioKeySet), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Recognize a song from its audio with your own free AcoustID key", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(if (audioKeySet) "Change key" else "Set key", Modifier.weight(1f), selected = true) { audioKeyDialog = true }
+                        if (audioKeySet) Pill("Remove key", Modifier.weight(1f), selected = false) { viewModel.setAudioKey(null) }
+                    }
+                }
                 Section("Song files") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconBubble(R.drawable.ic_chunky_edit)
@@ -190,6 +217,7 @@ fun SettingsScreen(
                             Text("Otobit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("Version $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Icons: Phosphor Icons (MIT)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Audio recognition: Chromaprint by Lukáš Lalinský (MIT) and AcoustID", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Tag editing: TagLib (LGPL-2.1 / MPL-1.1) via Kyant0 TagLib (Apache-2.0)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -202,6 +230,7 @@ fun SettingsScreen(
 
     LaunchedEffect(spotifyStatus) { if (spotifyStatus == SpotifyStatus.CONNECTED) spotifySheet = false }
     if (spotifySheet) SpotifySheet(spotifyAttempt, viewModel::connectSpotify) { spotifySheet = false }
+    if (audioKeyDialog) AudioKeyDialog(onSave = { viewModel.setAudioKey(it); audioKeyDialog = false }, onDismiss = { audioKeyDialog = false })
     if (editingName) NameDialog(profile.name, onSave = { viewModel.setName(it); editingName = false }, onDismiss = { editingName = false })
 }
 
@@ -226,7 +255,7 @@ private fun IconBubble(@DrawableRes icon: Int) {
 private fun Pill(label: String, modifier: Modifier = Modifier, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Box(
-        modifier = modifier.clip(CircleShape).background(if (selected) colors.primaryContainer else colors.surfaceContainerHighest).bounceClickable(onClick).padding(vertical = 10.dp),
+        modifier = modifier.clip(CircleShape).background(if (selected) colors.primaryContainer else colors.surfaceContainerHighest).bounceClickable(onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -244,8 +273,41 @@ private fun <T> ChoiceSetting(@DrawableRes icon: Int, title: String, options: Li
             IconBubble(icon)
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            options.forEach { option -> Pill(label(option), Modifier.weight(1f), option == selected) { onSelect(option) } }
+        // Many options don't fit in one row: they scroll at their own width.
+        val fits = options.size <= 4
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().then(if (fits) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+        ) {
+            options.forEach { option -> Pill(label(option), if (fits) Modifier.weight(1f) else Modifier, option == selected) { onSelect(option) } }
+        }
+    }
+}
+
+@Composable
+private fun ArtistShapeSetting(selected: ArtistShape, onSelect: (ArtistShape) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBubble(R.drawable.ic_chunky_artists)
+            Text("Artist pictures", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            ArtistShape.entries.forEach { shape ->
+                val chosen = shape == selected
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).bounceClickable { onSelect(shape) }.semantics { this.selected = chosen }.padding(4.dp),
+                ) {
+                    Box(Modifier.size(56.dp).clip(shape.toShape()).background(if (chosen) colors.primary else colors.surfaceContainerHighest))
+                    Text(
+                        shape.label, style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
+                        color = if (chosen) colors.primary else colors.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

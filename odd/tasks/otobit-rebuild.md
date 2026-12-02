@@ -36,6 +36,24 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 
 - **S20 (user verbatim 2026-12-02):** "agrega tambbien la opcion de eliimiinar canciones y selecion multiple" -> delete songs from the device and multi-selection of songs. Assumptions: "eliminar" deletes the file permanently after the app's own confirmation (plus Android's dialog when it asks); selection starts with a long press on a song row and offers play, add to playlist and delete (and remove from playlist inside a playlist).
 
+- **S21 (user request 2026-12-02, verbatim in L59):**
+  - S21.1 Letras: with the Letras app installed the song must be looked up (today the app opens without the search).
+  - S21.2 Player background: the cover of the song, blurred, over the whole screen, as in Image #1 (Retro Music: cover blurred edge to edge, darkened, white text).
+  - S21.3 A changed cover is seen at once everywhere (album, lists, mini player, player, queue).
+  - S21.4 Colors closer to the cover; Settings offers the palette styles as Metrolist does ("expresivo, fiel, etc.").
+  - S21.5 Artist photo: stored and shown in the artists screen from then on (not the song cover).
+  - S21.6 Artists, albums and playlists screens: list or grid, up to 4 columns. Settings (only there): artist pictures square, round or Material 3 shapes. Albums stay square, with a vinyl look (cover + disc).
+  - S21.7 Song list: the playing song shows its cover and a CD next to it.
+  - S21.8 Mini player: the star has no background; the progress ring of the pause button is wavy; the cover spins like a disc.
+  - S21.9 Player: Spotify, Letras and YT Music leave the 3 dots for a pill at the top, chunky icons, in that order; the 3-dot options have icons.
+  - S21.10 Lyrics: a more attractive controls/bar component. Queue: 45% of the screen; swiping up makes it full screen.
+  - S21.12 Player (L60, Image #2, Metrolist): "la portada es el protagonista no debe competir con los controles u opciones": smaller and more muted controls; connected pill groups as in Image #2 (top center group, bottom group of options, 3 dots apart), cover large and dominant.
+  - S21.11 Artists: detect the same artist written differently ("por un caracter adicional") and let the user keep one, editing the songs.
+
+- **S22 (user 2026-12-02, verbatim in L61):**
+  - S22.1 Metadata search: always returns the closest results; when the title finds nothing, it looks by artist.
+  - S22.2 Audio recognition: the system recognizes the song from its audio and offers the right metadata. Assumption: AcoustID (official, free) with the user's own key, like Spotify.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
@@ -91,6 +109,13 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R1-T4 | S19 (P23, P24) | inline | done | d4edaec |
 | R1-T5 | S19 (P21) | inline | done | 6b3c25f + e5aa940; verifier: no blockers, risks 1/3/4 fixed; risk item 1 -> own commit, verifier + review |
 | R1-T6 | S20 | inline | done | 759bab7; risk item 1 (deletes files): own commit, verifier + review. JVM 391, emulator 42, 3 mutations caught; emulator: deny keeps files, allow deletes files + list + queue (also the playing song), Songs/playlist/search selection, add to playlist, remove from playlist |
+| R2-T0 | S21.4, S21.6 | inline | done | shared settings + layout picker (first commit of the branch) |
+| R2-T1 | S21.5, S21.6 | delegated (parallel) | done | 672fd8f, 1f0f684; emulator: stored photos, list and grid 2-4, vinyl |
+| R2-T2 | S21.1, S21.2, S21.9, S21.10, S21.12 | delegated (parallel) | done | 54be9d2, 1f0f684; emulator: blur, pill, menu, queue 45%/full, lyrics card, Letras search (without the Letras app) |
+| R2-T3 | S21.3, S21.4, S21.7, S21.8 | delegated (parallel) | done | 181483d, 3470bc7, 5ab2e1f; emulator: cover, colors and notification change while playing |
+| R2-T4 | S21.11 | delegated (parallel) | done | 69b1a05, 9bf5bdf (verifier fixes, RED then GREEN); risk item 1 |
+| R2-T5 | S22.1 + UI of S22.2 | delegated (parallel) | done | 96a8f8c, 7dd46e7, c8ea5dd; emulator: live MusicBrainz search |
+| R2-T6 | S22.2 engine | delegated (parallel) | done | d37db6d, 3470bc7; same fingerprints as fpcalc; live AcoustID lookup not tested (needs the user key) |
 
 ## Pending
 
@@ -124,12 +149,26 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P27. The player's own menu has no "Delete from device" (it is in every song list).
 
 ### From the native review of d4edaec..490b922 (approved; advisory)
-- P28. A refused restore moves the marker's time, so a later edit of the damaged file by another app within 10 minutes can be overwritten by the original. [R1-001, R3-001, R4-001]
+- P28 (done, 3c9cd6e). A refused restore moves the marker's time, so a later edit of the damaged file by another app within 10 minutes can be overwritten by the original. [R1-001, R3-001, R4-001]
 - P29. Backups an older version left in the cache are no longer moved to tag-recovery after the upgrade. [R3-002, R4-002]
-- P30. Leaving the screen while the library refreshes after a deletion skips the clean-up (queue, favorites, edits). [R4-003]
-- P31. One catch covers the refresh and the per-song clean-up: a storage error midway shows the wrong message and skips the rest. [R4-004]
+- P30 (done, 3c9cd6e). Leaving the screen while the library refreshes after a deletion skips the clean-up (queue, favorites, edits). [R4-003]
+- P31 (done, 3c9cd6e). One catch covers the refresh and the per-song clean-up: a storage error midway shows the wrong message and skips the rest. [R4-004]
 - P32. Select all on a library of about 40,000 songs is saved in instance state and nears Binder's 1 MB limit. [R4-005]
 - P33. Reading a marker can throw out of `write` and leave the file open; failed recoveries are silent. [R3-003, R4-006]
+- P34. Artist merge: only the last merge can be undone, and only while the app stays open. [verifier R2-T4]
+- P35. Artist merge reads each song before saving it, outside the repository lock: an automatic apply in between would make undo restore an older artist. [verifier R2-T4]
+- P36. "Ann, Tom" and "AnnTom" count as the same spelling and come preselected in a merge. [verifier R2-T4]
+- P37. Home, Search, Settings and the editor add the status bar padding twice; "Hiragana" and "Katakana" are cut in Settings. Both predate this work.
+- P38. lintDebug fails on JetAudioService.kt:86 (opt-in annotation); the file was not touched by this work.
+- P39 (done, 224a130). Artist merge: Undo is still offered after writing to the music files, but it does not change the files back. [R1-001, R3-001, R4-undo-after-file-write]
+- P40 (done, 224a130). Artist merge: a second merge that changes nothing, or a failed undo, loses the way back; the Undo button is unreachable once the last group is merged and the sheet closed. [R4-undo-lost-on-empty-merge, R4-undo-not-retryable, R3-002]
+- P41 (done, 224a130). Artist merge: leaving the Artists screen during a long merge stops it halfway and loses Undo. [R1-002, R4-merge-scope-partial; same cause as P34]
+- P42 (done, 224a130). Duplicate detection runs on the main thread. [R3-004, R4-main-thread-detection]
+- P43. Artist merge: rare characters (CJK Extension B) are ignored when comparing names, so they can come preselected. [R3-003]
+- P44. Artist merge: (the escaping read error is done, 224a130) undo keeps the overlay marked manual; the vanished-song test misses its branch. [R4-song-list-read-uncaught, R3-005, R3-006]
+- P45. A refused tag restore whose file can't be checked afterwards still opens the 10 minute window of P28; leaving a screen while Android's delete dialog is open loses its answer. [verifier]
+- P46. Artist merge: the last result text stays in the sheet until the app's process ends; a file write cancelled before it started drops that song's undo. [verifier] Not covered by a test. [R1-001, R4-cancelled-write-assumed-written, R3-001]
+- P47. Artist merge: leaving the screen while one file is being written and coming back at once lets Undo run before that write ends; that song can end with the old artist in the app and the new one in its file. [R4-undo-races-orphaned-write, R3-002]
 
 ## Log
 
@@ -193,3 +232,11 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L56 (2026-12-02):** An unpinned connectedDebugAndroidTest also ran on the user's phone (LLY-LX3, plugged in mid-session) and uninstalled Otobit there; reported to the user. Device runs are now pinned with ANDROID_SERIAL=emulator-5554.
 - **L57 (2026-12-02):** Independent verifier on 759bab7: no blockers, S20 met. Accepted residual risks: a delete tapped while another request is open is ignored without a message; an answer that arrives after process death only refreshes the library and the remaining parts are not asked again.
 - **L58 (2026-12-02):** Native review of d4edaec..490b922 (risk, resilience, reliability; consent granted by the user): approved, no blockers, 10 advisory findings kept as P28-P33.
+- **L59 (2026-12-02, user, verbatim):** "Esatoy probando la app y tengo estas bservaciones, para cuando quiero abrir la letras, es decir la pagina para obtner mas infomacion acerca de ella y tengo la app no me dirige la busqueda, lo otros el que el color de fondo cuando estoy no es como te pase en la referencia, que coloca la protada de la cancion con un desenfoquee o bluer [Image #1], llo ootro es que cuado se actuliza la portda del album el vcambio no se ve reflejado de una vez, lo otros es que lkos colores no son muy fieles a llas portadas no se si se puedda solucinar pero haz lo que puedas para quee se aun poc mas fiel, lo otro que es para los artistas, es que solo me aparecre la foto del artista cuyando entro al detalle y no se guarda paraa que se muestre de ahora para delante y  en la interfaz donde observo todoos los artisas bno me aprece su ffoto como en ell detalle si no la portaada de la cancioon, ademas haz que para esta interfaz puedea modiificar como nmostatrarla si en lista o en cuadricula x de ancho que el maximo seria 4, adfemas de dar la opcion pero en configuraciones ssolo se  presenta si mostrar en cadricuila o redondo con patrones de materia desing 3 es decir esos patrones de borde  como en el mini reporductor pero dde diferentes estilos, lo mismo para los albunes, peroio esto si se deja cuadrados solo de iddes para que se nbo te que sea labunes como algun tipo de vinilo es deciir porrrtada y disco, haz esto la lista de cacniones que se miietre la portada de la cacion y al lado un CD para indicar que esaa se esta repoduciondo, en el mini reporudctor lo de favoritos el icono de la estrella no ddebe tener un fondo y al boton de pausa la que muestra el tiempo  de la cancion que lo muestr opndulado y qe lla portada de la cancion este girando o ratando como un disco, ppara las play list que ouedee deitar tambien como ser mutra y e anch, lo otros es que quiero que saques la opcion de open Spotify, YTMusic y letras de los tres puntitos y lo colloques en la parte superor con iconos que represente que va abrir con iconos chhunky, debe ser al estilo pildoracomo en la opciones de abajo en este orden spotify, letras y YTMusic, y para los 3 punticos esas opciiones debee tener inconos que lo represente, cuando este en las letras mejora como se presenta los controles barra, el componente donde esta topdo esto ya que no me gusta su estido adaptaloi ppara que quede atractivo y sobre lla colca haz que ocupe un 45% de lla pantalla y que al ddestiilzar hacia arriba el componete se ponaga en pantalla completa. pon los optonos de llos colores is es expresivo, fiel, etc... como en metrolist para la inteisidad y que tan fiel es, Agreega la aopcion en artistas que si dectea el artista repetido en que la app los puedda nmodidfcia r para dejar un solo artista, ya que al probrear tengo cancioines de un artista que el el mismo y esta divido como si fuera 5 solo por un caracter adicional, tratra de poder rreconocerloa y edditar las caciones para dejar un solo artista" [Image #1: Retro Music player, FLCL cover, blurred grey cover as background]
+- **L60 (2026-12-02, user, verbatim):** "Te paso una imagen de referncia, [Image #2] aademass reucerda que el la portada es el protagonista no debe competir con los controles u opciones, haci tenga que hacer los controoles mas quepenos y opcaos para no competir" [Image #2: Metrolist player: blurred color background from the cover, round collapse button top left, connected two-button pill top center, cover about 78% of the width with 18 dp corners, current lyric line + romaji under it, title/artist left with a connected share+heart pill right, thin slider with a vertical bar thumb, times below, prev/next tall pills with a wide Play pill, bottom connected group queue/sleep/shuffle/lyrics/repeat and a separate round 3-dot button; buttons in muted cream and dark olive tones taken from the cover]
+- **L61 (2026-12-02, user, verbatim):** "Recuedad el componente de repoducion de cuando estoy en lñas letras meejorarlo, puedes robar ya sea unado la app ddesde ell cell o crer un emulador y probarlo. Para la busqueda de los metadastos debe entrgar resultado con el resulafdo mas parecido y si no encutra el nombre por artiista o por reconocmiento de audio que el sistema detecte la cancion y la reconosca para darle los metadatos correctos"
+- **L62 (2026-12-02):** R2 integrated on `feat/look-and-library`. Checks: 475 JVM tests, 45 instrumented tests on emulator-5554, visual pass by screenshots. Independent verifier on the artist merge: no blockers; one major (writing to files wrote more than the artist) and one crash path fixed, the rest kept as P34-P36. Found in the visual pass and fixed: another artist's song with the same title and length scored 82% (now capped under the auto-apply threshold), one wrong letter in the artist hid the right song, the mini player ring hit its button, low contrast on the accent color. Not verified: Letras with its app installed, live AcoustID lookup.
+- **L63 (2026-12-02):** Native review (risk, resilience, reliability; consent granted by the user) of the artist merge only (181483d..69b1a05 plus 9bf5bdf, in a detached worktree): approved and acknowledged, no blockers, advisory findings kept as P39-P44. The whole branch exceeds the lens context budget, so the rest of R2 was not reviewed natively.
+- **L64 (2026-12-02, user, verbatim):** "sí, arregla todo eso antes de subir" (answer to: fix P39-P42 plus P28, P30 and P31 before pushing; push itself not requested yet).
+- **L65 (2026-12-02):** P28, P30, P31, P39-P42 fixed test first (P41, P39: new API, checked by mutation), emulator pass of merge, leave, come back and undo. Independent verifier on eb14ad6..224a130: all met, no blocker or major; its player error finding fixed, the rest kept as P45-P46.
+- **L66 (2026-12-02):** Native review of eb14ad6..48c5351 (risk, resilience, reliability; consent granted by the user): approved and acknowledged, no blockers, advisory findings kept as P46-P47.

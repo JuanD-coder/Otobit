@@ -2,10 +2,14 @@ package com.juandev.otobit.presentation
 
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.merged
+import com.juandev.otobit.domain.repository.hasNothing
+import com.juandev.otobit.domain.repository.withArtistRestored
 import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.model.LibraryLayout
+import com.juandev.otobit.domain.model.LibrarySection
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.player.PlaybackState
@@ -45,7 +49,8 @@ class FakeSongRepository(
     }
 
     override suspend fun getSongDataById(songId: Long): SongData? = stored.value.find { it.id == songId }
-    override fun observeArtists(): Flow<List<Artist>> = MutableStateFlow(emptyList())
+    val artists = MutableStateFlow<List<Artist>>(emptyList())
+    override fun observeArtists(): Flow<List<Artist>> = artists
     val albums = MutableStateFlow<List<Album>>(emptyList())
     override fun observeAlbums(): Flow<List<Album>> = albums
     override fun observeSongsByArtist(artist: String): Flow<List<SongData>> = MutableStateFlow(emptyList())
@@ -79,6 +84,9 @@ class FakeAppSettingsRepository : AppSettingsRepository {
     override suspend fun setLastSeedColor(argb: Int) { lastSeed.value = argb }
     override fun getThemeSettings(): Flow<ThemeSettings> = theme
     override suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) { theme.value = transform(theme.value) }
+    val layouts = MutableStateFlow(emptyMap<LibrarySection, LibraryLayout>())
+    override fun getLibraryLayout(section: LibrarySection): Flow<LibraryLayout> = layouts.map { it[section] ?: LibraryLayout.default(section) }
+    override suspend fun setLibraryLayout(section: LibrarySection, layout: LibraryLayout) { layouts.value += section to layout }
     val readingMode = MutableStateFlow(ReadingMode.ROMAJI)
     override fun getReadingMode(): Flow<ReadingMode> = readingMode
     override suspend fun setReadingMode(mode: ReadingMode) { readingMode.value = mode }
@@ -177,8 +185,19 @@ class FakeMetadataRepository : com.juandev.otobit.domain.repository.MetadataRepo
     override fun observeOverlay(songId: Long): Flow<com.juandev.otobit.domain.model.MetadataOverlay?> = overlays.map { it[songId] }
     override suspend fun allOverlays() = overlays.value.values.toList()
     override suspend fun save(patch: com.juandev.otobit.domain.model.MetadataOverlay, manual: Boolean) {
+        if (patch.songId in failingSaves) error("disk full")
         saves += patch to manual
         overlays.value += patch.songId to overlays.value[patch.songId].merged(patch, manual, now = 1L)
+    }
+    /** Song ids whose save throws. */
+    val failingSaves = mutableSetOf<Long>()
+    /** Song ids whose artist can't be restored. */
+    val failingRestores = mutableSetOf<Long>()
+    override suspend fun restoreArtist(songId: Long, expected: String, artist: String?, locked: Boolean): Boolean {
+        if (songId in failingRestores) error("disk full")
+        val next = overlays.value[songId].withArtistRestored(expected, artist, locked, now = 2L) ?: return false
+        if (next.hasNothing()) overlays.value -= songId else overlays.value += songId to next
+        return true
     }
     override suspend fun reset(songId: Long) { resets += songId; overlays.value -= songId }
     override suspend fun clearCover(songId: Long) {
@@ -207,6 +226,16 @@ class FakeMetadataSearchRepository : com.juandev.otobit.domain.repository.Metada
         gate?.await()
         error?.let { throw it }
         return result
+    }
+
+    /** Candidates by MusicBrainz recording id (audio recognition); an id in [lookupErrors] fails with that error. */
+    var recordings: Map<String, List<com.juandev.otobit.core.metadata.MetadataCandidate>> = emptyMap()
+    var lookupErrors: Map<String, Exception> = emptyMap()
+    val lookups = mutableListOf<String>()
+    override suspend fun recordingCandidates(recordingId: String): List<com.juandev.otobit.core.metadata.MetadataCandidate> {
+        lookups += recordingId
+        lookupErrors[recordingId]?.let { throw it }
+        return recordings[recordingId].orEmpty()
     }
 
     /** Maps a candidate to its enriched form; the default leaves it as it is. */
@@ -278,3 +307,20 @@ fun fakeSpotifyClient(
     http: okhttp3.OkHttpClient,
     creds: com.juandev.otobit.domain.repository.SpotifyCredentialsRepository = FakeSpotifyCredentials(),
 ) = com.juandev.otobit.data.remote.SpotifyClient(com.juandev.otobit.data.remote.SpotifyAuth(http), http, creds)
+
+class FakeAudioRecognizer(hasKey: Boolean = false) : com.juandev.otobit.domain.repository.AudioRecognizer {
+    override val hasKey = kotlinx.coroutines.flow.MutableStateFlow(hasKey)
+    var result: com.juandev.otobit.domain.repository.RecognitionResult = com.juandev.otobit.domain.repository.RecognitionResult.NotFound
+    var error: Exception? = null
+    /** Completed by the test to hold a recognition in flight. */
+    var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    val calls = mutableListOf<Pair<String, Long>>()
+    var cancelled = false
+    override suspend fun setKey(key: String?) { hasKey.value = !key.isNullOrBlank() }
+    override suspend fun recognize(uri: String, durationMs: Long): com.juandev.otobit.domain.repository.RecognitionResult {
+        calls += uri to durationMs
+        try { gate?.await() } catch (e: kotlinx.coroutines.CancellationException) { cancelled = true; throw e }
+        error?.let { throw it }
+        return result
+    }
+}

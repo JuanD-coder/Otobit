@@ -164,8 +164,15 @@ internal class SafeTagSaver(
         val now = ops.stat(uri)
         // Another file took over the id (MediaStore was rebuilt), or somebody edited this one later: not ours to overwrite.
         if (now.path != path || now.modifiedAt > marker.lastModified() + OWN_WRITE_MS) { moveToRecovery(backup, uri, path); return }
+        val interruptedAt = marker.lastModified()
         marker.setLastModified(now()) // our own restore must not look like somebody else's change if it is cut too
-        ops.restore(uri, backup)
+        try {
+            ops.restore(uri, backup)
+        } catch (e: Exception) {
+            // Refused before it touched anything: a later change of the file is still somebody else's.
+            if (runCatching { ops.stat(uri) == now }.getOrDefault(false)) marker.setLastModified(interruptedAt)
+            throw e
+        }
         discard(backup)
         rescan(path)
     }

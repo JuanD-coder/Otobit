@@ -8,6 +8,7 @@ import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.model.UserProfile
 import com.juandev.otobit.presentation.ui.components.IMAGE_ERROR_MESSAGE
 import com.juandev.otobit.domain.repository.AppSettingsRepository
+import com.juandev.otobit.domain.repository.AudioRecognizer
 import com.juandev.otobit.domain.repository.SpotifyConnectResult
 import com.juandev.otobit.domain.repository.SpotifyCredentials
 import com.juandev.otobit.domain.repository.SpotifyCredentialsRepository
@@ -28,6 +29,7 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: AppSettingsRepository,
     private val spotify: SpotifyCredentialsRepository,
+    private val recognizer: AudioRecognizer,
 ) : ViewModel() {
 
     val settings: StateFlow<ThemeSettings> = settingsRepository.getThemeSettings()
@@ -104,5 +106,14 @@ class SettingsViewModel @Inject constructor(
 
     fun disconnectSpotify() {
         viewModelScope.launch { spotify.disconnect(); _spotifyAttempt.value = SpotifyAttempt.IDLE }
+    }
+
+    /** Whether the user's AcoustID key is stored (the key itself is never read back). */
+    val audioKeySet: StateFlow<Boolean> = recognizer.hasKey
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Stores the key; blank removes it. */
+    fun setAudioKey(key: String?) {
+        viewModelScope.launch { recognizer.setKey(key?.trim()) }
     }
 }

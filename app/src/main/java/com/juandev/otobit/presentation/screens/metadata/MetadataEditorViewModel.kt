@@ -5,6 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.core.metadata.MatchScorer
 import com.juandev.otobit.core.metadata.MetadataCandidate
+import com.juandev.otobit.core.metadata.MetadataIds
+import com.juandev.otobit.domain.repository.AudioRecognizer
+import com.juandev.otobit.domain.repository.RecognitionResult
+import com.juandev.otobit.domain.repository.RecordingMatch
 import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.domain.model.SongData
@@ -38,6 +42,8 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 
+private const val MAX_RECOGNIZED = 3
+
 const val COVER_DOWNLOAD_ERROR = "Couldn't download the cover"
 const val SAVED_MESSAGE = "Saved"
 const val APPLIED_MESSAGE = "Metadata applied"
@@ -52,6 +58,7 @@ data class EditorUiState(
     val cover: String? = null,
     val query: String = "",
     val search: SearchState = SearchState.Idle,
+    val recognition: RecognitionState = RecognitionState.Idle,
     val selected: MetadataCandidate? = null,
     val checked: Set<MetadataField> = emptySet(),
     val applying: Boolean = false,
@@ -78,6 +85,7 @@ class MetadataEditorViewModel @Inject constructor(
     private val searchRepository: MetadataSearchRepository,
     private val covers: CoverDownloader,
     private val catalog: CoverCatalog,
+    private val recognizer: AudioRecognizer,
     artistImages: ArtistImageSource,
 ) : ViewModel() {
 
@@ -93,6 +101,7 @@ class MetadataEditorViewModel @Inject constructor(
     private var baseCover: String? = null
     private var coverOverride: String? = null
     private var searchJob: Job? = null
+    private var recognizeJob: Job? = null
     private var enrichJob: Job? = null
     private var pickerJob: Job? = null
 
@@ -178,7 +187,8 @@ class MetadataEditorViewModel @Inject constructor(
         val query = s.query.trim()
         if (query.isEmpty()) return
         searchJob?.cancel()
-        _state.update { it.copy(search = SearchState.Searching, selected = null) }
+        recognizeJob?.cancel()
+        _state.update { it.copy(search = SearchState.Searching, selected = null, recognition = RecognitionState.Idle) }
         searchJob = viewModelScope.launch {
             val result = try {
                 val found = searchRepository.search(
@@ -194,6 +204,73 @@ class MetadataEditorViewModel @Inject constructor(
             _state.update { it.copy(search = result) }
         }
     }
+
+    /** Recognizes the song from its audio; the matches become search results (candidates of the recognized recordings). */
+    fun recognize() {
+        val song = _state.value.song ?: return
+        searchJob?.cancel()
+        recognizeJob?.cancel()
+        _state.update { it.copy(recognition = RecognitionState.Listening, selected = null) }
+        recognizeJob = viewModelScope.launch {
+            val result = try {
+                recognizer.recognize(song.uri, song.duration.toLong())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RecognitionResult.Failed(e.message ?: "Recognition failed")
+            }
+            val next = when (result) {
+                RecognitionResult.NotFound -> RecognitionState.NotFound
+                RecognitionResult.NoKey -> RecognitionState.NoKey
+                RecognitionResult.InvalidKey -> RecognitionState.InvalidKey
+                RecognitionResult.Offline -> RecognitionState.Offline
+                is RecognitionResult.Failed -> RecognitionState.Failed(result.message)
+                is RecognitionResult.Found -> {
+                    val found = recognizedCandidates(result.matches)
+                    when {
+                        found == null -> RecognitionState.Offline
+                        found.isEmpty() -> RecognitionState.NotFound
+                        else -> {
+                            _state.update { it.copy(search = SearchState.Results(found)) }
+                            RecognitionState.Idle
+                        }
+                    }
+                }
+            }
+            _state.update { it.copy(recognition = next) }
+        }
+    }
+
+    /** Stops a recognition in flight (the sheet was left or the user cancelled). */
+    fun cancelRecognition() {
+        recognizeJob?.cancel()
+        _state.update { it.copy(recognition = RecognitionState.Idle) }
+    }
+
+    /**
+     * Candidates of the best [MAX_RECOGNIZED] matches, scored by the recognizer's confidence, best first. A match whose
+     * lookup finds nothing still offers its own title and artist. Null when every lookup failed for lack of a connection.
+     */
+    private suspend fun recognizedCandidates(matches: List<RecordingMatch>): List<MetadataCandidate>? {
+        var failures = 0
+        val found = matches.take(MAX_RECOGNIZED).flatMap { m ->
+            val score = m.score * 100
+            val looked = try {
+                searchRepository.recordingCandidates(m.recordingId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                failures++
+                null
+            }
+            // A failed lookup adds nothing; a lookup that found nothing falls back to what the recognizer said.
+            (looked?.ifEmpty { ownCandidate(m) } ?: emptyList()).map { it.copy(score = score) }
+        }
+        return if (failures > 0 && found.isEmpty()) null else found.sortedByDescending { it.score }
+    }
+
+    private fun ownCandidate(m: RecordingMatch) =
+        listOfNotNull(m.title?.let { MetadataCandidate(it, m.artist.orEmpty(), m.album.orEmpty(), ids = MetadataIds(recording = m.recordingId)) })
 
     fun select(candidate: MetadataCandidate?) {
         enrichJob?.cancel()
