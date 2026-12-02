@@ -7,7 +7,9 @@ import com.juandev.otobit.domain.repository.SongRepository
 import com.juandev.otobit.presentation.screens.allsongs.SongDeleteViewModel
 import com.juandev.otobit.presentation.screens.allsongs.SongListState
 import com.juandev.otobit.presentation.screens.allsongs.deletedMessage
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -29,21 +31,27 @@ class SongDeleteViewModelTest {
     /** What is on the device; "Android" deletes from here when a request is granted. */
     private var device = (1L..4L).toList()
     private var refreshFails = false
+    private var refreshing = kotlinx.coroutines.CompletableDeferred(Unit)
     private val stored = FakeSongRepository().apply { stored.value = device.map { song(it) } }
     private val songs = object : SongRepository by stored {
         override suspend fun refreshLibrary() {
+            refreshing.await()
             if (refreshFails) error("no permission")
             stored.stored.value = device.map { song(it) }
         }
     }
     private val metadata = FakeMetadataRepository().apply { overlays.value = (1L..4L).associateWith { MetadataOverlay(it, title = "t") } }
     private val listening = FakeListeningRepository().apply { favoriteIds.value = setOf(1, 2, 3) }
+    private val brokenReset = mutableSetOf<Long>()
+    private val store = object : com.juandev.otobit.domain.repository.MetadataRepository by metadata {
+        override suspend fun reset(songId: Long) = if (songId in brokenReset) error("disk full") else metadata.reset(songId)
+    }
     private val player = FakeMusicPlayer().apply {
         state.value = PlaybackState(queue = listOf(4L, 1L, 3L, 1L).mapIndexed { i, id -> QueueItem(i, id, "", "", null) })
     }
     private val asked = mutableListOf<List<String>>()
     private val messages = mutableListOf<String>()
-    private fun vm() = SongDeleteViewModel(songs, metadata, listening, player).also { vm ->
+    private fun vm() = SongDeleteViewModel(songs, store, listening, player).also { vm ->
         CoroutineScope(Dispatchers.Main).launch { vm.deleteRequests.collect { asked += it } }
         CoroutineScope(Dispatchers.Main).launch { vm.messages.collect { messages += it } }
     }
@@ -86,6 +94,26 @@ class SongDeleteViewModelTest {
         vm.delete(listOf(1)); vm.onAnswer(true)
         assertTrue(metadata.resets.isEmpty())
         assertEquals(listOf("Couldn't refresh the library"), messages)
+    }
+
+    @Test fun leavingTheScreenWhileTheLibraryRefreshes_stillCleansUp() {
+        refreshing = kotlinx.coroutines.CompletableDeferred()
+        val vm = vm()
+        vm.delete(listOf(1)); device = listOf(2, 3, 4); vm.onAnswer(true)
+        vm.viewModelScope.cancel()
+        refreshing.complete(Unit)
+        assertEquals(setOf(2L, 3L), listening.favoriteIds.value)
+        assertEquals(setOf(2L, 3L, 4L), metadata.overlays.value.keys)
+        assertTrue(player.commands.isNotEmpty())
+    }
+
+    @Test fun aStorageErrorInOneSong_doesNotStopTheRest_norBlameTheRefresh() {
+        brokenReset += 1
+        val vm = vm()
+        vm.delete(listOf(1, 3)); device = listOf(2, 4); vm.onAnswer(true)
+        assertEquals(setOf(2L), listening.favoriteIds.value)
+        assertEquals(setOf(1L, 2L, 4L), metadata.overlays.value.keys)
+        assertEquals(listOf("Deleted 2 songs. Some saved info about them couldn't be removed"), messages)
     }
 
     @Test fun aSecondTap_doesNotStartAnotherRequest() {
