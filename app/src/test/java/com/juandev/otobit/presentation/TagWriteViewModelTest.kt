@@ -87,6 +87,48 @@ class TagWriteViewModelTest {
         assertEquals(listOf("Couldn't save to the files"), msgs)
     }
 
+    private val many = (1L..1001L).toList()
+    private fun manyVm(): TagWriteViewModel {
+        songs.stored.value = many.map { song(it) }
+        metadata.overlays.value = many.associateWith { MetadataOverlay(it, title = "t$it") }
+        return vm()
+    }
+
+    @Test fun a_huge_batch_is_asked_in_parts_and_every_file_is_written() {
+        val v = manyVm(); val asked = v.requests(); val msgs = mutableListOf<String>()
+        CoroutineScope(Dispatchers.Main).launch { v.messages.collect { msgs += it } }
+        v.saveSongs(many)
+        assertEquals(listOf(500), asked.map { it.size })
+        writer.access = true
+        v.onConsent(true)
+        assertEquals(listOf(500, 500), asked.map { it.size })
+        assertEquals(500, writer.writes.size)
+        v.onConsent(true); v.onConsent(true)
+        assertEquals(listOf(500, 500, 1), asked.map { it.size })
+        assertEquals(1001, writer.writes.map { it.first }.toSet().size)
+        assertEquals(listOf("Saved to 1001 files"), msgs)
+        assertNull(v.state.value.running)
+    }
+
+    @Test fun declining_one_part_stops_asking_and_fails_the_rest() {
+        val v = manyVm(); val asked = v.requests(); val msgs = mutableListOf<String>()
+        CoroutineScope(Dispatchers.Main).launch { v.messages.collect { msgs += it } }
+        v.saveSongs(many); writer.access = true; v.onConsent(true); v.onConsent(false)
+        assertEquals(2, asked.size)
+        assertEquals(500, writer.writes.size)
+        assertEquals(listOf("Saved to 500 of 1001 files"), msgs)
+        assertNull(v.state.value.running)
+    }
+
+    @Test fun a_part_that_cannot_be_asked_fails_everything_still_pending() {
+        val v = manyVm(); val asked = v.requests(); val msgs = mutableListOf<String>()
+        CoroutineScope(Dispatchers.Main).launch { v.messages.collect { msgs += it } }
+        v.saveSongs(many); v.consentUnavailable()
+        assertEquals(1, asked.size)
+        assertEquals(listOf("Couldn't save to the files"), msgs)
+        assertNull(v.state.value.running)
+    }
+
     @Test fun nothing_to_write_asks_nothing() {
         val v = vm(); val asked = v.requests()
         v.saveSongs(listOf(3))
