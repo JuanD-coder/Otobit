@@ -48,14 +48,16 @@ class SongRepositoryImpl @Inject constructor(
     override fun observeArtists(): Flow<List<Artist>> = effective().map(::buildArtists)
 
     override fun observeAlbums(): Flow<List<Album>> =
-        combine(effective(), overlays) { songs, o -> buildAlbums(songs, o) }
+        // One overlay snapshot for both the songs and the titles, so a half-applied edit is never shown.
+        combine(songDao.observeAll(), overlays) { songs, o -> buildAlbums(songs.map { it.toSongData().withOverlay(o[it.id]) }, o) }
 
     override fun observeSongsByArtist(artist: String): Flow<List<SongData>> =
-        effective().map { songs ->
+        songDao.observeByArtist(artist).withOverlays(metadataDao).map { songs ->
+            // The query and the overlays are two flows: until both see an edit, a song that just moved away is dropped here.
             songs.filter { it.artist == artist }.sortedWith(compareBy({ it.album.lowercase() }, { it.title.lowercase() }))
         }
 
     override fun observeSongsByAlbum(albumId: Long): Flow<List<SongData>> =
-        effective().map { songs -> songs.filter { it.albumId == albumId }.sortedBy { it.title.lowercase() } }
+        songDao.observeByAlbum(albumId).withOverlays(metadataDao).map { songs -> songs.sortedBy { it.title.lowercase() } }
 
 }

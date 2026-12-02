@@ -50,7 +50,13 @@ abstract class SongDao {
     @Query("SELECT albumId, MIN(album) AS title, MIN(artist) AS artist, COUNT(*) AS songCount, MIN(artworkUri) AS artworkUri FROM songs GROUP BY albumId ORDER BY title COLLATE NOCASE")
     abstract fun observeAlbums(): Flow<List<AlbumRow>>
 
-    @Query("SELECT * FROM songs WHERE artist = :artist ORDER BY album COLLATE NOCASE, title COLLATE NOCASE")
+    /** Songs whose shown artist (the override, else the file's) is [artist]. */
+    @Query(
+        """
+        SELECT s.* FROM songs s LEFT JOIN song_metadata_overlay o ON o.songId = s.id
+        WHERE COALESCE(o.artist, s.artist) = :artist ORDER BY s.album COLLATE NOCASE, s.title COLLATE NOCASE
+        """
+    )
     abstract fun observeByArtist(artist: String): Flow<List<SongEntity>>
 
     @Query("SELECT * FROM songs WHERE albumId = :albumId ORDER BY title COLLATE NOCASE")
