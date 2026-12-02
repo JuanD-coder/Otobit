@@ -149,10 +149,10 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P27. The player's own menu has no "Delete from device" (it is in every song list).
 
 ### From the native review of d4edaec..490b922 (approved; advisory)
-- P28. A refused restore moves the marker's time, so a later edit of the damaged file by another app within 10 minutes can be overwritten by the original. [R1-001, R3-001, R4-001]
+- P28 (done, 3c9cd6e). A refused restore moves the marker's time, so a later edit of the damaged file by another app within 10 minutes can be overwritten by the original. [R1-001, R3-001, R4-001]
 - P29. Backups an older version left in the cache are no longer moved to tag-recovery after the upgrade. [R3-002, R4-002]
-- P30. Leaving the screen while the library refreshes after a deletion skips the clean-up (queue, favorites, edits). [R4-003]
-- P31. One catch covers the refresh and the per-song clean-up: a storage error midway shows the wrong message and skips the rest. [R4-004]
+- P30 (done, 3c9cd6e). Leaving the screen while the library refreshes after a deletion skips the clean-up (queue, favorites, edits). [R4-003]
+- P31 (done, 3c9cd6e). One catch covers the refresh and the per-song clean-up: a storage error midway shows the wrong message and skips the rest. [R4-004]
 - P32. Select all on a library of about 40,000 songs is saved in instance state and nears Binder's 1 MB limit. [R4-005]
 - P33. Reading a marker can throw out of `write` and leave the file open; failed recoveries are silent. [R3-003, R4-006]
 - P34. Artist merge: only the last merge can be undone, and only while the app stays open. [verifier R2-T4]
@@ -160,12 +160,14 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P36. "Ann, Tom" and "AnnTom" count as the same spelling and come preselected in a merge. [verifier R2-T4]
 - P37. Home, Search, Settings and the editor add the status bar padding twice; "Hiragana" and "Katakana" are cut in Settings. Both predate this work.
 - P38. lintDebug fails on JetAudioService.kt:86 (opt-in annotation); the file was not touched by this work.
-- P39. Artist merge: Undo is still offered after writing to the music files, but it does not change the files back. [R1-001, R3-001, R4-undo-after-file-write]
-- P40. Artist merge: a second merge that changes nothing, or a failed undo, loses the way back; the Undo button is unreachable once the last group is merged and the sheet closed. [R4-undo-lost-on-empty-merge, R4-undo-not-retryable, R3-002]
-- P41. Artist merge: leaving the Artists screen during a long merge stops it halfway and loses Undo. [R1-002, R4-merge-scope-partial; same cause as P34]
-- P42. Duplicate detection runs on the main thread. [R3-004, R4-main-thread-detection]
+- P39 (done, 224a130). Artist merge: Undo is still offered after writing to the music files, but it does not change the files back. [R1-001, R3-001, R4-undo-after-file-write]
+- P40 (done, 224a130). Artist merge: a second merge that changes nothing, or a failed undo, loses the way back; the Undo button is unreachable once the last group is merged and the sheet closed. [R4-undo-lost-on-empty-merge, R4-undo-not-retryable, R3-002]
+- P41 (done, 224a130). Artist merge: leaving the Artists screen during a long merge stops it halfway and loses Undo. [R1-002, R4-merge-scope-partial; same cause as P34]
+- P42 (done, 224a130). Duplicate detection runs on the main thread. [R3-004, R4-main-thread-detection]
 - P43. Artist merge: rare characters (CJK Extension B) are ignored when comparing names, so they can come preselected. [R3-003]
-- P44. Artist merge: a failure reading the song list escapes; undo keeps the overlay marked manual; the vanished-song test misses its branch. [R4-song-list-read-uncaught, R3-005, R3-006]
+- P44. Artist merge: (the escaping read error is done, 224a130) undo keeps the overlay marked manual; the vanished-song test misses its branch. [R4-song-list-read-uncaught, R3-005, R3-006]
+- P45. A refused tag restore whose file can't be checked afterwards still opens the 10 minute window of P28; leaving a screen while Android's delete dialog is open loses its answer. [verifier]
+- P46. Artist merge: the last result text stays in the sheet until the app's process ends; a file write cancelled before it started drops that song's undo. [verifier]
 
 ## Log
 
@@ -234,3 +236,5 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L61 (2026-12-02, user, verbatim):** "Recuedad el componente de repoducion de cuando estoy en lñas letras meejorarlo, puedes robar ya sea unado la app ddesde ell cell o crer un emulador y probarlo. Para la busqueda de los metadastos debe entrgar resultado con el resulafdo mas parecido y si no encutra el nombre por artiista o por reconocmiento de audio que el sistema detecte la cancion y la reconosca para darle los metadatos correctos"
 - **L62 (2026-12-02):** R2 integrated on `feat/look-and-library`. Checks: 475 JVM tests, 45 instrumented tests on emulator-5554, visual pass by screenshots. Independent verifier on the artist merge: no blockers; one major (writing to files wrote more than the artist) and one crash path fixed, the rest kept as P34-P36. Found in the visual pass and fixed: another artist's song with the same title and length scored 82% (now capped under the auto-apply threshold), one wrong letter in the artist hid the right song, the mini player ring hit its button, low contrast on the accent color. Not verified: Letras with its app installed, live AcoustID lookup.
 - **L63 (2026-12-02):** Native review (risk, resilience, reliability; consent granted by the user) of the artist merge only (181483d..69b1a05 plus 9bf5bdf, in a detached worktree): approved and acknowledged, no blockers, advisory findings kept as P39-P44. The whole branch exceeds the lens context budget, so the rest of R2 was not reviewed natively.
+- **L64 (2026-12-02, user, verbatim):** "sí, arregla todo eso antes de subir" (answer to: fix P39-P42 plus P28, P30 and P31 before pushing; push itself not requested yet).
+- **L65 (2026-12-02):** P28, P30, P31, P39-P42 fixed test first (P41, P39: new API, checked by mutation), emulator pass of merge, leave, come back and undo. Independent verifier on eb14ad6..224a130: all met, no blocker or major; its player error finding fixed, the rest kept as P45-P46.
