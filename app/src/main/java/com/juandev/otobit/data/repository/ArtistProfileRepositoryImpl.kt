@@ -117,11 +117,13 @@ class ArtistProfileRepositoryImpl internal constructor(
             val language = mostCommon(songs.map { s -> edits[s.id].let { o -> o?.language ?: languageOf(o?.title, s.title, o?.album, s.album) } })
             val named = attempt { deezer.findArtist(artistName, titles) }
             // Without a song that says who it is, the language does: the artist of that country.
-            val mbId = mostCommon(mine.map { it.mbArtistId }) ?: old?.mbArtistId
+            // A stored id may come from another language, so it only counts while there is none.
+            val mbId = mostCommon(mine.map { it.mbArtistId })
                 ?: countryOf(language)?.takeIf { named?.proven != true }?.let { c -> attempt { musicBrainz.findArtist(artistName, c) } }
+                ?: old?.mbArtistId?.takeIf { language == null }
             val wd = attempt { wikidata.find(mbId, named?.id, artistName, language) }
             val known = wd?.takeIf { it.exact }
-            val dz = known?.deezerId?.takeIf { named?.proven != true && it != named?.id && it != 0L }?.let { id -> attempt { deezer.artist(id) } } ?: named
+            val dz = known?.deezerId?.takeIf { named?.proven != true && it != named?.id && it != 0L }?.let { id -> attempt { deezer.artist(id).copy(proven = true) } } ?: named
             // Only when the user connected Spotify; otherwise no Spotify request is made.
             val sp = spotify.credentials()?.let { c ->
                 val byName = attempt { spotify.findArtist(artistName, c) }
@@ -129,10 +131,11 @@ class ArtistProfileRepositoryImpl internal constructor(
             }
             val sameAsWikidata = sp != null && sp.id == known?.spotifyId
             val imageUrl = sp?.imageUrl?.takeIf { sameAsWikidata } ?: dz?.imageUrl?.takeIf { dz.proven } ?: sp?.imageUrl ?: dz?.imageUrl ?: wd?.imageUrl
-            // It was somebody else: nothing of theirs stays.
-            val kept = old?.takeIf { wd == null || it.wikidataId == null || it.wikidataId == wd.id }
-            if (old != null && kept == null) forget(key, old)
             val image = imageUrl?.let { url -> attempt { downloadImage(key, url) } }
+            // It was somebody else: nothing of theirs stays, once everything else is here (a failure tries again tomorrow).
+            val other = old?.wikidataId != null && known != null && old.wikidataId != known.id
+            val kept = old?.takeIf { !other || failed }
+            if (old != null && other && !failed) forget(key, old)
             val about = wd?.let { w ->
                 languages().firstNotNullOfOrNull { lang ->
                     w.sitelinks["${lang}wiki"]?.let { title -> attempt { wikipedia.intro(lang, title) } }
@@ -148,7 +151,7 @@ class ArtistProfileRepositoryImpl internal constructor(
                     spotifyUrl = sp?.url ?: wd?.spotifyUrl ?: kept?.spotifyUrl,
                     youtubeMusicUrl = wd?.youtubeMusicUrl ?: kept?.youtubeMusicUrl,
                     mbArtistId = mbId,
-                    wikidataId = wd?.id ?: old?.wikidataId,
+                    wikidataId = if (other && failed) old?.wikidataId else wd?.id ?: old?.wikidataId,
                     updatedAt = stamp,
                 )
             )

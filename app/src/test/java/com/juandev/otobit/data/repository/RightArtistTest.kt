@@ -135,6 +135,44 @@ class RightArtistTest {
         assertEquals(calls, web.requests.size)
     }
 
+    @Test fun anotherLanguageLetsGoOfTheArtistFoundWithTheFirst() = runTest {
+        songs = listOf(song(1, "恋をしたのは"))
+        repo(namesakes, noTracks, mbArtist, byMbId, entity("264"), deezerArtist, *images, noWiki).first.refreshIfStale("aiko")
+        overlays.all = listOf(overlay("ko", updatedAt = 1_500)); now = 2_000
+        val none = "musicbrainz.org/ws/2/artist" to (200 to """{"artists":[]}""")
+        val (repo, web) = repo(namesakes, noTracks, none, byMbId, entity("264"), deezerArtist, *images, noWiki)
+        repo.refreshIfStale("aiko")
+        assertTrue(web.requests.any { it.url.queryParameter("query").orEmpty().endsWith("country:KR") })
+        assertTrue(web.requests.none { it.url.queryParameter("srsearch").orEmpty().contains("mb-aiko") })
+    }
+
+    @Test fun thePictureStaysUntilTheNewOneIsHere_andIsTriedAgainTheNextDay() = runTest {
+        songs = listOf(song(1, "恋をしたのは"))
+        val old = File(tmp.root, "old.jpg").apply { writeText("OLD") }
+        profiles.upsert(ArtistProfileEntity("aiko", old.path, "https://wrong", null, null, "Q1", 0))
+        now = PROFILE_STALE_AFTER_MS * 2
+        val (down, _) = repo(namesakes, noTracks, mbArtist, byMbId, entity("264"), deezerArtist, "dzcdn.net" to (500 to ""), noWiki)
+        down.refreshIfStale("aiko")
+        assertEquals("OLD", down.image())
+        now += ArtistProfileRepositoryImpl.RETRY_AFTER_MS + 1
+        val (up, _) = repo(namesakes, noTracks, mbArtist, byMbId, entity("264"), deezerArtist, *images, noWiki)
+        up.refreshIfStale("aiko")
+        assertEquals("AIKO", up.image())
+        assertFalse(old.exists())
+    }
+
+    @Test fun aGuessByNameTakesNothingAway() = runTest {
+        val old = File(tmp.root, "old.jpg").apply { writeText("OLD") }
+        profiles.upsert(ArtistProfileEntity("aiko", old.path, "https://mine", null, null, "Q1", 0))
+        now = PROFILE_STALE_AFTER_MS * 2
+        val (repo, _) = repo(
+            "search/artist" to (200 to """{"data":[]}"""), "haswbstatement" to (200 to """{"query":{"search":[]}}"""),
+            "wbsearchentities" to (200 to """{"search":[{"id":"Q284066"}]}"""), entity("0"),
+        )
+        repo.refreshIfStale("aiko")
+        assertEquals("OLD", repo.image())
+    }
+
     @Test fun anotherPersonsPictureAndLinksDoNotStay() = runTest {
         songs = listOf(song(1, "恋をしたのは"))
         val old = File(tmp.root, "old.jpg").apply { writeText("WRONG") }
