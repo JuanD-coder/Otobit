@@ -2,6 +2,7 @@ package com.juandev.otobit.presentation.screens.metadata
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.domain.repository.MetadataRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import com.juandev.otobit.domain.repository.TagData
@@ -61,15 +62,16 @@ class TagWriteViewModel @Inject constructor(
     private var pending: List<TagTarget> = emptyList()
     private val results = linkedMapOf<Long, TagWriteResult>()
 
-    /** Writes these songs' edited info; songs without edits are skipped. */
-    fun saveSongs(ids: List<Long>, showSheet: Boolean = false) {
+    /** Writes these songs' edited info, or just their artist with [artistOnly]; songs without edits are skipped. */
+    fun saveSongs(ids: List<Long>, showSheet: Boolean = false, artistOnly: Boolean = false) {
         // Claim the run atomically, before the suspending lookups, so two rapid calls can't both start a batch.
         if (_state.getAndUpdate { if (it.running != null) it else it.copy(running = TagWriteProgress(0, ids.size)) }.running != null) return
         viewModelScope.launch {
             val targets = try {
                 ids.mapNotNull { id ->
                     val song = songs.getSongDataById(id) ?: return@mapNotNull null
-                    val data = tagDataFrom(metadata.observeOverlay(id).first()) ?: return@mapNotNull null
+                    val overlay = metadata.observeOverlay(id).first()
+                    val data = tagDataFrom(if (artistOnly) MetadataOverlay(id, artist = overlay?.artist) else overlay) ?: return@mapNotNull null
                     TagTarget(id, song.title, song.uri, song.data, data)
                 }
             } catch (e: Throwable) {

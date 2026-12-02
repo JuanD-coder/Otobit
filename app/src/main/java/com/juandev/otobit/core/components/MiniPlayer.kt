@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -162,8 +163,8 @@ fun MiniPlayer(
                 val stroke = with(LocalDensity.current) { Stroke(3.dp.toPx(), cap = StrokeCap.Round) }
                 CircularWavyProgressIndicator(
                     progress = { (progress / 100f).coerceIn(0f, 1f) },
-                    color = colors.primary,
-                    trackColor = Color.Transparent,
+                    color = colors.onPrimaryContainer,
+                    trackColor = colors.onPrimaryContainer.copy(alpha = 0.18f),
                     stroke = stroke,
                     trackStroke = stroke,
                     gapSize = 0.dp,
@@ -172,7 +173,8 @@ fun MiniPlayer(
                 )
                 ChunkyIconButton(
                     onClick = onPlayPause,
-                    modifier = Modifier.size(44.dp).background(colors.onPrimaryContainer, CircleShape),
+                    // Drawn smaller than it is touched, so the wave has room around it.
+                    modifier = Modifier.size(52.dp).drawBehind { drawCircle(colors.onPrimaryContainer, 17.dp.toPx()) },
                 ) {
                     PlayPauseIcon(
                         isPlaying = isPlaying,

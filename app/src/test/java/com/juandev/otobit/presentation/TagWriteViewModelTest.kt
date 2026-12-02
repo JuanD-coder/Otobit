@@ -65,6 +65,13 @@ class TagWriteViewModelTest {
         assertNull(v.state.value.running)
     }
 
+    @Test fun artist_only_writes_nothing_else_and_skips_songs_without_an_edited_artist() {
+        writer.access = true
+        metadata.overlays.value = mapOf(1L to MetadataOverlay(1, artist = "A", album = "Unlocked", coverPath = "/c.jpg"), 2L to MetadataOverlay(2, album = "Two"))
+        vm().saveSongs(listOf(1, 2), artistOnly = true)
+        assertEquals(listOf(TagData(artist = "A")), writer.writes.map { it.third })
+    }
+
     @Test fun with_access_already_granted_no_consent_is_asked() {
         writer.access = true
         val v = vm(); val asked = v.requests()

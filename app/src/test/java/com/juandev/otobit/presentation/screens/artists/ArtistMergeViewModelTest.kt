@@ -29,7 +29,11 @@ class ArtistMergeViewModelTest {
     private val names = mapOf(1L to "Radiohead", 2L to "Radiohead", 3L to "Radiohead", 4L to "Radiohea", 5L to "radiohead ", 6L to "Blur", 7L to "Oasis")
     private val songs = FakeSongRepository().apply { stored.value = names.map { (id, a) -> song(id).copy(artist = a) } }
     private val metadata = FakeMetadataRepository()
-    private fun vm() = ArtistMergeViewModel(songs, metadata).also { v ->
+    private var brokenRead = 0L
+    private val flaky = object : com.juandev.otobit.domain.repository.SongRepository by songs {
+        override suspend fun getSongDataById(id: Long) = if (id == brokenRead) error("db") else songs.getSongDataById(id)
+    }
+    private fun vm() = ArtistMergeViewModel(flaky, metadata).also { v ->
         CoroutineScope(Dispatchers.Main).launch { v.state.collect {} }
         CoroutineScope(Dispatchers.Main).launch { v.duplicateCount.collect {} }
     }
@@ -81,6 +85,16 @@ class ArtistMergeViewModelTest {
         assertEquals(setOf(1L, 3L, 5L), metadata.overlays.value.keys)
         assertEquals("Merged 3 of 4 songs into Radiohea; 1 couldn't be changed", v.state.value.notice?.text)
         v.undo()                                                                    // undo covers only what changed
+        assertTrue(metadata.overlays.value.isEmpty())
+    }
+
+    @Test fun a_song_that_cannot_be_read_is_counted_and_the_rest_still_change() {
+        brokenRead = 2L
+        val v = vm(); val id = v.group().id
+        v.toggle(id, "Radiohea"); v.setKeep(id, "Radiohea"); v.merge(id)
+        assertEquals(setOf(1L, 3L, 5L), metadata.overlays.value.keys)
+        assertEquals("Merged 3 of 4 songs into Radiohea; 1 couldn't be changed", v.state.value.notice?.text)
+        v.undo()
         assertTrue(metadata.overlays.value.isEmpty())
     }
 

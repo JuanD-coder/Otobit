@@ -102,9 +102,9 @@ class ArtistMergeViewModel @Inject constructor(
             val done = mutableListOf<Undo>(); var failed = 0
             try {
                 for (song in songs.observeSongs().first().filter { it.artist in from }) {
-                    if (songs.getSongDataById(song.id) == null) continue          // deleted meanwhile
-                    val before = metadata.observeOverlay(song.id).first()
                     try {
+                        if (songs.getSongDataById(song.id) == null) continue      // deleted meanwhile
+                        val before = metadata.observeOverlay(song.id).first()
                         metadata.save(MetadataOverlay(song.id, artist = keep), manual = true)
                         done += Undo(song.id, keep, before?.artist, before != null && MetadataField.ARTIST in before.lockedFields)
                     } catch (e: CancellationException) {
