@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.juandev.otobit.presentation.screens.allsongs.LocalSongRowActions
 import java.io.File
 import com.juandev.otobit.domain.model.trackLabels
 import androidx.compose.ui.semantics.Role
@@ -106,6 +108,9 @@ fun CollectionScreen(
     val colors = MaterialTheme.colorScheme
     val numbers = remember(songs) { trackLabels(songs) }
 
+    // Where a song could take to this same screen it offers nothing.
+    val rowActions = LocalSongRowActions.current.let { if (isAlbum) it.copy(onOpenAlbum = null) else if (isArtist) it.copy(onOpenArtist = null) else it }
+    CompositionLocalProvider(LocalSongRowActions provides rowActions) {
     Box(Modifier.fillMaxSize().bleedIntoSystemBars(bottomToo = false)) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = songListBottomPadding(list))) {
             item(key = "header") {
@@ -119,19 +124,21 @@ fun CollectionScreen(
                     },
                     onPlay = { songs.firstOrNull()?.let { viewModel.play(it.id) } },
                     onShuffle = viewModel::shuffle,
+                    canPlay = songs.isNotEmpty(),
                     action = HeroAction(R.drawable.ic_chunky_add, "Add all to a playlist") { list.adding = songs.map { it.id } }.takeIf { songs.isNotEmpty() },
                     below = { if (isAlbum) songs.firstOrNull()?.knownArtist?.let { ArtistName(it) { onArtistClick(it) } } },
+                    front = {
+                        if (isAlbum) AlbumObject(art, spinning = isPlaying && songs.any { it.id == currentSongId })
+                        else if (!isArtist) Icon(
+                            painterResource(autoKindIcon(kind)), contentDescription = null, tint = colors.onPrimaryContainer,
+                            modifier = Modifier.align(Alignment.Center).size(72.dp).background(colors.primaryContainer, CircleShape).padding(18.dp),
+                        )
+                    },
                 ) {
                     when {
                         isArtist -> ArtworkImage(profile?.imagePath?.let(::File) ?: art, Modifier.fillMaxSize().artworkEnter(), RectangleShape)
-                        isAlbum -> AlbumHero(art, spinning = isPlaying && songs.any { it.id == currentSongId })
-                        else -> {
-                            PlaylistCover(null, null, collageArtworks(songs.map { it.artworkImgUri }), fallbackSeed = kind.hashCode(), modifier = Modifier.fillMaxSize(), shape = RectangleShape, pitch = 0.445f)
-                            Icon(
-                                painterResource(autoKindIcon(kind)), contentDescription = null, tint = colors.onPrimaryContainer,
-                                modifier = Modifier.align(Alignment.Center).size(72.dp).background(colors.primaryContainer, CircleShape).padding(18.dp),
-                            )
-                        }
+                        isAlbum -> ArtworkBackdrop(PlayerBackground.BLUR, art, Modifier.matchParentSize())
+                        else -> PlaylistCover(null, null, collageArtworks(songs.map { it.artworkImgUri }), fallbackSeed = kind.hashCode(), modifier = Modifier.fillMaxSize(), shape = RectangleShape, pitch = 0.445f)
                     }
                 }
             }
@@ -180,6 +187,7 @@ fun CollectionScreen(
             onRemove = if (viewModel.isPlaylist) { ids -> ids.forEach(viewModel::removeFromPlaylist) } else null,
         )
     }
+    }
 }
 
 @Composable
@@ -201,10 +209,9 @@ private fun SectionTitle(text: String) {
     )
 }
 
-/** The album as an object: its cover with the disc coming out of it, over its own colors. */
+/** The album as an object: its cover with the disc coming out of it. */
 @Composable
-private fun BoxScope.AlbumHero(artworkUri: String?, spinning: Boolean) {
-    ArtworkBackdrop(PlayerBackground.BLUR, artworkUri, Modifier.matchParentSize())
+private fun BoxScope.AlbumObject(artworkUri: String?, spinning: Boolean) {
     BoxWithConstraints(Modifier.matchParentSize().statusBarsPadding().padding(top = 48.dp), Alignment.TopCenter) {
         val side = minOf(maxWidth * 0.58f, maxHeight * 0.74f)
         Box(Modifier.artworkEnter().width(side * 1.36f).height(side)) {

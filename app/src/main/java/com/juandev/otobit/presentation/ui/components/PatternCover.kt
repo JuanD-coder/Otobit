@@ -135,6 +135,6 @@ fun PlaylistCover(
         )
         coverPattern != null -> PatternCover(coverPattern, modifier, shape)
         artworks.isEmpty() -> PatternCover(fallbackSeed, modifier, shape)
-        else -> TiltedCollage(artworks, modifier.clip(shape), pitch)
+        else -> TiltedCollage(artworks, modifier.clip(shape), pitch) { PatternCover(fallbackSeed, modifier, shape) }
     }
 }

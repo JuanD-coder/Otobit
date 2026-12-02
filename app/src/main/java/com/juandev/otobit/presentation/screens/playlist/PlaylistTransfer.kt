@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.playlist
 
+import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -142,8 +143,9 @@ class PlaylistPickers(val export: (id: Long, name: String) -> Unit, val import: 
 @Composable
 fun rememberPlaylistPickers(viewModel: PlaylistTransferViewModel): PlaylistPickers {
     var exporting by rememberSaveable { mutableStateOf<Long?>(null) }
-    // A plain type: with a playlist one some pickers add a second extension.
-    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+    // The type this phone gives to .m3u8: with any other the picker changes the extension.
+    val type = remember { MimeTypeMap.getSingleton().getMimeTypeFromExtension("m3u8") ?: "application/octet-stream" }
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(type)) { uri ->
         val id = exporting
         exporting = null
         if (uri != null && id != null) viewModel.export(id, uri.toString())

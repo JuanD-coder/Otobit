@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.core.audio.chromaprint.Chromaprint
 import com.juandev.otobit.core.playlist.readPlaylist
 import com.juandev.otobit.domain.repository.PlaylistFiles
 import com.juandev.otobit.presentation.screens.playlist.PlaylistTransferViewModel
@@ -93,7 +94,7 @@ class PlaylistTransferViewModelTest {
     @Test fun import_cancelled_createsNothing() = runTest {
         val gate = CompletableDeferred<Unit>()
         fingerprint = { gate.await(); "AQAB" }
-        file = "#EXTM3U\n#OTOBIT-FP:AQAAAQE\n#EXTINF:60,nobody - nothing\ny.mp3\n"
+        file = "#EXTM3U\n#OTOBIT-FP:${Chromaprint.encode(IntArray(99) { it * 7919 })}\n#EXTINF:60,nobody - nothing\ny.mp3\n"
         val vm = vm()
         vm.import("in")
         assertEquals(1, vm.transfer.value!!.total)

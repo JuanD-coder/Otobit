@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.ui.components
 
+import coil3.compose.AsyncImagePainter
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -60,11 +62,14 @@ internal fun collageTiles(width: Float, height: Float, pitch: Float, arts: Int):
     }.filter { it.x in -half..width + half && it.y in -half..height + half }
 }
 
-/** The covers of a list as a tilted wall of rounded tiles; [pitch] is the distance between two of them, next to the width. */
+/**
+ * The covers of a list as a tilted wall of rounded tiles; [pitch] is the distance between two of them, next to the width.
+ * A song without a picture has no tile, and with no picture at all it shows [empty].
+ */
 @Composable
-fun TiltedCollage(artworks: List<String>, modifier: Modifier = Modifier, pitch: Float = 0.52f) {
+fun TiltedCollage(artworks: List<String>, modifier: Modifier = Modifier, pitch: Float = 0.52f, empty: @Composable () -> Unit) {
     val context = LocalContext.current
-    val covers = artworks.map { art ->
+    val all = artworks.map { art ->
         key(art) {
             rememberAsyncImagePainter(
                 remember(art, context) { ImageRequest.Builder(context).data(art).size(ART_PX).build() },
@@ -72,8 +77,10 @@ fun TiltedCollage(artworks: List<String>, modifier: Modifier = Modifier, pitch: 
             )
         }
     }
+    val covers = all.filter { it.state.collectAsState().value !is AsyncImagePainter.State.Error }
+    if (covers.isEmpty()) return empty()
     val base = MaterialTheme.colorScheme.surface
-    val empty = MaterialTheme.colorScheme.surfaceContainerHigh
+    val loading = MaterialTheme.colorScheme.surfaceContainerHigh
     Spacer(
         modifier.drawWithCache {
             val step = size.width * pitch
@@ -87,7 +94,7 @@ fun TiltedCollage(artworks: List<String>, modifier: Modifier = Modifier, pitch: 
                         translate(tile.x - side / 2, tile.y - side / 2) {
                             val cover = covers[tile.art]
                             val own = cover.intrinsicSize
-                            drawPath(round, empty)
+                            drawPath(round, loading)
                             if (own.isSpecified && own.minDimension > 0f) clipPath(round) {
                                 val scale = side / own.minDimension
                                 val drawn = Size(own.width * scale, own.height * scale)

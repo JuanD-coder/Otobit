@@ -88,6 +88,10 @@ private fun entry(path: String, tags: Map<String, String>): PlaylistEntry {
 private const val SAME_LENGTH_MS = 3_000L
 private const val TITLE_ONLY = 95.0
 private const val SAME_SOUND = 0.8
+private const val FEW_SOUNDS = 16
+
+/** Silence and a single tone are the same in any file. */
+private fun tellsSomething(fingerprint: IntArray) = fingerprint.distinct().size >= FEW_SOUNDS
 
 /**
  * The songs of [library] a list talks about, in its order and once each: the same file, else the one that looks the
@@ -108,7 +112,7 @@ suspend fun matchPlaylist(
         byPath[entry.path]?.takeIf(::sameLength)
             ?: byFile[entry.fileName.lowercase()]?.firstOrNull(::sameLength)
             ?: lookAlike(entry, library)
-            ?: entry.fingerprint?.let(Chromaprint::decode)?.let { wanted ->
+            ?: entry.fingerprint?.let(Chromaprint::decode)?.takeIf(::tellsSomething)?.let { wanted ->
                 library.filter { entry.durationMs != null && sameLength(it) }
                     .mapNotNull { song ->
                         val own = heard.getOrPut(song.id) { fingerprintOf(song)?.let(Chromaprint::decode) }

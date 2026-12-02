@@ -82,6 +82,11 @@ class PlaylistFileTest {
         assertTrue(matchPlaylist(listOf(PlaylistEntry("T", "B", null, 200_000, "p", Chromaprint.encode(IntArray(200) { it }))), library, { null }).isEmpty())
     }
 
+    @Test fun silenceOrASingleTone_soundsLikeNothingInParticular() = runTest {
+        val flat = Chromaprint.encode(IntArray(500) { 627964279 })
+        assertTrue(matchPlaylist(listOf(PlaylistEntry("T", "B", null, 200_000, "p", flat)), listOf(s(1, "Zzz", "?")), { flat }).isEmpty())
+    }
+
     @Test fun decode_undoesEncode_andRefusesBrokenData() {
         for (n in listOf(1, 2, 50, 948)) {
             val fp = IntArray(n) { Random(it * 31 + n).nextInt() }

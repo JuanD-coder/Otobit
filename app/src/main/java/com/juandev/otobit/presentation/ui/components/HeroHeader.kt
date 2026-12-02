@@ -48,7 +48,8 @@ class HeroAction(@DrawableRes val icon: Int, val label: String, val onClick: () 
 
 /**
  * The top of a list of songs: [art] from edge to edge, behind the status bar and fading into the page, then the name,
- * [below] it, what the list holds, and the buttons. Put it in a screen that draws under the status bar.
+ * [below] it, what the list holds, and the buttons; with [canPlay] false nothing can be played. [front] stays out of the fading.
+ * Put it in a screen that draws under the status bar.
  */
 @Composable
 fun HeroHeader(
@@ -58,7 +59,9 @@ fun HeroHeader(
     onShuffle: () -> Unit,
     modifier: Modifier = Modifier,
     action: HeroAction? = null,
+    canPlay: Boolean = true,
     below: @Composable () -> Unit = {},
+    front: @Composable BoxScope.() -> Unit = {},
     art: @Composable BoxScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -74,6 +77,7 @@ fun HeroHeader(
                     ),
                 ),
             )
+            front()
             Text(
                 title,
                 style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = colors.onSurface,
@@ -86,12 +90,12 @@ fun HeroHeader(
             below()
             Text(meta, style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                Button(onClick = onPlay, shape = RoundedCornerShape(26.dp), modifier = Modifier.weight(1f).height(HeroButton)) {
+                Button(onClick = onPlay, enabled = canPlay, shape = RoundedCornerShape(26.dp), modifier = Modifier.weight(1f).height(HeroButton)) {
                     Icon(painterResource(R.drawable.ic_chunky_play), contentDescription = null, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(10.dp))
                     Text("Play all", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
-                FilledTonalIconButton(onClick = onShuffle, shape = RoundedCornerShape(22.dp), modifier = Modifier.size(HeroButton)) {
+                FilledTonalIconButton(onClick = onShuffle, enabled = canPlay, shape = RoundedCornerShape(22.dp), modifier = Modifier.size(HeroButton)) {
                     Icon(painterResource(R.drawable.ic_chunky_shuffle), contentDescription = "Shuffle", modifier = Modifier.size(24.dp))
                 }
                 if (action != null) OutlinedIconButton(onClick = action.onClick, shape = RoundedCornerShape(22.dp), modifier = Modifier.size(HeroButton)) {

@@ -89,6 +89,7 @@ fun PlaylistDetailScreen(
                         meta = "${songCountLabel(songs.size)} · ${formatDuration(songs.sumOf { it.duration.toLong() })}",
                         onPlay = viewModel::playAll,
                         onShuffle = viewModel::shuffle,
+                        canPlay = songs.isNotEmpty(),
                         action = HeroAction(R.drawable.ic_chunky_image, "Change cover") { changingCover = true },
                     ) {
                         playlist?.let {
