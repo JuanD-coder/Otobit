@@ -48,7 +48,7 @@ fun SongMenuButton(actions: SongMenuActions, modifier: Modifier = Modifier, extr
     val dismiss = { expanded = false }
     Box(modifier) {
         ChunkyIconButton(onClick = { expanded = true }) {
-            Icon(painterResource(R.drawable.ic_chunky_more), contentDescription = "Song options")
+            Icon(painterResource(R.drawable.ic_chunky_dots), contentDescription = "Song options")
         }
         PlainTheme {
         OtobitMenu(expanded = expanded, onDismissRequest = dismiss) {

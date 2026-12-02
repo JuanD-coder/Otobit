@@ -1,5 +1,6 @@
 package com.juandev.otobit.core.components
 
+import com.juandev.otobit.presentation.ui.components.discShine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -119,9 +120,13 @@ fun MiniPlayer(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(56.dp)
-                    .discSpin(isPlaying)
+                    .size(58.dp)
+                    // The margin that tells the disc from the pill, whatever the cover's color.
+                    .background(colors.surface, CircleShape)
+                    .padding(4.dp)
                     .clip(CircleShape)
+                    .discShine()
+                    .discSpin(isPlaying)
                     .background(colors.surfaceContainerHighest),
             ) {
                 AsyncImage(
@@ -131,7 +136,8 @@ fun MiniPlayer(
                     error = painterResource(R.drawable.ic_music_note),
                     modifier = Modifier.fillMaxSize(),
                 )
-                Box(Modifier.size(12.dp).background(colors.primaryContainer, CircleShape))
+                Box(Modifier.size(16.dp).background(colors.surface.copy(alpha = 0.55f), CircleShape))
+                Box(Modifier.size(9.dp).background(colors.surface, CircleShape))
             }
             Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 androidx.compose.foundation.layout.Column {
@@ -155,7 +161,8 @@ fun MiniPlayer(
                     .clickable(interactionSource = heartSource, indication = null, onClick = onToggleFavorite)
                     .semantics { contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites" },
             ) {
-                FavoriteIcon(isFavorite = isFavorite, tint = colors.onPrimaryContainer)
+                // On this container primary may not show at all; its own content color always does.
+                FavoriteIcon(isFavorite = isFavorite, tint = colors.onPrimaryContainer, activeTint = colors.onPrimaryContainer)
             }
             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(start = 8.dp).size(52.dp)) {
                 // Wavy while it plays; flat when paused or with reduced motion (amplitude 0), which also holds at progress 0 and 100.

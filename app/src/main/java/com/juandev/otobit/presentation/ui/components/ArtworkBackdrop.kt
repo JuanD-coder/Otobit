@@ -1,5 +1,18 @@
 package com.juandev.otobit.presentation.ui.components
 
+import com.juandev.otobit.presentation.ui.theme.COLOR_CHANGE_MS
+import coil3.toBitmap
+import coil3.request.SuccessResult
+import coil3.imageLoader
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.Image
 import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
@@ -38,10 +51,16 @@ fun ArtworkBackdrop(background: PlayerBackground, artworkUri: String?, modifier:
         background == PlayerBackground.BLUR && immersive -> Box(modifier.fillMaxSize().background(colors.surfaceContainer)) {
             val context = LocalContext.current
             val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            Crossfade(artworkUri, animationSpec = if (rememberReducedMotion()) snap() else tween(600), label = "backdrop") { uri ->
-                AsyncImage(
-                    // Android 11 has no Modifier.blur: a tiny bitmap scaled up with filtering is still blurred art.
-                    model = ImageRequest.Builder(context).data(uri).size(if (canBlur) Size(256, 256) else Size(32, 32)).build(),
+            // The next cover is loaded first and only then faded in, over the one on screen: never through an empty frame.
+            var shown by remember { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(artworkUri) {
+                // Android 11 has no Modifier.blur: a tiny bitmap scaled up with filtering is still blurred art.
+                val request = ImageRequest.Builder(context).data(artworkUri).size(if (canBlur) Size(256, 256) else Size(32, 32)).build()
+                shown = (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
+            }
+            Crossfade(shown, animationSpec = if (rememberReducedMotion()) snap() else tween(COLOR_CHANGE_MS, easing = FastOutSlowInEasing), label = "backdrop") { bitmap ->
+                if (bitmap != null) Image(
+                    bitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     filterQuality = FilterQuality.Medium,

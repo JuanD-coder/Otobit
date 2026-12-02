@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.presentation.ui.components.FavoriteIcon
 import com.juandev.otobit.presentation.ui.components.EmptyHint
 import com.juandev.otobit.presentation.ui.components.StateKind
 import com.juandev.otobit.presentation.ui.components.StateView
@@ -112,6 +113,8 @@ fun LyricsPane(
     onCloseSearch: () -> Unit,
     onCycleReadingMode: () -> Unit,
     onCycleAnimation: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     menuActions: SongMenuActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -150,8 +153,11 @@ fun LyricsPane(
                 Text(artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 RomajiLine(artist)
             }
-            if (state.isJapanese) ReadingModeButton(state.readingMode, onCycleReadingMode)
-            SongMenuButton(menuActions) { dismiss ->
+            if (state.isJapanese) Box(Modifier.padding(end = 8.dp).roundChip(), Alignment.Center) { ReadingModeButton(state.readingMode, onCycleReadingMode) }
+            RoundButton(onClick = onToggleFavorite, description = if (isFavorite) "Remove from favorites" else "Add to favorites") {
+                FavoriteIcon(isFavorite, Modifier.size(24.dp))
+            }
+            SongMenuButton(menuActions, Modifier.padding(start = 8.dp).roundChip()) { dismiss ->
                 OtobitMenuItem(text = "Search lyrics", onClick = { dismiss(); searching = true }, icon = painterResource(R.drawable.ic_chunky_search))
                 val synced = (state.status as? LyricsStatus.Ready)?.lyrics?.takeIf { it.isSynced }
                 if (synced != null) {

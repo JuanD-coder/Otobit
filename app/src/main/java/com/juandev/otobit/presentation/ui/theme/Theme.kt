@@ -1,11 +1,12 @@
 package com.juandev.otobit.presentation.ui.theme
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -143,10 +144,14 @@ fun OtobitTheme(
     )
 }
 
+/** How long the colors of one cover take to become those of the next, here and in the player backdrop. */
+const val COLOR_CHANGE_MS = 1_000
+
 /** Every color role glides to [target]; with [animate] false (reduced motion) it snaps. */
 @Composable
 private fun animateColorScheme(target: ColorScheme, animate: Boolean): ColorScheme {
-    val spec = if (animate) spring<Color>(stiffness = 120f) else snap()
+    // Slow in, slow out: the colors drift from one cover to the next instead of switching.
+    val spec = if (animate) tween<Color>(COLOR_CHANGE_MS, easing = FastOutSlowInEasing) else snap()
     @Composable fun Color.a() = animateColorAsState(this, spec, label = "scheme").value
     return target.copy(
         primary = target.primary.a(), onPrimary = target.onPrimary.a(),
