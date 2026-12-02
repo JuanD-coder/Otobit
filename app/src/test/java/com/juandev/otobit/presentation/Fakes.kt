@@ -47,7 +47,8 @@ class FakeSongRepository(
     }
 
     override suspend fun getSongDataById(songId: Long): SongData? = stored.value.find { it.id == songId }
-    override fun observeArtists(): Flow<List<Artist>> = MutableStateFlow(emptyList())
+    val artists = MutableStateFlow<List<Artist>>(emptyList())
+    override fun observeArtists(): Flow<List<Artist>> = artists
     val albums = MutableStateFlow<List<Album>>(emptyList())
     override fun observeAlbums(): Flow<List<Album>> = albums
     override fun observeSongsByArtist(artist: String): Flow<List<SongData>> = MutableStateFlow(emptyList())

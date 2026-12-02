@@ -2,7 +2,10 @@ package com.juandev.otobit.presentation.screens.playlist
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.juandev.otobit.domain.model.LibraryLayout
+import com.juandev.otobit.domain.model.LibrarySection
 import com.juandev.otobit.domain.model.Playlist
+import com.juandev.otobit.domain.repository.AppSettingsRepository
 import com.juandev.otobit.domain.repository.PlaylistRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.juandev.otobit.presentation.ui.components.IMAGE_ERROR_MESSAGE
@@ -20,7 +23,15 @@ import javax.inject.Inject
 @HiltViewModel
 class PlaylistsViewModel @Inject constructor(
     private val playlistRepository: PlaylistRepository,
+    private val settings: AppSettingsRepository,
 ) : ViewModel() {
+
+    val layout: StateFlow<LibraryLayout> = settings.getLibraryLayout(LibrarySection.PLAYLISTS)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryLayout.default(LibrarySection.PLAYLISTS))
+
+    fun setLayout(layout: LibraryLayout) {
+        viewModelScope.launch { settings.setLibraryLayout(LibrarySection.PLAYLISTS, layout) }
+    }
 
     val playlists: StateFlow<List<Playlist>> = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
