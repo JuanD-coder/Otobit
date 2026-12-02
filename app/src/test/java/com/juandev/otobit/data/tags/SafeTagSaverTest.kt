@@ -52,7 +52,8 @@ class SafeTagSaverTest {
             events += "restore"
             restored += backup.readText()
         }
-        override fun modifiedAt(uri: String): Long { if (gone) throw java.io.FileNotFoundException(uri); return modifiedAt }
+        var path = "/m/a.mp3"
+        override fun stat(uri: String): FileStat { if (gone) throw java.io.FileNotFoundException(uri); return FileStat(path, modifiedAt) }
     }
 
     private val ops = FakeOps()
@@ -179,17 +180,48 @@ class SafeTagSaverTest {
         assertTrue(recovery.listFiles()!!.single().name.let { it.startsWith("42-") && it.endsWith(".mp3") })
     }
 
-    @Test fun a_song_that_no_longer_exists_keeps_its_backup_in_recovery() {
-        dieWhileSaving(); ops.gone = true
+    @Test fun a_song_that_can_not_be_found_waits_until_it_comes_back() {
+        dieWhileSaving(); ops.gone = true // deleted, or its SD card is out
+        saver().recoverInterrupted()
+        assertTrue(ops.restored.isEmpty()); assertTrue(backups().isNotEmpty())
+        ops.gone = false
+        saver().recoverInterrupted()
+        assertEquals(listOf("orig"), ops.restored); assertEquals(emptyList<File>(), backups())
+    }
+
+    @Test fun an_id_that_now_belongs_to_another_file_is_never_overwritten() {
+        dieWhileSaving(); ops.path = "/m/another.mp3"
         saver().recoverInterrupted()
         assertTrue(ops.restored.isEmpty()); assertEquals(emptyList<File>(), backups())
         assertEquals(listOf("orig"), recovery.listFiles()!!.map { it.readText() })
     }
 
-    @Test fun a_save_still_running_is_left_alone() {
+    @Test fun a_file_waiting_to_be_restored_is_not_written() {
+        dieWhileSaving(); ops.restoreThrows = true
+        var saves = 0
+        ops.duringSave = { saves++ }
+        assertTrue(write() is TagWriteResult.Failed)
+        assertEquals(0, saves)
+        assertEquals(TagWriteResult.Ok, saver().write("content://media/external/audio/media/7", "/m/b.mp3", TagData(title = "new")))
+    }
+
+    @Test fun without_a_grant_a_waiting_file_still_asks_for_one() {
+        dieWhileSaving(); ops.restoreDenied = true; ops.denied = true
+        assertEquals(TagWriteResult.NoAccess, write())
+    }
+
+    @Test fun other_saves_and_the_recovery_wait_for_a_running_save() {
         ops.modifiedAt = System.currentTimeMillis()
-        ops.duringSave = { saver().recoverInterrupted() }
+        var others = emptyList<Thread>()
+        ops.duringSave = {
+            ops.duringSave = {}
+            others = listOf(Thread { saver().recoverInterrupted() }, Thread { write() }).onEach { it.start() }
+            others.forEach { it.join(200) }
+            ops.events += "saved"
+        }
         assertEquals(TagWriteResult.Ok, write())
+        others.forEach { it.join() }
+        assertEquals(listOf("open", "saved", "open"), ops.events)
         assertTrue(ops.restored.isEmpty()); assertEquals(emptyList<File>(), backups())
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.system.Os
 import android.system.OsConstants
 import com.juandev.otobit.domain.repository.TagData
@@ -20,7 +21,6 @@ import java.io.Closeable
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.IOException
-import java.util.Collections
 import java.util.UUID
 import javax.inject.Inject
 
@@ -74,9 +74,12 @@ internal interface FileOps {
     fun open(uri: String): TagSession?
     /** Puts [backup]'s bytes back into the file. */
     fun restore(uri: String, backup: File)
-    /** When the file last changed (epoch ms). @throws java.io.FileNotFoundException when it no longer exists. */
-    fun modifiedAt(uri: String): Long
+    /** The file behind [uri] right now. Throws when it can't be found or read. */
+    fun stat(uri: String): FileStat
 }
+
+/** [modifiedAt] in epoch ms. */
+internal data class FileStat(val path: String, val modifiedAt: Long)
 
 /**
  * TagLib saves in place, so it cannot guarantee atomicity: the original bytes are copied to [workDir] first and put
@@ -84,7 +87,8 @@ internal interface FileOps {
  * [recoveryDir] (`<media id>-<millis>.<ext>`).
  *
  * A marker next to the finished backup names its file, and lives exactly while that file may be half-written. A marker
- * left behind means the process died in between: [recoverInterrupted] puts the original back.
+ * left behind means the process died in between: [recoverInterrupted] puts the original back. One save or recovery runs
+ * at a time in the whole process, so a backup is never a copy of a file another save is changing.
  */
 internal class SafeTagSaver(
     private val ops: FileOps,
@@ -93,18 +97,13 @@ internal class SafeTagSaver(
     private val rescan: (String) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    fun write(uri: String, path: String, data: TagData): TagWriteResult {
+    fun write(uri: String, path: String, data: TagData): TagWriteResult = synchronized(lock) {
         recoverInterrupted()
-        val backup = File(workDir, "$BACKUP_PREFIX${UUID.randomUUID()}")
-        inFlight += backup.name
-        try {
-            return write(uri, path, data, backup)
-        } finally {
-            inFlight -= backup.name
-        }
+        writeNow(uri, path, data)
     }
 
-    private fun write(uri: String, path: String, data: TagData, backup: File): TagWriteResult {
+    private fun writeNow(uri: String, path: String, data: TagData): TagWriteResult {
+        val backup = File(workDir, "$BACKUP_PREFIX${UUID.randomUUID()}")
         // Opening for writing is the first step: without a grant it fails here, before anything is copied or changed.
         val session = try {
             ops.open(uri)
@@ -113,6 +112,11 @@ internal class SafeTagSaver(
         } catch (e: Exception) {
             return TagWriteResult.Failed(e.message ?: "Couldn't write the file")
         } ?: return TagWriteResult.Failed("Can't open the file for writing")
+        // An earlier original still has to go over this file, and would take these tags with it.
+        if (backups().any { target(it)?.first == uri }) {
+            session.close()
+            return TagWriteResult.Failed("The original of this file still has to be restored")
+        }
         var modified = false
         val failure = try {
             session.use { s ->
@@ -145,22 +149,21 @@ internal class SafeTagSaver(
     }
 
     /** Undoes the saves a process death cut short. What can't be undone yet (no grant, disk error) waits for the next call. */
-    fun recoverInterrupted() = synchronized(inFlight) {
-        workDir.listFiles { f -> f.name.startsWith(BACKUP_PREFIX) && !f.name.endsWith(MARKER) && f.name.removeSuffix(NEW) !in inFlight }
-            ?.forEach { runCatching { recover(it) } }
-        Unit
-    }
+    fun recoverInterrupted() = synchronized(lock) { backups().forEach { runCatching { recover(it) } } }
+
+    private fun backups() = workDir.listFiles { f -> f.name.startsWith(BACKUP_PREFIX) && !f.name.endsWith(MARKER) }.orEmpty()
+
+    /** The (uri, path) of the file [backup] belongs to; null without a marker. */
+    private fun target(backup: File): Pair<String, String>? = marker(backup).takeIf { it.isFile }?.readText()
+        ?.let { it.substringBefore('\n') to it.substringAfter('\n') }
 
     private fun recover(backup: File) {
         val marker = marker(backup)
         // No marker: the backup was not finished, so the file was not touched yet (or the save had already ended).
-        val (uri, path) = marker.takeIf { it.isFile }?.readText()?.split('\n', limit = 2) ?: return discard(backup)
-        val changedLater = try {
-            ops.modifiedAt(uri) > marker.lastModified() + OWN_WRITE_MS
-        } catch (e: FileNotFoundException) {
-            true // the song is gone: keep its bytes
-        }
-        if (changedLater) { moveToRecovery(backup, uri, path); return }
+        val (uri, path) = target(backup) ?: return discard(backup)
+        val now = ops.stat(uri)
+        // Another file took over the id (MediaStore was rebuilt), or somebody edited this one later: not ours to overwrite.
+        if (now.path != path || now.modifiedAt > marker.lastModified() + OWN_WRITE_MS) { moveToRecovery(backup, uri, path); return }
         marker.setLastModified(now()) // our own restore must not look like somebody else's change if it is cut too
         ops.restore(uri, backup)
         discard(backup)
@@ -194,8 +197,7 @@ internal class SafeTagSaver(
         private const val NEW = ".new" // a marker being written
         /** A change this long after the marker is not the interrupted save's own: somebody else edited the file. */
         private const val OWN_WRITE_MS = 10 * 60_000L
-        /** Backups of saves running right now in this process, across all savers. */
-        private val inFlight: MutableSet<String> = Collections.synchronizedSet(HashSet())
+        private val lock = Any()
     }
 }
 
@@ -228,9 +230,12 @@ private class AndroidFileOps(private val context: Context) : FileOps {
         out.use { dst -> backup.inputStream().use { it.copyTo(dst) } }
     }
 
-    override fun modifiedAt(uri: String): Long {
-        val pfd = context.contentResolver.openFileDescriptor(Uri.parse(uri), "r") ?: throw FileNotFoundException(uri)
-        return pfd.use { Os.fstat(it.fileDescriptor).st_mtime * 1000 }
+    override fun stat(uri: String): FileStat {
+        val parsed = Uri.parse(uri)
+        val path = context.contentResolver.query(parsed, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: throw FileNotFoundException(uri)
+        val pfd = context.contentResolver.openFileDescriptor(parsed, "r") ?: throw FileNotFoundException(uri)
+        return FileStat(path, pfd.use { Os.fstat(it.fileDescriptor).st_mtime * 1000 })
     }
 }
 

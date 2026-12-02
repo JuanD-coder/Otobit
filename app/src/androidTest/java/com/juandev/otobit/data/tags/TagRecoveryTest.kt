@@ -44,8 +44,11 @@ class TagRecoveryTest {
     private fun leaveInterrupted(): File {
         work.mkdirs()
         val backup = File(work, "tag-backup-x").apply { writeText("original") }
-        return File(backup.path + ".target").apply { writeText("$uri\n/storage/emulated/0/Music/x.mp3") }
+        return File(backup.path + ".target").apply { writeText("$uri\n${path()}") }
     }
+
+    private fun path() = context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)!!
+        .use { it.moveToFirst(); it.getString(0) }
 
     private fun content() = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
     private fun recover() = runBlocking { TaglibTagWriter(context).recoverInterrupted() }
@@ -67,11 +70,18 @@ class TagRecoveryTest {
     }
 
     @Test
-    fun aDeletedSong_keepsItsBackup() {
+    fun anotherFileUnderTheSameId_isLeftAlone() {
+        leaveInterrupted().writeText("$uri\n/storage/emulated/0/Music/other.mp3")
+        recover()
+        assertArrayEquals("half written and much longer".toByteArray(), content())
+        assertEquals(listOf("original"), recovery.listFiles()!!.map { it.readText() })
+    }
+
+    @Test
+    fun aDeletedSong_keepsItsBackupWaiting() {
         leaveInterrupted()
         context.contentResolver.delete(uri, null, null)
         recover()
-        assertEquals(listOf("original"), recovery.listFiles()!!.map { it.readText() })
-        assertEquals(0, work.list()!!.size)
+        assertEquals("original", File(work, "tag-backup-x").readText())
     }
 }
