@@ -89,6 +89,15 @@ TagLib para leer y escribir etiquetas, y Kuromoji para las lecturas del japonés
 | `domain` | Modelos y contratos |
 | `presentation` | Pantallas y componentes |
 
+## Mejoras pendientes
+
+Lo que se encontró en las revisiones y quedó para más adelante está en la sección «Pending» de
+[odd/tasks/otobit-rebuild.md](odd/tasks/otobit-rebuild.md). Lo principal:
+
+- Un índice para el historial de reproducciones y un perfil de arranque, para abrir más rápido.
+- Menos trabajo del reproductor mientras avanza la canción y al cambiar los colores de la portada.
+- Mensajes más claros cuando falta espacio al crear o restaurar una copia de seguridad.
+
 ## Contacto
 
 Hecho por Juan D. · [gutirrezvidalj@gmail.com](mailto:gutirrezvidalj@gmail.com) ·

@@ -260,11 +260,30 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P50 (done, 6303535). Artist profile: one failing Deezer title search drops its whole result until the next day; a language can be changed but not emptied. [verifier]
 
 ### From the native review of 2d28a13..090d7d0 (approved; advisory)
-- P54. The release build is signed with the debug key and nothing stops that APK from being handed out: an own key before sharing it. [R1-001, R3-002]
+- P54 (done, 2880fd3). The release build is signed with the debug key and nothing stops that APK from being handed out: an own key before sharing it. [R1-001, R3-002]
 - P55. Audio recognition, Spotify and writing a merge to files were not tried on the shrunk release build. [R3-001]
 - P56. No test covers which bottom bar tab belongs to which screen. [R3-003]
 - P57. The themed icon was only seen in a preview, not on a launcher with themed icons on.
 - R3-004 asked whether minSdk is at least 26 for the launcher icon: it is 30, nothing to do.
+
+### Found by the performance audit of 2026-12-02, not applied
+- P58. `play_events` has no index on (songId, playedAt): lists that count plays read it whole. Needs Room v10 and its migration test; worth it with tens of thousands of plays.
+- P59. No baseline profile: the first starts after an install or an update run uncompiled code (cold start stayed at about 1.8 s on the emulator). Adds a benchmark module and a plugin.
+- P60. The player screen is composed again on every position tick (2 a second). Pass the position as a lambda to the seek bar and the times only, as the bottom bar now does.
+- P61. Focus lyrics blur every line, also far ones; blurring only the nearest two would look slightly different.
+- P62. Changing cover animates the whole color scheme, so every screen in view is composed on each frame; no cheap fix found.
+- P63. Romaji names are published every 40 names, and each time search and lists run again: publish less often on a big library.
+- P64. Song rows build their menu on every composition and the list has no contentType.
+- P65. The APK carries TagLib for x86_64 (1.3 MB), only useful on emulators.
+- P66. The theme starts with its default colors and flips when the stored ones are read.
+- P67. Search still goes through every name on every letter; names are prepared once and stale searches are skipped, which was enough with 2000 songs.
+
+### From the native review of e801526..e10d45b (backup; approved, advisory)
+- P68. Restore writes the settings after the database is committed: if that write fails it says it failed although the data is in.
+- P69. No space left while the images are read is reported as an incomplete backup.
+- P70. A backup file is left half written when the copy to the chosen place fails.
+- P71. Finding songs by how they look compares all with all and takes the first that fits, not the best one: slow and less exact with thousands of songs that moved.
+- P72. Debug builds carry the release key: one that leaks would install over the published app. [R1-003]
 
 ## Log
 
@@ -361,3 +380,4 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L89 (2026-12-02, user, verbatim):** "Listo lo ultimo para cerras fusca referecncias a unestro estilo e identidad para que disenes un inbic para la app profesional al estilo que quermeos transmitir y lo que representa". Assumption: "inbic" = icon.
 - **L90 (2026-12-02, user, verbatim):** "1, Haz una aditoria para mejorar el rendimiento de la app ademas de una interfaz o pantalla para las estadisticasd de escuha como en oto music la opcion poara reescanear los archivos por si ahi nuevos arvhivos que las app no lo toma, sobre el icono busca referecnia en cosmos haz un html donde pngas las rteferecias y propuestas y te digo que cual dejamos haz 5 propuestas eres toamente libre son lo quue sabes ya sabes que proponerme, ademas dame una propuesta parte al estilo manga oo anime japones" ("1": review consent of the backup). Risk: none (reads and writes the library cache only, which a refresh rebuilds).
 - **L91 (2026-12-02, user, verbatim):** "Dejo la opcion 3 y que el kanji unta en centro en detro del cuadrado rojo, como la opcion 2".
+- **L92 (2026-12-02, user, verbatim):** "deja docmuntadas la mejoorar alladdas que no aplicaste para mas adelante cuando termines, actuliza el readme haz PR y cierra las ramas dejando solo una y lanza la relase, haces push" -> P58 to P72.
