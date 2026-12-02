@@ -194,7 +194,7 @@ fun NavigationWrapper(
         composable<MetadataEditor>(
             enterTransition = { if (reduced) EnterTransition.None else slideInHorizontally(slideIn) { it / 10 } + fadeIn(fadeInSpec) },
             popExitTransition = { if (reduced) ExitTransition.None else slideOutHorizontally(slideOut) { it / 10 } + fadeOut(fadeOutSpec) },
-        ) { MetadataEditorScreen(onBack = { navController.popBackStack() }) }
+        ) { MetadataEditorScreen(onBack = { navController.popBackStack() }, onOpenSettings = { navController.navigate(Settings) }) }
     }
     }
     }
