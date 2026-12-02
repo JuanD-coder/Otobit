@@ -82,7 +82,7 @@ class SongDeleteViewModel @Inject constructor(
             val gone = allowed.filter { songs.getSongDataById(it.id) == null }
             val forgotten = forget(gone.mapTo(HashSet()) { it.id })
             if (allowed.isNotEmpty()) {
-                _messages.trySend(deletedMessage(gone.size, total) + if (forgotten) "" else ". Some saved info about them couldn't be removed")
+                _messages.trySend(deletedMessage(gone.size, total) + if (forgotten) "" else ". Some saved info couldn't be removed")
             }
         } catch (e: Exception) {
             _messages.trySend("Couldn't refresh the library")

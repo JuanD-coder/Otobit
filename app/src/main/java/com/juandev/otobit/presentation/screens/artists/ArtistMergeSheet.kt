@@ -44,6 +44,8 @@ fun ArtistMergeSheet(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     TagWriteEffects(tagWriter)
+    // Writing files and merging or undoing change the same songs: one at a time.
+    val busy = state.busy || tagWriter.state.collectAsStateWithLifecycle().value.running != null
     OtobitSheet(onDismissRequest = onDismiss, heightFraction = 0.9f) {
         Column(Modifier.padding(horizontal = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Duplicate artists", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -52,9 +54,10 @@ fun ArtistMergeSheet(
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(n.text, style = MaterialTheme.typography.bodyLarge)
                         Row {
-                            if (n.undoable) TextButton(onClick = viewModel::undo, enabled = !state.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo") }
+                            if (n.undoable) TextButton(onClick = viewModel::undo, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo") }
                             if (n.songIds.isNotEmpty()) TextButton(
-                                onClick = { tagWriter.saveSongs(n.songIds, showSheet = true, artistOnly = true) },
+                                onClick = { tagWriter.saveSongs(n.songIds, showSheet = true, artistOnly = true, onWritten = viewModel::fileWritten) },
+                                enabled = !busy,
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("Also write to the music files") }
                         }
@@ -65,7 +68,7 @@ fun ArtistMergeSheet(
                 Text("No duplicate artists found", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 24.dp))
             }
             LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(state.groups, key = { it.id }) { g -> GroupCard(g, state.busy, viewModel) }
+                items(state.groups, key = { it.id }) { g -> GroupCard(g, busy, viewModel) }
             }
         }
     }

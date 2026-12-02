@@ -113,7 +113,7 @@ class SongDeleteViewModelTest {
         vm.delete(listOf(1, 3)); device = listOf(2, 4); vm.onAnswer(true)
         assertEquals(setOf(2L), listening.favoriteIds.value)
         assertEquals(setOf(1L, 2L, 4L), metadata.overlays.value.keys)
-        assertEquals(listOf("Deleted 2 songs. Some saved info about them couldn't be removed"), messages)
+        assertEquals(listOf("Deleted 2 songs. Some saved info couldn't be removed"), messages)
     }
 
     @Test fun aSecondTap_doesNotStartAnotherRequest() {

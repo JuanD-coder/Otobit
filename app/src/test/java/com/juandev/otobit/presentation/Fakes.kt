@@ -191,7 +191,10 @@ class FakeMetadataRepository : com.juandev.otobit.domain.repository.MetadataRepo
     }
     /** Song ids whose save throws. */
     val failingSaves = mutableSetOf<Long>()
+    /** Song ids whose artist can't be restored. */
+    val failingRestores = mutableSetOf<Long>()
     override suspend fun restoreArtist(songId: Long, expected: String, artist: String?, locked: Boolean): Boolean {
+        if (songId in failingRestores) error("disk full")
         val next = overlays.value[songId].withArtistRestored(expected, artist, locked, now = 2L) ?: return false
         if (next.hasNothing()) overlays.value -= songId else overlays.value += songId to next
         return true

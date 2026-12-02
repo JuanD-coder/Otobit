@@ -50,7 +50,9 @@ fun ArtistsScreen(
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
     val shape = viewModel.shape.collectAsStateWithLifecycle().value.toShape()
-    val duplicates by hiltViewModel<ArtistMergeViewModel>().duplicateCount.collectAsStateWithLifecycle()
+    val merge = hiltViewModel<ArtistMergeViewModel>()
+    val duplicates by merge.duplicateCount.collectAsStateWithLifecycle()
+    val canUndo = merge.state.collectAsStateWithLifecycle().value.notice?.undoable == true
     var merging by rememberSaveable { mutableStateOf(false) }
     val state = rememberLazyGridState()
     // Fetches the photos of the artists on screen (the view model dedups, paces and bounds the requests).
@@ -66,8 +68,10 @@ fun ArtistsScreen(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             LibraryHeader("Artists", artists.size, layout, viewModel::setLayout) {
-                // Only there when some artists look like the same one.
-                if (duplicates > 0) FilledTonalButton(onClick = { merging = true }) { Text("Merge $duplicates") }
+                // Only there when some artists look like the same one, or the last merge can be undone.
+                if (duplicates > 0 || canUndo) {
+                    FilledTonalButton(onClick = { merging = true }) { Text(if (duplicates > 0) "Merge $duplicates" else "Last merge") }
+                }
             }
         }
         items(artists, key = { it.artist.name }) { (artist, picture) ->

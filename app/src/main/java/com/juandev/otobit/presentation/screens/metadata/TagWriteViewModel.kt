@@ -61,11 +61,16 @@ class TagWriteViewModel @Inject constructor(
     /** Files waiting for the user's answer to the consent request, and the results so far. */
     private var pending: List<TagTarget> = emptyList()
     private val results = linkedMapOf<Long, TagWriteResult>()
+    private var onWritten: (Long) -> Unit = {}
 
-    /** Writes these songs' edited info, or just their artist with [artistOnly]; songs without edits are skipped. */
-    fun saveSongs(ids: List<Long>, showSheet: Boolean = false, artistOnly: Boolean = false) {
+    /**
+     * Writes these songs' edited info, or just their artist with [artistOnly]; songs without edits are skipped.
+     * [onWritten] is told every song whose file was changed.
+     */
+    fun saveSongs(ids: List<Long>, showSheet: Boolean = false, artistOnly: Boolean = false, onWritten: (Long) -> Unit = {}) {
         // Claim the run atomically, before the suspending lookups, so two rapid calls can't both start a batch.
         if (_state.getAndUpdate { if (it.running != null) it else it.copy(running = TagWriteProgress(0, ids.size)) }.running != null) return
+        this.onWritten = onWritten
         viewModelScope.launch {
             val targets = try {
                 ids.mapNotNull { id ->
@@ -126,8 +131,9 @@ class TagWriteViewModel @Inject constructor(
     private suspend fun writeAll(targets: List<TagTarget>, total: Int) {
         for (t in targets) {
             results[t.songId] = try {
-                writer.write(t.uri, t.path, t.data)
+                writer.write(t.uri, t.path, t.data).also { if (it == TagWriteResult.Ok) onWritten(t.songId) }
             } catch (e: CancellationException) {
+                onWritten(t.songId) // the write itself can't be cut, so it may well have finished
                 throw e
             } catch (e: Exception) {
                 TagWriteResult.Failed(e.message ?: "Unknown error")

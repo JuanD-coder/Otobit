@@ -72,6 +72,15 @@ class TagWriteViewModelTest {
         assertEquals(listOf(TagData(artist = "A")), writer.writes.map { it.third })
     }
 
+    @Test fun only_the_files_really_written_are_reported() {
+        writer.access = true; writer.failing += uri1
+        val told = mutableListOf<Long>()
+        val v = vm(); v.saveSongs(listOf(1, 2, 3), onWritten = { told += it })
+        assertEquals(listOf(2L), told)
+        v.saveSongs(listOf(2)) // a later batch doesn't tell the earlier caller
+        assertEquals(listOf(2L), told)
+    }
+
     @Test fun with_access_already_granted_no_consent_is_asked() {
         writer.access = true
         val v = vm(); val asked = v.requests()
