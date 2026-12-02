@@ -79,7 +79,7 @@ fun TiltedCollage(artworks: List<String>, modifier: Modifier = Modifier, pitch: 
     }
     val covers = all.filter { it.state.collectAsState().value !is AsyncImagePainter.State.Error }
     if (covers.isEmpty()) return empty()
-    val base = MaterialTheme.colorScheme.surface
+    val base = MaterialTheme.colorScheme.background
     val loading = MaterialTheme.colorScheme.surfaceContainerHigh
     Spacer(
         modifier.drawWithCache {

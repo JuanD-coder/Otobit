@@ -72,8 +72,8 @@ fun HeroHeader(
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
-                        0f to colors.surface.copy(alpha = 0.55f), 0.16f to Color.Transparent, 0.55f to Color.Transparent,
-                        0.82f to colors.surface.copy(alpha = 0.8f), 1f to colors.surface,
+                        0f to colors.background.copy(alpha = 0.55f), 0.16f to Color.Transparent, 0.55f to Color.Transparent,
+                        0.82f to colors.background.copy(alpha = 0.8f), 1f to colors.background,
                     ),
                 ),
             )
