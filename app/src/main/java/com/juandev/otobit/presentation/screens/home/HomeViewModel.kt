@@ -11,8 +11,11 @@ import com.juandev.otobit.domain.repository.AppSettingsRepository
 import com.juandev.otobit.domain.repository.ListeningRepository
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalTime
@@ -62,9 +65,12 @@ class HomeViewModel(
     val recentlyPlayed: StateFlow<List<SongData>> = listeningRepository.observeRecentlyPlayed(SECTION_LIMIT).eagerly(emptyList())
     val recentlyAdded: StateFlow<List<SongData>> = listeningRepository.observeRecentlyAdded(SECTION_LIMIT).eagerly(emptyList())
     val forgotten: StateFlow<List<SongData>> = listeningRepository.observeForgotten(SECTION_LIMIT).eagerly(emptyList())
-    /** The month's top 5 for the Home section. */
-    val monthlyTop: StateFlow<List<RankedSong>> =
-        listeningRepository.observeMonthlyTop(currentMonth()).map { it.take(TOP_LIMIT) }.eagerly(emptyList())
+    /** The month's top 5 for the Home section. Reads the month again each time the screen comes back after 5 s away. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val monthlyTop: StateFlow<List<RankedSong>> = flow { emit(currentMonth()) }
+        .flatMapLatest { listeningRepository.observeMonthlyTop(it) }
+        .map { it.take(TOP_LIMIT) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val mostPlayed = listeningRepository.observeMostPlayed(SECTION_LIMIT).eagerly(emptyList())
 
     /** The hour-mix: most played plus recently added, deduplicated and shuffle-played. */

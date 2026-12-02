@@ -22,8 +22,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class CollectionViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+class CollectionViewModel(
+    route: SongCollection,
     songRepository: SongRepository,
     listeningRepository: ListeningRepository,
     private val playlistRepository: PlaylistRepository,
@@ -31,7 +31,16 @@ class CollectionViewModel @Inject constructor(
     artistProfiles: ArtistProfileRepository,
 ) : ViewModel() {
 
-    private val route = savedStateHandle.toRoute<SongCollection>()
+    @Inject
+    constructor(
+        savedStateHandle: SavedStateHandle,
+        songRepository: SongRepository,
+        listeningRepository: ListeningRepository,
+        playlistRepository: PlaylistRepository,
+        player: MusicPlayer,
+        artistProfiles: ArtistProfileRepository,
+    ) : this(savedStateHandle.toRoute<SongCollection>(), songRepository, listeningRepository, playlistRepository, player, artistProfiles)
+
     val title: String = route.title
     val kind: String = route.kind
     private val playlistId: Long? = route.key.toLongOrNull()?.takeIf { route.kind == SongCollection.PLAYLIST }
