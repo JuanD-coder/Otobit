@@ -94,6 +94,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
     tagWriter: TagWriteViewModel = hiltViewModel(),
     backups: BackupViewModel = hiltViewModel(),
+    rescan: RescanViewModel = hiltViewModel(),
 ) {
     TagWriteEffects(tagWriter)
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -126,7 +127,7 @@ fun SettingsScreen(
         SettingsPage.LYRICS to "${readingMode.label} · ${lyricsAnimation.label}",
         SettingsPage.PERMISSIONS to if (toReview == 0) "All set" else "$toReview to review",
         SettingsPage.SERVICES to "Spotify: ${spotifyStatus(spotifyStatus, spotifyAttempt).lowercase()} · AcoustID: ${audioKeyStatus(audioKeySet).lowercase()}",
-        SettingsPage.FILES to "Write edited info into the music",
+        SettingsPage.FILES to "Look for new music, write edited info",
         SettingsPage.BACKUP to "Save what you made, or bring it back",
         SettingsPage.DEVELOPER to "Who makes Otobit, and how to reach them",
         SettingsPage.ABOUT to "Version $version",
@@ -265,6 +266,7 @@ fun SettingsScreen(
                 }
             }
             SettingsPage.FILES -> {
+                RescanSection(rescan)
                 Section("Edited info") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconBubble(R.drawable.ic_chunky_edit)
@@ -301,6 +303,7 @@ fun SettingsScreen(
         OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
         OtobitMessageHost(tagWriter.messages, Modifier.align(Alignment.BottomCenter))
         OtobitMessageHost(backups.messages, Modifier.align(Alignment.BottomCenter))
+        OtobitMessageHost(rescan.messages, Modifier.align(Alignment.BottomCenter))
     }
 
     LaunchedEffect(spotifyStatus) { if (spotifyStatus == SpotifyStatus.CONNECTED) spotifySheet = false }
@@ -327,7 +330,7 @@ private enum class SettingsPage(val title: String, @DrawableRes val icon: Int, v
 private val SettingsPage.purpose
     get() = when (this) {
         SettingsPage.SERVICES -> "Extra matches and links, with your own accounts"
-        SettingsPage.FILES -> "Write edited info into the music itself"
+        SettingsPage.FILES -> "Find your music, and write edited info into it"
         SettingsPage.BACKUP -> "Everything you made in Otobit, in one file"
         SettingsPage.PERMISSIONS -> "What Otobit may use, and what for"
         else -> "A player for the music on your phone"

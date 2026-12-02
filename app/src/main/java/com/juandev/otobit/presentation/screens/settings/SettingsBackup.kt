@@ -119,7 +119,7 @@ internal fun BackupPage(viewModel: BackupViewModel) {
 }
 
 @Composable
-private fun Explained(icon: Int, title: String, text: String) {
+internal fun Explained(icon: Int, title: String, text: String) {
     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBubble(icon)
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -130,7 +130,7 @@ private fun Explained(icon: Int, title: String, text: String) {
 }
 
 @Composable
-private fun ActionPill(label: String, onClick: () -> Unit) {
+internal fun ActionPill(label: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { Pill(label, Modifier.weight(1f), selected = true, onClick = onClick) }
 }
 

@@ -14,7 +14,7 @@ const val MOSAIC_SIZE = 8
  * play that reorders "most played" doesn't move the covers under the user's finger. Covers not shown yet come first.
  */
 fun suggestMix(pools: List<List<SongData>>, seed: Long): List<SongData> {
-    val mixed = pools.map { pool -> pool.sortedBy { Random(seed * 1_000_003 + it.id).nextInt() } }
+    val mixed = pools.map { pool -> pool.map { Random(seed * 1_000_003 + it.id).nextInt() to it }.sortedBy { it.first }.map { it.second } }
     val turns = (0 until (mixed.maxOfOrNull { it.size } ?: 0)).flatMap { i -> mixed.mapNotNull { it.getOrNull(i) } }.distinctBy { it.id }
     val covers = HashSet<String>()
     val (fresh, rest) = turns.partition { song -> song.artworkImgUri?.let(covers::add) == true }

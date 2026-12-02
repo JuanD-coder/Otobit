@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.domain.model.LibraryChange
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.merged
 import com.juandev.otobit.domain.repository.hasNothing
@@ -42,10 +43,17 @@ class FakeSongRepository(
 
     override fun observeSongs(): Flow<List<SongData>> = stored
 
-    override suspend fun refreshLibrary() {
+    override suspend fun refreshLibrary(): LibraryChange {
         refreshCalls++
         refreshError?.let { throw it }
         stored.value = mediaStore
+        return LibraryChange(mediaStore.size)
+    }
+
+    var found = LibraryChange(0)
+    override suspend fun rescan(): LibraryChange {
+        refreshError?.let { throw it }
+        return found
     }
 
     override suspend fun getSongDataById(songId: Long): SongData? = stored.value.find { it.id == songId }

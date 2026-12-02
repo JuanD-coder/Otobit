@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.db
 
+import com.juandev.otobit.data.local.MediaRescan
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -32,7 +33,7 @@ class RepositoryOverlayTest {
     fun setUp() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, OtobitDatabase::class.java).build()
-        songs = SongRepositoryImpl(ContentResolverHelper(context), db.songDao(), db.songMetadataDao())
+        songs = SongRepositoryImpl(ContentResolverHelper(context), db.songDao(), db.songMetadataDao(), MediaRescan(context))
         listening = ListeningRepositoryImpl(db.listeningDao(), db.songMetadataDao())
         playlists = PlaylistRepositoryImpl(db.playlistDao(), db.songMetadataDao(), context)
         db.songDao().sync(

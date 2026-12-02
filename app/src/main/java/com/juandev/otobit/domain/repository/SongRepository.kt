@@ -1,5 +1,6 @@
 package com.juandev.otobit.domain.repository
 
+import com.juandev.otobit.domain.model.LibraryChange
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.SongData
@@ -11,7 +12,10 @@ interface SongRepository {
     fun observeSongs(): Flow<List<SongData>>
 
     /** Re-reads MediaStore and syncs the local library with it. */
-    suspend fun refreshLibrary()
+    suspend fun refreshLibrary(): LibraryChange
+
+    /** Has the system look for music files it doesn't know yet, then [refreshLibrary]. Takes a while. */
+    suspend fun rescan(): LibraryChange
 
     suspend fun getSongDataById(songId: Long): SongData?
 

@@ -1,5 +1,8 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.domain.model.SongData
@@ -14,21 +17,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class AllSongsViewModel @Inject constructor(
+class AllSongsViewModel(
     private val player: MusicPlayer,
     private val songRepository: SongRepository,
     private val settings: AppSettingsRepository,
+    work: CoroutineDispatcher,
 ) : ViewModel() {
+
+    @Inject
+    constructor(player: MusicPlayer, songRepository: SongRepository, settings: AppSettingsRepository) : this(player, songRepository, settings, Dispatchers.Default)
 
     val sort: StateFlow<SongSort> = settings.getSongSort().stateIn(viewModelScope, SharingStarted.Eagerly, SongSort())
 
-    private val songs = combine(songRepository.observeSongs(), settings.getSongSort(), ::sortSongs)
+    private val songs = combine(songRepository.observeSongs(), settings.getSongSort(), ::sortSongs).flowOn(work)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val loadState = MutableStateFlow<ScreenLoadState>(ScreenLoadState.Initial)
 
@@ -65,9 +71,7 @@ class AllSongsViewModel @Inject constructor(
         viewModelScope.launch {
             loadState.value = ScreenLoadState.Loading
             loadState.value = try {
-                songRepository.refreshLibrary()
-                // Room has committed the sync; the stored library is the source of truth.
-                if (songRepository.observeSongs().first().isEmpty()) ScreenLoadState.Error("No songs found")
+                if (songRepository.refreshLibrary().total == 0) ScreenLoadState.Error("No songs found")
                 else ScreenLoadState.Ready
             } catch (e: Exception) {
                 ScreenLoadState.Error("Failed to load songs: ${e.message}")
