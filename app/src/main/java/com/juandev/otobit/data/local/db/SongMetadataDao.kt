@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.db
 
+import kotlinx.serialization.Serializable
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
  * User/automatic overrides per song; [songId] is the MediaStore id. No foreign key to songs: the songs table
  * is re-synced, and overrides must survive a song that briefly disappears (same rule as favorites and playlists).
  */
+@Serializable
 @Entity(tableName = "song_metadata_overlay")
 data class SongMetadataEntity(
     @PrimaryKey val songId: Long,

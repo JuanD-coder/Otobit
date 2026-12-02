@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.db
 
+import kotlinx.serialization.Serializable
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
@@ -8,6 +9,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 
 /** Lyrics cached per song; [notFound] remembers misses so the provider is not asked on every play. */
+@Serializable
 @Entity(tableName = "lyrics")
 data class LyricsEntity(
     @PrimaryKey val songId: Long,

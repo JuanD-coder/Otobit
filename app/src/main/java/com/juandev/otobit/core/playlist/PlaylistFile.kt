@@ -103,17 +103,14 @@ suspend fun matchPlaylist(
     fingerprintOf: suspend (SongData) -> String?,
     onProgress: (Int) -> Unit = {},
 ): List<SongData> {
-    val byPath = library.associateBy { it.data }
-    val byFile = library.groupBy { it.data.substringAfterLast('/').lowercase() }
+    val same = sameFile(library)
     val heard = mutableMapOf<Long, IntArray?>()
     return entries.mapIndexedNotNull { i, entry ->
         onProgress(i)
-        fun sameLength(song: SongData) = entry.durationMs == null || abs(entry.durationMs - song.duration) <= SAME_LENGTH_MS
-        byPath[entry.path]?.takeIf(::sameLength)
-            ?: byFile[entry.fileName.lowercase()]?.firstOrNull(::sameLength)
+        same(entry)
             ?: lookAlike(entry, library)
             ?: entry.fingerprint?.let(Chromaprint::decode)?.takeIf(::tellsSomething)?.let { wanted ->
-                library.filter { entry.durationMs != null && sameLength(it) }
+                library.filter { entry.durationMs != null && entry.sameLength(it) }
                     .mapNotNull { song ->
                         val own = heard.getOrPut(song.id) { fingerprintOf(song)?.let(Chromaprint::decode) }
                         own?.let { song to Chromaprint.similarity(wanted, it) }
@@ -123,7 +120,16 @@ suspend fun matchPlaylist(
     }.distinctBy { it.id }
 }
 
-private fun lookAlike(entry: PlaylistEntry, library: List<SongData>): SongData? {
+private fun PlaylistEntry.sameLength(song: SongData) = durationMs == null || abs(durationMs - song.duration) <= SAME_LENGTH_MS
+
+/** Finds the song of [library] in the same file: the same path, else the same file name; and as long. */
+internal fun sameFile(library: List<SongData>): (PlaylistEntry) -> SongData? {
+    val byPath = library.associateBy { it.data }
+    val byFile = library.groupBy { it.data.substringAfterLast('/').lowercase() }
+    return { entry -> byPath[entry.path]?.takeIf(entry::sameLength) ?: byFile[entry.fileName.lowercase()]?.firstOrNull(entry::sameLength) }
+}
+
+internal fun lookAlike(entry: PlaylistEntry, library: List<SongData>): SongData? {
     val query = queryFrom(entry.title, entry.artist, entry.album, entry.durationMs)
     // Without an artist only the title speaks for the song.
     val enough = if (query.artist == null) TITLE_ONLY else MatchScorer.DEFAULT_THRESHOLD

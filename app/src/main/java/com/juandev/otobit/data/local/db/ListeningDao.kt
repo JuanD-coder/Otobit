@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.db
 
+import kotlinx.serialization.Serializable
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
  * A liked song. Like playlists, no foreign key to `songs` on purpose: a file that is missing for a
  * while must not erase the like. Reads join with `songs`, so missing files are hidden and come back.
  */
+@Serializable
 @Entity(tableName = "favorites")
 data class FavoriteEntity(
     @PrimaryKey val songId: Long,
@@ -22,6 +24,7 @@ data class FavoriteEntity(
 )
 
 /** One counted play (see `playThresholdMs`). Same no-foreign-key rule as [FavoriteEntity]. */
+@Serializable
 @Entity(
     tableName = "play_events",
     indices = [Index("songId"), Index("playedAt")],
@@ -33,6 +36,7 @@ data class PlayEventEntity(
 )
 
 /** Time really spent playing [songId] on [day] (epoch day, local date). Same no-foreign-key rule as [FavoriteEntity]. */
+@Serializable
 @Entity(tableName = "listening_time", primaryKeys = ["day", "songId"])
 data class ListeningTimeEntity(val day: Long, val songId: Long, val ms: Long)
 
