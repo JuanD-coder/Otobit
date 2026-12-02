@@ -32,9 +32,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** [done] of [total] artists looked up since the queue was last empty; [paused] while what is left waits for a network. */
-data class PhotoProgress(val done: Int = 0, val total: Int = 0, val paused: Boolean = false) {
+/** [done] of [total] artists looked up since the queue was last empty; [waitsFor] is the kind of connection there is while it holds back what is left. */
+data class PhotoProgress(val done: Int = 0, val total: Int = 0, val waitsFor: Net? = null) {
     val running: Boolean get() = done < total
+    val label: String get() = when (waitsFor) {
+        Net.NONE -> "${total - done} photos wait for internet"
+        Net.METERED -> "${total - done} photos wait for unmetered Wi-Fi"
+        else -> "Finding photos $done of $total"
+    }
 }
 
 /** What the internet connection, if there is a working one, may be used for. */
@@ -136,7 +141,7 @@ class ArtistPhotoQueue(
             val open = net.combine(changes) { n, _ -> n }.first { n ->
                 synchronized(lock) {
                     val free = next(n) != null
-                    _progress.update { it.copy(paused = !free && active == 0 && waiting.isNotEmpty()) }
+                    _progress.update { it.copy(waitsFor = n.takeIf { !free && active == 0 && waiting.isNotEmpty() }) }
                     free
                 }
             }
@@ -148,7 +153,7 @@ class ArtistPhotoQueue(
             } catch (e: Exception) {
                 // One artist that can't be stored must not stop the others.
                 report(e)
-                false
+                true // the services are fine
             }
             val pause = synchronized(lock) {
                 active--
@@ -164,7 +169,7 @@ class ArtistPhotoQueue(
     companion object {
         const val WORKERS = 3
         private const val PAUSE_MS = 300L
-        private const val MAX_DOUBLINGS = 8 // about 77 s
+        private const val MAX_DOUBLINGS = 5 // about 10 s: one service that is down slows the others only a little
         private const val RETRY_MS = 30_000L
         private const val NEVER = Long.MIN_VALUE / 2
         private const val RECHECK_MS = 60 * 60 * 1000L

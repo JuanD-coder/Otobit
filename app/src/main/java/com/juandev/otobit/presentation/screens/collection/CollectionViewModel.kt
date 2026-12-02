@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.Job
@@ -92,7 +93,7 @@ class CollectionViewModel(
 
     init {
         // Lazy: only when the artist screen opens, and only if the stored profile is missing or older than 30 days.
-        if (route.kind == SongCollection.ARTIST) viewModelScope.launch { artistProfiles.refreshIfStale(route.key) }
+        if (route.kind == SongCollection.ARTIST) viewModelScope.launch { refreshProfile() }
     }
 
     private val _photoSearch = MutableStateFlow<ArtistPhotoSearch?>(null)
@@ -117,7 +118,18 @@ class CollectionViewModel(
             val kept = artistProfiles.usePicture(route.key, choice)
             // Another search may have started meanwhile: it stays open.
             _photoSearch.update { if (it?.saving != choice.imageUrl) it else if (kept) null else it.copy(saving = null, failed = true) }
-            if (kept) artistProfiles.refreshIfStale(route.key)
+            if (kept) refreshProfile()
+        }
+    }
+
+    /** A profile that can't be stored is left for another day. */
+    private suspend fun refreshProfile() {
+        try {
+            artistProfiles.refreshIfStale(route.key)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.printStackTrace() // Android sends it to its log
         }
     }
 

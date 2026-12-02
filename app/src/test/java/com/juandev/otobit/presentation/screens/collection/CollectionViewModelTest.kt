@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import com.juandev.otobit.domain.model.ArtistCandidate
@@ -48,13 +49,14 @@ class CollectionViewModelTest {
     private val refreshed = mutableListOf<String>()
     private val profiles = object : ArtistProfileRepository {
         override fun observe(artist: String): Flow<ArtistProfile?> = flowOf(null)
-        override suspend fun refreshIfStale(artist: String): Boolean { refreshed += artist; return true }
+        override suspend fun refreshIfStale(artist: String): Boolean { refreshed += artist; if (brokenStorage) error("disk full"); return true }
         override suspend fun search(query: String, artistName: String): ArtistSearch { searched += query to artistName; return answer.await() }
         override suspend fun usePicture(artistName: String, choice: ArtistCandidate): Boolean { used += choice.name; return pictureWorks }
     }
     private val searched = mutableListOf<Pair<String, String>>()
     private val used = mutableListOf<String>()
     private var pictureWorks = true
+    private var brokenStorage = false
     private val lamp = ArtistCandidate("Lamp", "http://x/1.jpg", listOf("Deezer"))
     private var answer = CompletableDeferred(ArtistSearch(listOf(lamp)))
 
@@ -130,6 +132,15 @@ class CollectionViewModelTest {
         assertEquals(emptyList<ArtistCandidate>(), vm.photoSearch.value!!.result.candidates)
         vm.searchPhotos("   ")
         assertEquals(listOf("lamp" to "lamp", "Lamp Japan" to "lamp"), searched)
+    }
+
+    @Test fun aStorageErrorInTheProfile_doesNotCloseTheApp() = runTest {
+        brokenStorage = true
+        val vm = vm(SongCollection.ARTIST, "lamp")
+        vm.searchPhotos("lamp")
+        vm.usePhoto(lamp)
+        assertEquals(listOf("lamp", "lamp"), refreshed)
+        assertNull(vm.photoSearch.value)
     }
 
     @Test fun aPictureThatCanNotBeDownloaded_keepsTheSearchOpen_andSaysSo() {

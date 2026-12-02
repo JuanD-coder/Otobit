@@ -86,9 +86,9 @@ fun ArtistsScreen(
         if (photos.running) {
             item(key = "photos", span = { GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.animateItem().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    if (photos.paused) Icon(painterResource(R.drawable.ic_chunky_offline), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    if (photos.waitsFor != null) Icon(painterResource(R.drawable.ic_chunky_offline), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     else LoadingIndicator(Modifier.size(24.dp))
-                    Text(if (photos.paused) "${photos.total - photos.done} photos wait for Wi-Fi" else "Finding photos ${photos.done} of ${photos.total}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(photos.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

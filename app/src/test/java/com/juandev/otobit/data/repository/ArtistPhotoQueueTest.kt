@@ -97,10 +97,10 @@ class ArtistPhotoQueueTest {
         val queue = queue()
         queue.start(); advanceTime()
         assertTrue(asked.isEmpty())
-        assertTrue(queue.progress.value.paused)
+        assertEquals(Net.METERED, queue.progress.value.waitsFor)
         queue.prioritize(listOf("e")); advanceTime()
         assertEquals(listOf("e"), asked)
-        assertTrue(queue.progress.value.paused)
+        assertEquals(Net.METERED, queue.progress.value.waitsFor)
         online.value = Net.FREE; advanceTime()
         assertEquals(5, asked.size)
         assertEquals(PhotoProgress(5, 5), queue.progress.value)
@@ -115,6 +115,32 @@ class ArtistPhotoQueueTest {
         reachable = true
         repeat(10) { advanceTime() }
         assertEquals(60, asked.size)
+    }
+
+    @Test fun duringAnOutageAnArtistJustShownWaitsSecondsNotMinutes() = runTest {
+        songs.artists.value = (1..200).map { Artist("artist $it", 1, null) }
+        reachable = false
+        val queue = queue()
+        queue.start()
+        for (i in 200 downTo 196) {
+            advanceTime()
+            assertFalse("artist $i" in asked)
+            queue.prioritize(listOf("artist $i"))
+            testScheduler.advanceTimeBy(10_000); runCurrent()
+            assertTrue("artist $i" in asked)
+        }
+    }
+
+    @Test fun whatIsLeftSaysWhichConnectionItWaitsFor() = runTest {
+        online.value = Net.NONE
+        val queue = queue()
+        queue.start(); advanceTime()
+        assertEquals("5 photos wait for internet", queue.progress.value.label)
+        online.value = Net.METERED; advanceTime()
+        assertEquals("5 photos wait for unmetered Wi-Fi", queue.progress.value.label)
+        online.value = Net.FREE; advanceTime()
+        assertFalse(queue.progress.value.running)
+        assertEquals("Finding photos 1 of 3", PhotoProgress(1, 3).label)
     }
 
     @Test fun anArtistOnScreenIsCheckedAgainLater_notOnEveryLook() = runTest {
