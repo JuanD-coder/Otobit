@@ -1,5 +1,8 @@
 package com.juandev.otobit.presentation.ui.components
 
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -69,6 +72,8 @@ fun OtobitSheet(
             }
         }
     }
+    // Handle and header don't scroll by themselves: this turns their drags into the same nested scroll the list sends.
+    val expandFromHeader = Modifier.nestedScroll(expandOnDrag).scrollable(rememberScrollableState { 0f }, Orientation.Vertical)
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -77,7 +82,7 @@ fun OtobitSheet(
         dragHandle = {
             Box(
                 Modifier
-                    .then(if (expandable) Modifier.clickable(onClickLabel = if (full) "Collapse" else "Expand") { full = !full } else Modifier)
+                    .then(if (expandable) expandFromHeader.clickable(onClickLabel = if (full) "Collapse" else "Expand") { full = !full } else Modifier)
                     .padding(vertical = 12.dp)
                     .size(width = 40.dp, height = 4.dp)
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape),
@@ -86,7 +91,7 @@ fun OtobitSheet(
     ) {
         val sizing = when {
             heightFraction == null -> Modifier
-            expandable -> Modifier.fillMaxHeight(fraction).nestedScroll(expandOnDrag)
+            expandable -> Modifier.fillMaxHeight(fraction).then(expandFromHeader)
             else -> Modifier.heightIn(max = screenHeight * heightFraction)
         }
         Column(Modifier.fillMaxWidth().then(sizing), content = content)

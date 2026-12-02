@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -61,7 +60,7 @@ fun ArtistsScreen(
     LazyVerticalGrid(
         columns = GridCells.Fixed(if (layout.list) 1 else layout.columns),
         state = state,
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
         contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
