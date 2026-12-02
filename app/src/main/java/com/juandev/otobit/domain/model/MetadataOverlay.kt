@@ -3,7 +3,7 @@ package com.juandev.otobit.domain.model
 import java.text.Normalizer
 
 /** Fields a user can edit by hand; the names are what [MetadataOverlay.lockedFields] stores. */
-enum class MetadataField { TITLE, ARTIST, ALBUM, ALBUM_ARTIST, YEAR, TRACK, DISC, GENRE, COVER }
+enum class MetadataField { TITLE, ARTIST, ALBUM, ALBUM_ARTIST, YEAR, TRACK, DISC, GENRE, COVER, LANGUAGE }
 
 /**
  * Per-song overrides on top of MediaStore. A null field means "no override"; [lockedFields] are the fields
@@ -27,6 +27,8 @@ data class MetadataOverlay(
     val source: String = SOURCE_MANUAL,
     val lockedFields: Set<MetadataField> = emptySet(),
     val updatedAt: Long = 0L,
+    /** ISO 639-1 ("ja"). */
+    val language: String? = null,
 ) {
     companion object {
         const val SOURCE_MANUAL = "manual"
@@ -49,7 +51,7 @@ fun MetadataOverlay?.merged(patch: MetadataOverlay, manual: Boolean, now: Long):
         add(MetadataField.ALBUM, patch.album); add(MetadataField.ALBUM_ARTIST, patch.albumArtist)
         add(MetadataField.YEAR, patch.year); add(MetadataField.TRACK, patch.trackNumber)
         add(MetadataField.DISC, patch.discNumber); add(MetadataField.GENRE, patch.genre)
-        add(MetadataField.COVER, patch.coverPath)
+        add(MetadataField.COVER, patch.coverPath); add(MetadataField.LANGUAGE, patch.language)
     }
     return old.copy(
         title = pick(MetadataField.TITLE, old.title, patch.title),
@@ -61,6 +63,7 @@ fun MetadataOverlay?.merged(patch: MetadataOverlay, manual: Boolean, now: Long):
         discNumber = pick(MetadataField.DISC, old.discNumber, patch.discNumber),
         genre = pick(MetadataField.GENRE, old.genre, patch.genre),
         coverPath = pick(MetadataField.COVER, old.coverPath, patch.coverPath),
+        language = pick(MetadataField.LANGUAGE, old.language, patch.language),
         mbRecordingId = patch.mbRecordingId ?: old.mbRecordingId,
         mbReleaseId = patch.mbReleaseId ?: old.mbReleaseId,
         mbArtistId = patch.mbArtistId ?: old.mbArtistId,

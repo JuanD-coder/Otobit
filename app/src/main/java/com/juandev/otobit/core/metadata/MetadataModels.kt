@@ -95,6 +95,8 @@ data class MbReleaseDetail(
     /** The release artist's own genres: the last resort. */
     val artistGenres: List<String> = emptyList(),
     val media: List<MbMedium>,
+    /** Of its track list, ISO 639-3 ("jpn"). */
+    val language: String? = null,
 )
 
 data class MbMedium(val position: Int, val trackCount: Int, val tracks: List<MbMediumTrack>)

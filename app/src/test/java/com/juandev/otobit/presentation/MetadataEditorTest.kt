@@ -414,7 +414,7 @@ class MetadataEditorTest {
         v.select(full)
         val fields = v.state.value.diff.map { it.field }
         assertEquals(listOf(TITLE, com.juandev.otobit.domain.model.MetadataField.ARTIST, ALBUM, com.juandev.otobit.domain.model.MetadataField.ALBUM_ARTIST, YEAR,
-            com.juandev.otobit.domain.model.MetadataField.TRACK, com.juandev.otobit.domain.model.MetadataField.DISC, GENRE, COVER), fields)
+            com.juandev.otobit.domain.model.MetadataField.TRACK, com.juandev.otobit.domain.model.MetadataField.DISC, GENRE, com.juandev.otobit.domain.model.MetadataField.LANGUAGE, COVER), fields)
     }
 
     @Test

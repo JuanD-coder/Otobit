@@ -1,6 +1,7 @@
 package com.juandev.otobit.presentation.screens.metadata
 
 import com.juandev.otobit.core.metadata.MetadataCandidate
+import com.juandev.otobit.core.metadata.languageOf
 import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.domain.model.MetadataField.ALBUM
 import com.juandev.otobit.domain.model.MetadataField.ALBUM_ARTIST
@@ -8,13 +9,14 @@ import com.juandev.otobit.domain.model.MetadataField.ARTIST
 import com.juandev.otobit.domain.model.MetadataField.COVER
 import com.juandev.otobit.domain.model.MetadataField.DISC
 import com.juandev.otobit.domain.model.MetadataField.GENRE
+import com.juandev.otobit.domain.model.MetadataField.LANGUAGE
 import com.juandev.otobit.domain.model.MetadataField.TITLE
 import com.juandev.otobit.domain.model.MetadataField.TRACK
 import com.juandev.otobit.domain.model.MetadataField.YEAR
 import com.juandev.otobit.domain.model.MetadataOverlay
 
 /** The editable fields in form order (the cover has its own control). */
-val FORM_FIELDS = listOf(TITLE, ARTIST, ALBUM, ALBUM_ARTIST, YEAR, TRACK, DISC, GENRE)
+val FORM_FIELDS = listOf(TITLE, ARTIST, ALBUM, ALBUM_ARTIST, YEAR, TRACK, DISC, GENRE, LANGUAGE)
 
 private val NUMERIC = setOf(YEAR, TRACK, DISC)
 
@@ -28,16 +30,18 @@ data class FormValues(
     val track: String = "",
     val disc: String = "",
     val genre: String = "",
+    /** ISO 639-1 code. */
+    val language: String = "",
 ) {
     operator fun get(field: MetadataField): String = when (field) {
         TITLE -> title; ARTIST -> artist; ALBUM -> album; ALBUM_ARTIST -> albumArtist
-        YEAR -> year; TRACK -> track; DISC -> disc; GENRE -> genre; COVER -> ""
+        YEAR -> year; TRACK -> track; DISC -> disc; GENRE -> genre; LANGUAGE -> language; COVER -> ""
     }
 
     fun with(field: MetadataField, value: String): FormValues = when (field) {
         TITLE -> copy(title = value); ARTIST -> copy(artist = value); ALBUM -> copy(album = value)
         ALBUM_ARTIST -> copy(albumArtist = value); YEAR -> copy(year = value); TRACK -> copy(track = value)
-        DISC -> copy(disc = value); GENRE -> copy(genre = value); COVER -> this
+        DISC -> copy(disc = value); GENRE -> copy(genre = value); LANGUAGE -> copy(language = value); COVER -> this
     }
 }
 
@@ -89,6 +93,7 @@ data class EditorForm(
         trackNumber = if (TRACK in changed) current.track.toInt() else null,
         discNumber = if (DISC in changed) current.disc.toInt() else null,
         genre = if (GENRE in changed) current.genre.trim() else null,
+        language = if (LANGUAGE in changed) current.language else null,
     )
 
     /** What a manual save leaves locked; if [locked] differs, the user toggled a lock by hand. */
@@ -125,12 +130,14 @@ private fun MetadataOverlay?.setFields(): Set<MetadataField> = if (this == null)
     if (title != null) add(TITLE); if (artist != null) add(ARTIST); if (album != null) add(ALBUM)
     if (albumArtist != null) add(ALBUM_ARTIST); if (year != null) add(YEAR); if (trackNumber != null) add(TRACK)
     if (discNumber != null) add(DISC); if (genre != null) add(GENRE)
+    if (language != null) add(LANGUAGE)
 }
 
 /** The candidate's value of [field] as form text; null when it has none (the cover is a URL, not text). */
 fun MetadataCandidate.valueOf(field: MetadataField): String? = when (field) {
     TITLE -> title; ARTIST -> artist; ALBUM -> album; ALBUM_ARTIST -> albumArtist
     YEAR -> year?.toString(); TRACK -> trackNumber?.toString(); DISC -> discNumber?.toString(); GENRE -> genre
+    LANGUAGE -> language ?: languageOf(title, artist, album)
     COVER -> coverUrlLarge ?: coverUrl
 }?.takeIf { it.isNotBlank() }
 
@@ -174,6 +181,7 @@ fun candidatePatch(songId: Long, candidate: MetadataCandidate, fields: Set<Metad
     trackNumber = candidate.trackNumber.takeIf { TRACK in fields },
     discNumber = candidate.discNumber.takeIf { DISC in fields },
     genre = candidate.genre.takeIf { GENRE in fields },
+    language = candidate.valueOf(LANGUAGE).takeIf { LANGUAGE in fields },
     mbRecordingId = candidate.ids.recording,
     mbReleaseId = candidate.ids.release,
     mbArtistId = candidate.ids.artist,

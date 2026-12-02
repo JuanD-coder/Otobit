@@ -245,6 +245,7 @@ private data class MbReleaseDetailDto(
     @SerialName("label-info") val labelInfo: List<MbLabelInfoDto> = emptyList(),
     @SerialName("release-group") val releaseGroup: MbDetailGroupDto? = null,
     val media: List<MbDetailMediumDto> = emptyList(),
+    @SerialName("text-representation") val text: MbTextDto? = null,
 ) {
     fun toModel() = MbReleaseDetail(
         id = id,
@@ -255,6 +256,7 @@ private data class MbReleaseDetailDto(
         groupFirstReleaseDate = releaseGroup?.firstReleaseDate?.takeIf { it.isNotBlank() },
         genres = genres.sortedByDescending { it.count }.map { it.name },
         groupGenres = releaseGroup?.genres.orEmpty().sortedByDescending { it.count }.map { it.name },
+        language = text?.language,
         artistGenres = artistCredit.firstOrNull()?.artist?.genres.orEmpty().sortedByDescending { it.count }.map { it.name },
         media = media.mapIndexed { i, m ->
             MbMedium(m.position ?: (i + 1), m.trackCount ?: m.tracks.size, m.tracks.mapIndexed { j, t -> MbMediumTrack(t.position ?: (j + 1), t.recording?.id) })
@@ -263,6 +265,8 @@ private data class MbReleaseDetailDto(
 }
 
 @Serializable private data class MbLabelInfoDto(val label: MbLabelDto? = null)
+
+@Serializable private data class MbTextDto(val language: String? = null)
 
 @Serializable private data class MbLabelDto(val name: String? = null)
 
