@@ -141,7 +141,7 @@ fun MiniPlayer(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.onPrimaryContainer.copy(alpha = 0.75f),
+                        color = colors.onPrimaryContainer,
                     )
                 }
             }

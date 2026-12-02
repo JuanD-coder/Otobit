@@ -231,11 +231,11 @@ fun SongItem(
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
             )
-            RomajiLine(song.title, color = if (isSelected || checked) content.copy(alpha = 0.8f) else colors.onSurfaceVariant)
+            RomajiLine(song.title, color = if (isSelected || checked) content else colors.onSurfaceVariant)
             Text(
                 text = if (trackNumber != null) duration else "${song.artist} · $duration",
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isSelected || checked) content.copy(alpha = 0.8f) else colors.onSurfaceVariant,
+                color = if (isSelected || checked) content else colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
