@@ -121,9 +121,9 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R2-T4 | S21.11 | delegated (parallel) | done | 69b1a05, 9bf5bdf (verifier fixes, RED then GREEN); risk item 1 |
 | R2-T5 | S22.1 + UI of S22.2 | delegated (parallel) | done | 96a8f8c, 7dd46e7, c8ea5dd; emulator: live MusicBrainz search |
 | R2-T6 | S22.2 engine | delegated (parallel) | done | d37db6d, 3470bc7; same fingerprints as fpcalc; live AcoustID lookup not tested (needs the user key) |
-| R3-T1 | S23.1 | inline | in progress | |
-| R3-T2 | S23.2 | inline | pending | |
-| R3-T3 | S23.3 (DB v8) | inline | pending | |
+| R3-T1 | S23.1 | inline | done | 5e72f4a; emulator: "koi wo shita nowa" found live in MusicBrainz, Deezer and iTunes |
+| R3-T2 | S23.2 | inline | done | 7cbad4c, 9b11fcb; emulator: right aiko photo from a romaji and from a Japanese title |
+| R3-T3 | S23.3 (DB v8) | inline | done | c29e207; emulator: language applied, shown and changed; migration 7 to 8 test |
 
 ## Pending
 
@@ -177,6 +177,9 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P45. A refused tag restore whose file can't be checked afterwards still opens the 10 minute window of P28; leaving a screen while Android's delete dialog is open loses its answer. [verifier]
 - P46. Artist merge: the last result text stays in the sheet until the app's process ends; a file write cancelled before it started drops that song's undo. [verifier] Not covered by a test. [R1-001, R4-cancelled-write-assumed-written, R3-001]
 - P47. Artist merge: leaving the screen while one file is being written and coming back at once lets Undo run before that write ends; that song can end with the old artist in the app and the new one in its file. [R4-undo-races-orphaned-write, R3-002]
+- P48. MusicBrainz covers: the Cover Art Archive took 12 to 19 s on 2026-12-02 and the download gave up, so the cover was not applied.
+- P49. A song search with nothing good in MusicBrainz takes 15 s or more: its stages wait one second each before the other sources are asked.
+- P50. Artist profile: one failing Deezer title search drops its whole result until the next day; a language can be changed but not emptied. [verifier]
 
 ## Log
 
@@ -251,3 +254,4 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L67 (2026-12-02, user, verbatim):** "sí, sube las dos ramas a GitHub y haz PPr a main aceptalas si todo esta bien y cierra las ramams". Done: PR #1 (c80b6cf) and PR #2 (ec9f08b) merged, branches deleted.
 - **L68 (2026-12-02, user, verbatim):** "Veo quee para las cnacniones dde aiko no se encutras como koi wo shita nowa, lo puedes solucioanrr que si no encutre siga en otro o tratar de almenos encotrar al artista ya que incluso laa imagen del artiista no es correto se me ocurre que opueda buscar por la que s epuede leeren espanol como trate de relizar una busqueda en japonese adfemas de agregar un metaddato el idioma para facilitar la obtnecin del artista ya que se enfoca en el artista de ese idimos si es de japon u otros"
 - **L69 (2026-12-02):** Causes, checked against the live services: Deezer's `artist:"" track:""` filters now return nothing (even Radiohead - Creep) while plain text works; MusicBrainz only has the Japanese title; the iTunes store has both spellings under one track id (US: Koi wo Shita nowa, JP: 恋をしたのは); Deezer has several artists named "Aiko" and the first one was taken.
+- **L70 (2026-12-02):** S23 done on `feat/song-language` (5e72f4a, c29e207, 7cbad4c, 9b11fcb). 509 JVM and 46 instrumented tests pass. Risk: item 1 (Room v8, stored artist pictures, a new file tag). Independent verifier: two major findings on the artist refresh (a stored id won over a changed language; the picture was deleted before its replacement), both reproduced RED and fixed in 9b11fcb; minor ones kept as P50. Saving the language into a real file was not tried on a device.
