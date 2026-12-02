@@ -1,5 +1,8 @@
 package com.juandev.otobit.presentation.screens.settings
 
+import kotlinx.coroutines.flow.map
+import com.juandev.otobit.domain.player.QueueItem
+import com.juandev.otobit.domain.player.MusicPlayer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.domain.model.LyricsAnimation
@@ -30,7 +33,12 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: AppSettingsRepository,
     private val spotify: SpotifyCredentialsRepository,
     private val recognizer: AudioRecognizer,
+    player: MusicPlayer,
 ) : ViewModel() {
+
+    /** The song the previews show; null when nothing plays. */
+    val nowPlaying: StateFlow<QueueItem?> = player.state.map { it.queue.getOrNull(it.currentIndex) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val settings: StateFlow<ThemeSettings> = settingsRepository.getThemeSettings()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeSettings())

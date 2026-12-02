@@ -1,5 +1,10 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Job
+import com.juandev.otobit.domain.model.ArtistCandidate
+import com.juandev.otobit.domain.model.ArtistSearch
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,14 +26,23 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** A picture search for an artist; [saving] is the picture being downloaded, [failed] that the last one could not be. */
+data class ArtistPhotoSearch(
+    val query: String,
+    val searching: Boolean = true,
+    val result: ArtistSearch = ArtistSearch(),
+    val saving: String? = null,
+    val failed: Boolean = false,
+)
+
 @HiltViewModel
 class CollectionViewModel(
-    route: SongCollection,
+    private val route: SongCollection,
     songRepository: SongRepository,
     listeningRepository: ListeningRepository,
     private val playlistRepository: PlaylistRepository,
     private val player: MusicPlayer,
-    artistProfiles: ArtistProfileRepository,
+    private val artistProfiles: ArtistProfileRepository,
 ) : ViewModel() {
 
     @Inject
@@ -80,6 +94,33 @@ class CollectionViewModel(
         // Lazy: only when the artist screen opens, and only if the stored profile is missing or older than 30 days.
         if (route.kind == SongCollection.ARTIST) viewModelScope.launch { artistProfiles.refreshIfStale(route.key) }
     }
+
+    private val _photoSearch = MutableStateFlow<ArtistPhotoSearch?>(null)
+    /** Null while the picture search is closed. */
+    val photoSearch: StateFlow<ArtistPhotoSearch?> = _photoSearch
+    private var photoJob: Job? = null
+
+    fun searchPhotos(query: String = title) {
+        val wanted = query.trim().ifEmpty { return }
+        photoJob?.cancel()
+        _photoSearch.value = ArtistPhotoSearch(wanted)
+        photoJob = viewModelScope.launch {
+            val found = artistProfiles.search(wanted, route.key)
+            _photoSearch.update { it?.copy(searching = false, result = found) }
+        }
+    }
+
+    fun usePhoto(choice: ArtistCandidate) {
+        if (_photoSearch.value?.saving != null) return
+        _photoSearch.update { it?.copy(saving = choice.imageUrl, failed = false) }
+        viewModelScope.launch {
+            val kept = artistProfiles.usePicture(route.key, choice)
+            // Another search may have started meanwhile: it stays open.
+            _photoSearch.update { if (it?.saving != choice.imageUrl) it else if (kept) null else it.copy(saving = null, failed = true) }
+        }
+    }
+
+    fun closePhotoSearch() { photoJob?.cancel(); _photoSearch.value = null }
 
     val currentSongId: StateFlow<Long?> = player.state.map { it.currentSongId }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,10 +78,15 @@ fun ArtistHero(
     }
 }
 
-/** Spotify / YouTube Music chips: the artist's own page when its id is known, otherwise a search for the name. */
+/** The chip to choose the picture, then Spotify / YouTube Music: the artist's own page when its id is known, otherwise a search for the name. */
 @Composable
-fun ArtistLinks(spotifyUrl: String?, youtubeMusicUrl: String?, onOpen: (MusicPlatform, url: String?) -> Unit) {
-    Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+fun ArtistLinks(spotifyUrl: String?, youtubeMusicUrl: String?, hasPicture: Boolean, onPicture: () -> Unit, onOpen: (MusicPlatform, url: String?) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistChip(
+            onClick = onPicture,
+            label = { Text(if (hasPicture) "Change picture" else "Find a picture") },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_chunky_artist), contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
         listOf(MusicPlatform.SPOTIFY to spotifyUrl, MusicPlatform.YOUTUBE_MUSIC to youtubeMusicUrl).forEach { (platform, url) ->
             AssistChip(
                 onClick = { onOpen(platform, url) },

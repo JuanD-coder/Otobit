@@ -248,7 +248,7 @@ private fun SyncedLyrics(
  * KARAOKE fills the active line (and its reading) with the playback progress, PLAIN only highlights it.
  */
 @Composable
-private fun LyricLineItem(
+internal fun LyricLineItem(
     line: LyricLine,
     distance: Int,
     secondary: String?,

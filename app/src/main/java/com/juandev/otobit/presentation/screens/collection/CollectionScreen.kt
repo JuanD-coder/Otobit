@@ -99,6 +99,7 @@ fun CollectionScreen(
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val photoSearch by viewModel.photoSearch.collectAsStateWithLifecycle()
     val discography by viewModel.discography.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
@@ -148,7 +149,7 @@ fun CollectionScreen(
             }
             if (isArtist) {
                 item(key = "links") {
-                    ArtistLinks(profile?.spotifyUrl, profile?.youtubeMusicUrl) { platform, url ->
+                    ArtistLinks(profile?.spotifyUrl, profile?.youtubeMusicUrl, profile?.imagePath != null, { viewModel.searchPhotos() }) { platform, url ->
                         openArtistOnPlatform(context, platform, viewModel.title, url)
                     }
                 }
@@ -182,6 +183,7 @@ fun CollectionScreen(
                 )
             }
         }
+        photoSearch?.let { ArtistPhotoSheet(it, viewModel::searchPhotos, viewModel::usePhoto, viewModel::closePhotoSearch) }
         CompactBar(title = viewModel.title, progress = barProgress, onBack = onBack)
         SongListActions(
             list, songs, onPlay = viewModel::playOnly,
