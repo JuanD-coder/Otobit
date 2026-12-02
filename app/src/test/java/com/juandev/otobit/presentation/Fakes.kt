@@ -6,6 +6,8 @@ import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.domain.model.ReadingMode
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.model.LibraryLayout
+import com.juandev.otobit.domain.model.LibrarySection
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.player.PlaybackState
@@ -79,6 +81,9 @@ class FakeAppSettingsRepository : AppSettingsRepository {
     override suspend fun setLastSeedColor(argb: Int) { lastSeed.value = argb }
     override fun getThemeSettings(): Flow<ThemeSettings> = theme
     override suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings) { theme.value = transform(theme.value) }
+    val layouts = MutableStateFlow(emptyMap<LibrarySection, LibraryLayout>())
+    override fun getLibraryLayout(section: LibrarySection): Flow<LibraryLayout> = layouts.map { it[section] ?: LibraryLayout.default(section) }
+    override suspend fun setLibraryLayout(section: LibrarySection, layout: LibraryLayout) { layouts.value += section to layout }
     val readingMode = MutableStateFlow(ReadingMode.ROMAJI)
     override fun getReadingMode(): Flow<ReadingMode> = readingMode
     override suspend fun setReadingMode(mode: ReadingMode) { readingMode.value = mode }

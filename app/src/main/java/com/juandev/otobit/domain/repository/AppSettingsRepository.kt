@@ -2,6 +2,8 @@ package com.juandev.otobit.domain.repository
 
 import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
+import com.juandev.otobit.domain.model.LibraryLayout
+import com.juandev.otobit.domain.model.LibrarySection
 import com.juandev.otobit.domain.model.ThemeSettings
 import com.juandev.otobit.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +13,10 @@ interface AppSettingsRepository {
     fun getThemeSettings(): Flow<ThemeSettings>
 
     suspend fun updateThemeSettings(transform: (ThemeSettings) -> ThemeSettings)
+
+    fun getLibraryLayout(section: LibrarySection): Flow<LibraryLayout>
+
+    suspend fun setLibraryLayout(section: LibrarySection, layout: LibraryLayout)
 
     fun getReadingMode(): Flow<ReadingMode>
 
