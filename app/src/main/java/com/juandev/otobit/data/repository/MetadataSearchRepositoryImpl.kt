@@ -136,7 +136,10 @@ class MetadataSearchRepositoryImpl @Inject constructor(
 
     /** The same recording found by two stages once, then at most [MAX_RESULTS], best first. */
     private fun finish(ranked: List<MetadataCandidate>) =
-        ranked.distinctBy { listOf(it.source, it.ids.recording, it.ids.release, it.title, it.artist, it.album) }.take(MAX_RESULTS)
+        ranked.distinctBy { listOf(it.source, it.ids.recording, it.ids.release, it.title, it.artist, it.album) }
+            // Nothing in common is noise, unless it is all there is.
+            .let { all -> all.filter { it.score >= NOISE_SCORE }.ifEmpty { all } }
+            .take(MAX_RESULTS)
 
     /** Candidates whose cover really exists (the release group's when the release has none), best match among ties first. */
     private suspend fun withCovers(ranked: List<MetadataCandidate>): List<MetadataCandidate> {
@@ -160,6 +163,7 @@ class MetadataSearchRepositoryImpl @Inject constructor(
         const val YEAR_LOOKUPS = 2
         const val ARTIST_LIMIT = 25
         const val MAX_RESULTS = 30
+        const val NOISE_SCORE = 20.0
         const val CAA_PARALLEL = 4
     }
 }

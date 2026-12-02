@@ -142,10 +142,13 @@ class MusicBrainzClientTest {
     }
 
     @Test
-    fun looseQueryIsAnyTitleWordAndTheArtistPhrase() {
-        assertEquals("""recording:(Yume OR Utsutsu) AND artist:"Arbol"""", MusicBrainzClient.buildLooseQuery("Yume, Utsutsu!", "Arbol"))
-        assertEquals("""recording:(Yume OR Utsutsu)""", MusicBrainzClient.buildLooseQuery("Yume Utsutsu", null))
-        assertEquals("""artist:"Arbol"""", MusicBrainzClient.buildLooseQuery(null, "Arbol"))
+    fun looseQueryIsAnyTitleWordAndEveryArtistWord() {
+        assertEquals("""recording:(yume OR utsutsu) AND artist:(arbol~1)""", MusicBrainzClient.buildLooseQuery("Yume, Utsutsu!", "Arbol"))
+        assertEquals("""recording:(yume OR utsutsu)""", MusicBrainzClient.buildLooseQuery("Yume Utsutsu", null))
+        assertEquals("""artist:(arbol~1)""", MusicBrainzClient.buildLooseQuery(null, "Arbol"))
+        // Short words and other scripts are exact (one letter would change them); AND/OR/NOT in a name are plain words.
+        assertEquals("""recording:(live OR and OR die) AND artist:(the AND pillow~1)""", MusicBrainzClient.buildLooseQuery("Live AND Die", "the pillow"))
+        assertEquals("""artist:(宇多田ヒカル)""", MusicBrainzClient.buildLooseQuery(null, "宇多田ヒカル"))
         assertNull(MusicBrainzClient.buildLooseQuery("!!!", " "))
     }
 
@@ -154,7 +157,7 @@ class MusicBrainzClientTest {
         val f = Fake(mutableListOf(200 to fixture()))
         assertTrue(f.client.searchLoose(null, "Arbol", limit = 25).isNotEmpty())
         val url = f.requests.single().url
-        assertEquals("""artist:"Arbol"""", url.queryParameter("query"))
+        assertEquals("""artist:(arbol~1)""", url.queryParameter("query"))
         assertEquals("25", url.queryParameter("limit"))
         assertTrue(Fake(mutableListOf()).also { it.client.searchLoose("!!!", null) }.requests.isEmpty())
     }

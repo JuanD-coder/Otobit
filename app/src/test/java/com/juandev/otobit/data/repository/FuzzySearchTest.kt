@@ -45,7 +45,7 @@ class FuzzySearchTest {
         assertEquals("Yume Utsutsu", found.first().title)
         assertTrue(found.first().score >= MatchScorer.DEFAULT_THRESHOLD)
         assertEquals(3, web.mbQueries.size) // exact + exact without artist + loose; no further stage once good
-        assertTrue(web.mbQueries.last().startsWith("recording:(Yume OR Utsutsu) AND artist:"))
+        assertTrue(web.mbQueries.last().startsWith("recording:(yume OR utsutsu) AND artist:"))
     }
 
     @Test fun aMessyFileNameIsSplitIntoArtistAndTitle() = runTest {
@@ -53,7 +53,7 @@ class FuzzySearchTest {
         val found = web.repo().search("03 - Arbol - Yume Utsutsu (320kbps)_[Official Video].mp3", "<unknown>", null, null)
         assertEquals("Arbol", found.first().artist)
         assertTrue(found.first().score >= MatchScorer.DEFAULT_THRESHOLD)
-        assertEquals("""recording:(Yume OR Utsutsu) AND artist:"Arbol"""", web.mbQueries.last())
+        assertEquals("""recording:(yume OR utsutsu) AND artist:(arbol~1)""", web.mbQueries.last())
     }
 
     @Test fun whenTheTitleFindsNothingTheArtistsRecordingsComeBackWeakAndSortedWithinTheBound() = runTest {
@@ -62,7 +62,7 @@ class FuzzySearchTest {
         assertTrue(found.isNotEmpty())
         assertTrue(found.all { MatchScorer.isWeak(it) }) // kept and labelled, not dropped
         assertEquals(found.sortedByDescending { it.score }, found)
-        assertEquals("""artist:"Arbol"""", web.mbQueries.last())
+        assertEquals("""artist:(arbol~1)""", web.mbQueries.last())
         assertTrue("requests per search are bounded", web.mbQueries.size <= 5)
     }
 

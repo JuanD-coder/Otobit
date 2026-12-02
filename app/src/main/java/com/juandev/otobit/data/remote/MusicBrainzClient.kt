@@ -22,6 +22,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -58,7 +59,7 @@ class MusicBrainzClient internal constructor(
     }
 
     /**
-     * Forgiving search: [title] words in any order (any one may match, best matches first) and/or the [artist] phrase.
+     * Forgiving search: [title] words (any one may match, best matches first) and/or every [artist] word, give or take a letter.
      * One request, no duration filter. Null title searches the artist's recordings.
      */
     suspend fun searchLoose(title: String?, artist: String?, limit: Int = 10): List<MbRecording> =
@@ -139,10 +140,14 @@ class MusicBrainzClient internal constructor(
 
         /** `recording:(w1 OR w2)` and/or `artist:"A"`; null when there is nothing to search for. */
         fun buildLooseQuery(title: String?, artist: String?): String? {
-            val words = title.orEmpty().split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() }
+            // Lower case, so that a word of the name is never read as an AND / OR / NOT operator.
+            fun words(s: String?) = s.orEmpty().lowercase(Locale.ROOT).split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() }
+            val titleWords = words(title)
+            // "~1": one letter may differ. Not in short words or other scripts, where one letter is another name.
+            val artistWords = words(artist).map { if (it.length >= 4 && it.all { c -> c.code < 0x250 }) "$it~1" else it }
             return listOfNotNull(
-                words.takeIf { it.isNotEmpty() }?.let { "recording:(${it.joinToString(" OR ")})" },
-                artist?.takeIf { it.isNotBlank() }?.let { "artist:" + phrase(it) },
+                titleWords.takeIf { it.isNotEmpty() }?.let { "recording:(${it.joinToString(" OR ")})" },
+                artistWords.takeIf { it.isNotEmpty() }?.let { "artist:(${it.joinToString(" AND ")})" },
             ).joinToString(" AND ").ifEmpty { null }
         }
 
