@@ -32,6 +32,10 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 
 - **S18 (user verbatim 2026-12-01):** "spitifu eso se hace desde la app para que cuaalquier usario pueda pero es opcional, que pieda el perimiso de la capeta para no pedir por cada archivo o que al iniciar y dar erl permisoo donde escanea la musica de una ve de editar ll;os arcvhivo, la busqueda de los metadatos y colocaar deb se rlo mas completo como year, genero, disco, etc.." -> (a) Spotify linking done inside the app, optional, usable by any user; (b) file tag editing permission granted once (folder or at onboarding), not per file; (c) metadata search and apply must be complete: year, genre, disc, etc.
 
+- **S19 (user verbatim 2026-12-02):** "Hagamos las mejoreas que saliieron de las reviciones P17 a P24" -> implement P17-P24 as listed in `## Pending` (branch `feat/review-follow-ups`). The limitations P7-P16 are only to be thought through ("mientras peiensa como solucionamos de la mejor manera y mas optima con las herramiientas que tenemos esas limitaciones"): proposal only, no code.
+
+- **S20 (user verbatim 2026-12-02):** "agrega tambbien la opcion de eliimiinar canciones y selecion multiple" -> delete songs from the device and multi-selection of songs. Assumptions: "eliminar" deletes the file permanently after the app's own confirmation (plus Android's dialog when it asks); selection starts with a long press on a song row and offers play, add to playlist and delete (and remove from playlist inside a playlist).
+
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
@@ -81,6 +85,12 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | F3-T8 | S18c | delegated (parallel with F3-T7) | done | MusicBrainzClient.release (1 req/s), DeezerClient track/album detail; enrichedWith: disc/track from the medium holding the recording, album artist, year = earliest of release/first-release/search, genre = release > group > recording tag > artist; label/release type/totals display-only (no schema change); enrich() cached per session; editor shows 'Getting full details…', failure note, Apply all waits for details. EnrichmentTest + EnrichRepositoryTest + MetadataEditorTest (RED: unresolved). Emulator: 恋人と雨雲 -> 2011, track 8, disc 1, bossa nova; Yume Utsutsu -> 2008, track 5, Pop |
 | F3-T7 | S2, S18b | delegated (parallel with F3-T8) | done | io.github.kyant0:taglib 1.0.6 (Apache-2.0 wrapper, TagLib LGPL-2.1/MPL-1.1, +~4 MB native), TaglibTagWriter via fd with cache backup/restore, rescan; FILES optional permission row (MANAGE_MEDIA on 31+, ON_DEMAND batch request on 30) in onboarding + Settings; try-write then one createWriteRequest for refused files; editor 'Save to file' + Settings 'Write to files' batch sheet. Tests FileEditAccess/TagWrite/MergeTags/TagWriteViewModel. Emulator: aka.mp3 title written and restored. Finding: with MANAGE_MEDIA on, Android 16 emulator still showed ONE dialog for the first batch (shell-pushed files?) -> check on a real device. Risk items 2 + 5 -> verifier + review |
 | F3-T6 | S2, S18a | delegated | done | Settings 'Spotify (optional)': Connect sheet (3-step how-to, Premium note, Client ID/secret with show/hide), Test & save only on a valid token, Disconnect; SecretCipher/KeystoreCipher AES-256-GCM non-exportable key, ciphertext in a separate DataStore file excluded from backup and device transfer, token in memory (30 s early refresh, 401 refresh once, 429 Retry-After once); Spotify candidates merged with MusicBrainz (MB first on ties), Deezer only below threshold; artist image/link from Spotify first when connected; not connected = zero Spotify requests. Tests 26 JVM (RED by mutation 3/27) + KeystoreCipherTest 5/5 instrumented; emulator: fake credentials -> Invalid credentials, nothing stored. Risk item 2 -> verifier + review pending |
+| R1-T1 | S19 (P17, P18, P19) | inline | done | cb002b4 |
+| R1-T2 | S19 (P20) | inline | done | 88b3a65 |
+| R1-T3 | S19 (P22) | inline | done | 6d2a49f |
+| R1-T4 | S19 (P23, P24) | inline | done | d4edaec |
+| R1-T5 | S19 (P21) | inline | review pending | 6b3c25f + e5aa940; verifier: no blockers, risks 1/3/4 fixed; risk item 1 -> own commit, verifier + review |
+| R1-T6 | S20 | inline | done, review pending | 759bab7; risk item 1 (deletes files): own commit, verifier + review. JVM 391, emulator 42, 3 mutations caught; emulator: deny keeps files, allow deletes files + list + queue (also the playing song), Songs/playlist/search selection, add to playlist, remove from playlist |
 
 ## Pending
 
@@ -106,18 +116,12 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P15. Seek thumb may snap back for up to 500 ms after release. [D1-T1]
 - P16. Debug APK ~73 MB (TagLib +~4 MB native); no ABI splits, minify off. [F3-T7]
 
-### Follow-ups from reviews (advisory, not blocking)
-- P17. One overridden song renames its whole album in the album list. [R3-003, L47]
-- P18. Artist/album detail filter the whole library in memory; two overlay subscriptions can emit a mixed state briefly. [R4-001, R3-004, L47]
-- P19. Repository read paths with overlays have no tests. [R3-005, L47]
-- P20. Playlists: stale order while dragging, reorder of a partial list keeps old positions, duplicate seed key in the cover sheet, no size cap on copied cover images. [L31]
-- P21. A process death in the middle of a tag write leaves the backup in cache; it is moved to files/tag-recovery on the next write, with no automatic restore. [F3-T7 fixes, 6aaf54d]
-- P22. Android 11: a very large batch write request could exceed the Binder size limit. [F3-T7 verifier]
-- P23. Ranking: the selected month is lost on process death; the Home section only refreshes the month when its ViewModel is created. [D2-T8]
-- P24. No automated test for the PlayRecorder state machine or CollectionViewModel route parsing. [F1, D1-T6]
+### Done since
+- P17-P24 (review follow-ups): done in R1-T1..R1-T5. P25: closed, the reference app is a fork of Metrolist (L55).
 
-### Questions for the user
-- P25. The reference app "yu fok" was not identified; share its exact name or a screenshot. [L32]
+### From R1-T6 (delete songs)
+- P26. A deleted song's playlist rows and play history stay in the database, hidden (every read joins with `songs`).
+- P27. The player's own menu has no "Delete from device" (it is in every song list).
 
 ## Log
 
@@ -176,3 +180,7 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L51:** Spotify review advisories fixed: connect() returns STORE_FAILED on any Keystore/DataStore failure with nothing stored ("Couldn't store the credentials securely"); any decrypt failure = not connected (CancellationException rethrown); status Flow NOT_CONNECTED / CONNECTED / NEEDS_RECONNECT ("Reconnect needed" in Settings, markInvalid on rejected token); Spotify search runs concurrently with MusicBrainz, decrypts once, interactive 429 returns no Spotify results without waiting; images only from https *.scdn.co. RED compile-level; behavioral check by mutation (decrypt catch narrowed -> 1 failure). Unit 347/347.
 - **L52 (user, verbatim):** "haz push y marge a main d elo falta y cierra las ramas" -> main fast-forwarded 092007f..f9206bb (61 commits, F0-F3 + D1-D2, linear) and pushed; local branches feat/f0-foundations, feat/f1-player, feat/f2-lyrics, feat/d1-redesign, feat/f3-metadata deleted (merged; none had been pushed).
 - **L53 (user, verbatim):** "sí, júntalo en Pending y súbelo a main ademas haz la lista de lo pendiente" -> open items consolidated in `## Pending` (P1-P25), placed before `## Log` so the growing log stays last.
+- **L54 (2026-12-02, user, verbatim):** "Hagamos las mejoreas que saliieron de las reviciones P17 a P24 y mientras peiensa como solucionamos de la mejor manera y mas optima con las herramiientas que tenemos esas limitaciones, a ucal app de referecia me dices  que ddas contexrto o mensaje" -> S19, tasks R1-T1..R1-T5. P25 context: the phrase comes from L32 ("estudies metro list yu fok o app parecidas").
+- **L55 (2026-12-02, user, verbatim):** "me reefeiar fork del proyecto de metro list o por el estilo, agrega tambbien la opcion de eliimiinar canciones y selecion multiple" -> P25 closed: "yu fok" = a fork of Metrolist. New S20 / R1-T6.
+- **L56 (2026-12-02):** An unpinned connectedDebugAndroidTest also ran on the user's phone (LLY-LX3, plugged in mid-session) and uninstalled Otobit there; reported to the user. Device runs are now pinned with ANDROID_SERIAL=emulator-5554.
+- **L57 (2026-12-02):** Independent verifier on 759bab7: no blockers, S20 met. Accepted residual risks: a delete tapped while another request is open is ignored without a message; an answer that arrives after process death only refreshes the library and the remaining parts are not asked again.
