@@ -270,7 +270,7 @@ fun durationDelta(fileMs: Long?, candidateMs: Long?): String? {
     return "±${abs(fileMs - candidateMs) / 1000} s"
 }
 
-fun sourceLabel(source: String) = when (source) { "musicbrainz" -> "MusicBrainz"; else -> source.replaceFirstChar(Char::uppercase) }
+fun sourceLabel(source: String) = when (source) { "musicbrainz" -> "MusicBrainz"; "itunes" -> "iTunes"; else -> source.replaceFirstChar(Char::uppercase) }
 
 @Composable
 private fun Chip(text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {

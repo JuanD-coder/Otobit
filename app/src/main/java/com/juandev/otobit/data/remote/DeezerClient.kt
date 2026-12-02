@@ -40,8 +40,8 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
     }
 
     suspend fun searchTracks(title: String, artist: String?): List<DzTrack> {
-        fun phrase(s: String) = "\"" + s.replace("\"", " ") + "\""
-        val q = listOfNotNull(artist?.takeIf { it.isNotBlank() }?.let { "artist:${phrase(it)}" }, "track:${phrase(title)}").joinToString(" ")
+        // Plain words: Deezer's artist:"" track:"" filters stopped matching even exact names (2026-12). The scorer sorts out the noise.
+        val q = listOfNotNull(artist?.takeIf { it.isNotBlank() }, title).joinToString(" ")
         val url = BASE.toHttpUrl().newBuilder().addPathSegment("search")
             .addQueryParameter("q", q).addQueryParameter("limit", "10").build()
         return decode(get(url.toString()), DzTrackPage.serializer()).data.map {

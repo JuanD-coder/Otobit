@@ -35,7 +35,7 @@ class FuzzySearchTest {
             Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(code).message("x")
                 .body(body.toResponseBody("application/json".toMediaType())).build()
         }.build()
-        fun repo() = MetadataSearchRepositoryImpl(MusicBrainzClient(http, { 0L }, {}), DeezerClient(http), CoverArtChecker(http), fakeSpotifyClient(http))
+        fun repo() = MetadataSearchRepositoryImpl(MusicBrainzClient(http, { 0L }, {}), DeezerClient(http), CoverArtChecker(http), fakeSpotifyClient(http), com.juandev.otobit.data.remote.ITunesClient(http))
     }
 
     @Test fun anExactMissFallsBackToTheLooseTitleStageAndStopsWhenGoodResultsExist() = runTest {

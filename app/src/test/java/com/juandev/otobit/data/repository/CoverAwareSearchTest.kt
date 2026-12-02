@@ -16,7 +16,7 @@ class CoverAwareSearchTest {
     private fun repo(vararg caa: Pair<String, Int>): MetadataSearchRepositoryImpl {
         val answers = mapOf("musicbrainz.org" to (200 to resource("musicbrainz_recordings.json"))) + caa.associate { it.first to (it.second to "") }
         val web = FakeWeb(answers)
-        return MetadataSearchRepositoryImpl(MusicBrainzClient(web.http, { 0L }, {}), DeezerClient(web.http), CoverArtChecker(web.http), com.juandev.otobit.presentation.fakeSpotifyClient(web.http))
+        return MetadataSearchRepositoryImpl(MusicBrainzClient(web.http, { 0L }, {}), DeezerClient(web.http), CoverArtChecker(web.http), com.juandev.otobit.presentation.fakeSpotifyClient(web.http), com.juandev.otobit.data.remote.ITunesClient(web.http))
     }
 
     @Test fun releasesWithoutArtGetTheGroupCover_orNoCover_andTheListKeepsTheCoverPreference() = runTest {

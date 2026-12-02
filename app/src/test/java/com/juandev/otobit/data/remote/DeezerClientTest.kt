@@ -59,11 +59,11 @@ class DeezerClientTest {
         assertEquals("https://cdn-images.dzcdn.net/b.jpg", DeezerClient(client("search/artist" to body).http).findArtist("X")!!.imageUrl)
     }
 
-    @Test fun searchesTracksByArtistAndTrackPhrases() = runTest {
+    @Test fun searchesTracksWithPlainWords_becauseTheFiltersFindNothing() = runTest {
         val web = client("/search?" to resource("deezer_track_search.json"))
         val tracks = DeezerClient(web.http).searchTracks("Yume Utsutsu", "Lamp")
         val q = web.requests.single().url.queryParameter("q")
-        assertEquals("""artist:"Lamp" track:"Yume Utsutsu"""", q)
+        assertEquals("Lamp Yume Utsutsu", q)
         assertEquals("Yume Utsutsu", tracks.first().title)
         assertEquals("Lamp", tracks.first().artist)
         assertEquals(315L, tracks.first().durationSec)
