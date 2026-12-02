@@ -142,6 +142,7 @@ class MetadataEditorViewModel @Inject constructor(
             track = song.trackNumber?.toString().orEmpty(),
             disc = overlay?.discNumber?.toString().orEmpty(),
             genre = song.genre.orEmpty(),
+            language = overlay?.language.orEmpty(),
         )
         _state.update {
             it.copy(song = song, form = EditorForm.of(values, overlay), cover = coverOverride ?: baseCover, query = values.title)

@@ -5,6 +5,7 @@ import com.juandev.otobit.core.metadata.MbMediumTrack
 import com.juandev.otobit.core.metadata.MbRecording
 import com.juandev.otobit.core.metadata.MbRelease
 import com.juandev.otobit.core.metadata.MbReleaseDetail
+import com.juandev.otobit.domain.model.artistKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -64,6 +65,19 @@ class MusicBrainzClient internal constructor(
      */
     suspend fun searchLoose(title: String?, artist: String?, limit: Int = 10): List<MbRecording> =
         buildLooseQuery(title, artist)?.let { search(it, limit) }.orEmpty()
+
+    /** The id of the artist of [country] called [name] (its name or an alias, after normalization). */
+    suspend fun findArtist(name: String, country: String): String? {
+        val url = BASE.toHttpUrl().newBuilder().addPathSegment("artist")
+            .addQueryParameter("query", "artist:${phrase(name)} AND country:$country")
+            .addQueryParameter("fmt", "json").addQueryParameter("limit", "10").build()
+        return try {
+            val found = json.decodeFromString(MbArtistPage.serializer(), fetch(url.toString())).artists
+            (found.firstOrNull { artistKey(it.name) == artistKey(name) } ?: found.firstOrNull { a -> a.aliases.any { artistKey(it.name) == artistKey(name) } })?.id
+        } catch (e: SerializationException) {
+            throw IOException("Unexpected MusicBrainz response", e)
+        }
+    }
 
     /** One recording by its MusicBrainz id, with its releases, artist credit, ISRCs and tags (one request). */
     suspend fun recording(id: String): MbRecording {
@@ -162,6 +176,12 @@ class MusicBrainzClient internal constructor(
 @Serializable
 private data class MbSearchResponse(val recordings: List<MbRecordingDto> = emptyList())
 
+@Serializable private data class MbArtistPage(val artists: List<MbArtistHit> = emptyList())
+
+@Serializable private data class MbArtistHit(val id: String, val name: String = "", val aliases: List<MbAliasDto> = emptyList())
+
+@Serializable private data class MbAliasDto(val name: String = "")
+
 @Serializable
 private data class MbRecordingDto(
     val id: String,
@@ -245,6 +265,7 @@ private data class MbReleaseDetailDto(
     @SerialName("label-info") val labelInfo: List<MbLabelInfoDto> = emptyList(),
     @SerialName("release-group") val releaseGroup: MbDetailGroupDto? = null,
     val media: List<MbDetailMediumDto> = emptyList(),
+    @SerialName("text-representation") val text: MbTextDto? = null,
 ) {
     fun toModel() = MbReleaseDetail(
         id = id,
@@ -255,6 +276,7 @@ private data class MbReleaseDetailDto(
         groupFirstReleaseDate = releaseGroup?.firstReleaseDate?.takeIf { it.isNotBlank() },
         genres = genres.sortedByDescending { it.count }.map { it.name },
         groupGenres = releaseGroup?.genres.orEmpty().sortedByDescending { it.count }.map { it.name },
+        language = text?.language,
         artistGenres = artistCredit.firstOrNull()?.artist?.genres.orEmpty().sortedByDescending { it.count }.map { it.name },
         media = media.mapIndexed { i, m ->
             MbMedium(m.position ?: (i + 1), m.trackCount ?: m.tracks.size, m.tracks.mapIndexed { j, t -> MbMediumTrack(t.position ?: (j + 1), t.recording?.id) })
@@ -263,6 +285,8 @@ private data class MbReleaseDetailDto(
 }
 
 @Serializable private data class MbLabelInfoDto(val label: MbLabelDto? = null)
+
+@Serializable private data class MbTextDto(val language: String? = null)
 
 @Serializable private data class MbLabelDto(val name: String? = null)
 

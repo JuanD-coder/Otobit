@@ -14,6 +14,7 @@ import com.juandev.otobit.core.metadata.toCandidates
 import com.juandev.otobit.core.metadata.preferAvailableCovers
 import com.juandev.otobit.data.remote.CoverArtChecker
 import com.juandev.otobit.data.remote.DeezerClient
+import com.juandev.otobit.data.remote.ITunesClient
 import com.juandev.otobit.data.remote.MusicBrainzClient
 import com.juandev.otobit.data.remote.SpotifyClient
 import com.juandev.otobit.domain.repository.MetadataSearchRepository
@@ -28,13 +29,14 @@ import javax.inject.Inject
 
 /**
  * MusicBrainz first, plus Spotify when the user connected their own app (not connected: no Spotify request at all).
- * Deezer is asked only when nothing from those clears the match threshold.
+ * Deezer and iTunes are asked only when nothing from those clears the match threshold.
  */
 class MetadataSearchRepositoryImpl @Inject constructor(
     private val musicBrainz: MusicBrainzClient,
     private val deezer: DeezerClient,
     private val coverArt: CoverArtChecker,
     private val spotify: SpotifyClient,
+    private val itunes: ITunesClient,
 ) : MetadataSearchRepository {
 
     private val enrichedCache = ConcurrentHashMap<String, MetadataCandidate>()
@@ -102,22 +104,31 @@ class MetadataSearchRepositoryImpl @Inject constructor(
             if (!needsFallback(primary)) break
             try {
                 val found = musicBrainz.searchLoose(stageTitle?.let(::searchTitle), stageArtist, if (stageTitle == null) ARTIST_LIMIT else 10)
-                primary = mergeFallback(primary, MatchScorer.rank(queries, found.flatMap { it.toCandidates() }))
+                val ranked = MatchScorer.rank(queries, found.flatMap { it.toCandidates() })
+                // The artist's recordings were not searched by title: one in another script is a guess by its length.
+                val safe = if (stageTitle != null) ranked else ranked.map { c ->
+                    if (MatchScorer.titleUnknown(queries, c)) c.copy(score = c.score.coerceAtMost(MatchScorer.DEFAULT_THRESHOLD - 1)) else c
+                }
+                primary = mergeFallback(primary, safe)
             } catch (e: IOException) {
                 failure = e
                 break
             }
         }
         if (!needsFallback(primary)) return withCovers(finish(primary))
-        val fallback = try {
-            val cleaned = searchTitle(query.title)
-            deezerCandidates(cleaned, query.artist, queries)
-                .ifEmpty { if (query.artist != null) deezerCandidates(cleaned, null, queries) else emptyList() }
-                .also { answered = true }
-        } catch (e: IOException) {
-            failure = failure ?: e
-            emptyList()
+        val cleaned = searchTitle(query.title)
+        val (dz, apple) = coroutineScope {
+            val store = async { attempt { itunes.searchTracks(cleaned, query.artist) } }
+            val dz = attempt {
+                deezerCandidates(cleaned, query.artist, queries)
+                    .ifEmpty { if (query.artist != null) deezerCandidates(cleaned, null, queries) else emptyList() }
+            }
+            dz to store.await()
         }
+        for (r in listOf(dz, apple)) r.onSuccess { answered = true }.onFailure { e -> failure = failure ?: e as IOException }
+        val fromITunes = MatchScorer.rank(queries, apple.getOrDefault(emptyList()).map { c -> c.keepingArtist(query.artist) })
+        val fallback = mergeFallback(dz.getOrDefault(emptyList()), fromITunes)
+        if (!mbFailed) primary = mergeFallback(inOriginalScript(query, queries, fromITunes), primary)
         // Every source unreachable is an error; a failing source next to a working one is not.
         if (!answered) failure?.let { throw it }
         return withCovers(finish(mergeFallback(primary, fallback)))
@@ -125,6 +136,21 @@ class MetadataSearchRepositoryImpl @Inject constructor(
 
     override suspend fun recordingCandidates(recordingId: String): List<MetadataCandidate> =
         withCovers(musicBrainz.recording(recordingId).toCandidates())
+
+    private suspend fun <T> attempt(block: suspend () -> T): Result<T> = try { Result.success(block()) } catch (e: IOException) { Result.failure(e) }
+
+    /** The user's own spelling of the artist stays: the Japanese one would split the artist in two. */
+    private fun MetadataCandidate.keepingArtist(artist: String?) =
+        if (artist != null && altArtist != null && MatchScorer.normalize(altArtist) == MatchScorer.normalize(artist)) copy(artist = altArtist) else this
+
+    /** MusicBrainz knows most Japanese songs only by their Japanese title: asked again with the one iTunes found. */
+    private suspend fun inOriginalScript(query: MetadataQuery, queries: List<MetadataQuery>, found: List<MetadataCandidate>): List<MetadataCandidate> {
+        val best = found.firstOrNull { it.score >= MatchScorer.DEFAULT_THRESHOLD && it.altTitle != null } ?: return emptyList()
+        if (MatchScorer.normalize(best.title) == MatchScorer.normalize(query.title)) return emptyList()
+        val native = query.copy(title = best.title)
+        val recordings = attempt { musicBrainz.searchRecordings(native.title, native.artist, native.durationMs) }.getOrDefault(emptyList())
+        return MatchScorer.rank(queries + native, recordings.flatMap { it.toCandidates() })
+    }
 
     /** Requests after the exact one, as (title, artist): title words with the artist, title alone, then the artist alone. */
     private fun looseStages(query: MetadataQuery, split: MetadataQuery?): List<Pair<String?, String?>> = buildList {

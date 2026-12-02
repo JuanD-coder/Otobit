@@ -32,6 +32,7 @@ data class SongMetadataEntity(
     /** Comma-separated [MetadataField] names edited by hand. */
     val lockedFields: String,
     val updatedAt: Long,
+    val language: String? = null,
 )
 
 @Dao
@@ -57,12 +58,12 @@ interface SongMetadataDao {
 
 fun MetadataOverlay.toEntity() = SongMetadataEntity(
     songId, title, artist, album, albumArtist, year, trackNumber, discNumber, genre, coverPath,
-    mbRecordingId, mbReleaseId, mbArtistId, source, lockedFields.joinToString(",") { it.name }, updatedAt,
+    mbRecordingId, mbReleaseId, mbArtistId, source, lockedFields.joinToString(",") { it.name }, updatedAt, language,
 )
 
 fun SongMetadataEntity.toOverlay() = MetadataOverlay(
     songId, title, artist, album, albumArtist, year, trackNumber, discNumber, genre, coverPath,
     mbRecordingId, mbReleaseId, mbArtistId, source,
     lockedFields.split(',').mapNotNull { name -> MetadataField.entries.find { it.name == name } }.toSet(),
-    updatedAt,
+    updatedAt, language,
 )

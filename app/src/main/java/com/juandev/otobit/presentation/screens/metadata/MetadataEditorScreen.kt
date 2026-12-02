@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +71,10 @@ import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
 import com.juandev.otobit.presentation.ui.components.OtobitDialog
+import androidx.compose.ui.semantics.Role
+import com.juandev.otobit.core.metadata.SONG_LANGUAGES
+import com.juandev.otobit.core.metadata.languageName
+import com.juandev.otobit.core.metadata.languageOf
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
 import com.juandev.otobit.presentation.ui.components.OtobitMessageHost
@@ -154,6 +159,13 @@ fun MetadataEditorScreen(
                         field(MetadataField.DISC, "Disc", Modifier.weight(1f), numeric = true)
                     }
                     field(MetadataField.GENRE, "Genre", Modifier.appearStaggered(5, "ed-genre"))
+                    LanguageField(
+                        code = form.current.language,
+                        detected = languageOf(form.current.title, form.current.artist, form.current.album),
+                        source = form.source(MetadataField.LANGUAGE), locked = MetadataField.LANGUAGE in form.locked,
+                        onPick = { viewModel.edit(MetadataField.LANGUAGE, it) }, onToggleLock = { viewModel.toggleLock(MetadataField.LANGUAGE) },
+                        modifier = Modifier.appearStaggered(6, "ed-language"),
+                    )
                 }
                 OutlinedButton(onClick = saveToFile, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     Icon(painterResource(R.drawable.ic_chunky_edit), contentDescription = null)
@@ -285,22 +297,7 @@ private fun EditorField(
     val container by animateColorAsState(if (focused) colors.surfaceContainerHigh else colors.surfaceContainerHighest, if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(160), label = "fieldContainer")
     val borderWidth by animateDpAsState(if (focused) 2.dp else 0.dp, label = "fieldBorderWidth")
     Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = if (focused) colors.primary else colors.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            if (!numeric) SourceTag(source)
-            Box(
-                Modifier.size(32.dp).clip(CircleShape).bounceClickable(onToggleLock),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(if (locked) R.drawable.ic_chunky_lock else R.drawable.ic_chunky_lock_open),
-                    contentDescription = if (locked) "$label is locked, tap to unlock" else "Lock $label",
-                    tint = if (locked) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.55f),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
+        FieldLabel(label, source.takeIf { !numeric }, locked, onToggleLock, if (focused) colors.primary else colors.onSurfaceVariant)
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(container).border(borderWidth, border, RoundedCornerShape(18.dp)).padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -321,6 +318,60 @@ private fun EditorField(
             }
         }
         if (romaji && value.isNotBlank()) RomajiLine(value, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
+    }
+}
+
+/** The field's name, where its value comes from and its lock. */
+@Composable
+private fun FieldLabel(label: String, source: FieldSource?, locked: Boolean, onToggleLock: () -> Unit, color: androidx.compose.ui.graphics.Color) {
+    val colors = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = color)
+        Spacer(Modifier.weight(1f))
+        source?.let { SourceTag(it) }
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).bounceClickable(onToggleLock),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(if (locked) R.drawable.ic_chunky_lock else R.drawable.ic_chunky_lock_open),
+                contentDescription = if (locked) "$label is locked, tap to unlock" else "Lock $label",
+                tint = if (locked) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** What the language field shows: the chosen one, else the one the titles give away. */
+fun languageLabel(code: String, detected: String?): String = when {
+    code.isNotBlank() -> languageName(code)
+    detected != null -> "${languageName(detected)} (detected)"
+    else -> "Not set"
+}
+
+@Composable
+private fun LanguageField(
+    code: String, detected: String?, source: FieldSource, locked: Boolean, onPick: (String) -> Unit, onToggleLock: () -> Unit, modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Column(modifier) {
+        FieldLabel("Language", source.takeIf { code.isNotBlank() }, locked, onToggleLock, colors.onSurfaceVariant)
+        Box {
+            Text(
+                languageLabel(code, detected), style = MaterialTheme.typography.bodyLarge, color = if (code.isBlank()) colors.onSurfaceVariant else colors.onSurface,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceContainerHighest)
+                    .clickable(onClickLabel = "Choose the language", role = Role.DropdownList) { open = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+            OtobitMenu(expanded = open, onDismissRequest = { open = false }) {
+                SONG_LANGUAGES.forEach { l -> OtobitMenuItem(languageName(l), { open = false; onPick(l) }) }
+            }
+        }
+        Text(
+            "Helps to find the right artist and photo", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 6.dp, top = 2.dp),
+        )
     }
 }
 

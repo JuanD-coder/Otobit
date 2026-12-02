@@ -1,11 +1,20 @@
 package com.juandev.otobit.data.repository
 
 import android.content.Context
+import com.juandev.otobit.core.lyrics.containsKana
+import com.juandev.otobit.core.metadata.containsHan
+import com.juandev.otobit.core.metadata.countryOf
+import com.juandev.otobit.core.metadata.languageOf
+import com.juandev.otobit.core.metadata.queryFrom
+import com.juandev.otobit.core.metadata.searchTitle
 import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.db.ArtistProfileDao
 import com.juandev.otobit.data.local.db.ArtistProfileEntity
+import com.juandev.otobit.data.local.db.SongDao
+import com.juandev.otobit.data.local.db.SongEntity
 import com.juandev.otobit.data.local.db.SongMetadataDao
 import com.juandev.otobit.data.remote.DeezerClient
+import com.juandev.otobit.data.remote.MusicBrainzClient
 import com.juandev.otobit.data.remote.SpotifyClient
 import com.juandev.otobit.data.remote.WikidataClient
 import com.juandev.otobit.data.remote.WikipediaClient
@@ -51,6 +60,9 @@ class ArtistProfileRepositoryImpl internal constructor(
     private val dir: File,
     private val languages: () -> List<String>,
     private val now: () -> Long,
+    private val musicBrainz: MusicBrainzClient = MusicBrainzClient(http),
+    /** The stored songs shown under an artist. */
+    private val songsOf: suspend (String) -> List<SongEntity> = { emptyList() },
 ) : ArtistProfileRepository {
 
     @Inject
@@ -62,10 +74,13 @@ class ArtistProfileRepositoryImpl internal constructor(
         wikidata: WikidataClient,
         wikipedia: WikipediaClient,
         http: OkHttpClient,
+        musicBrainz: MusicBrainzClient,
+        songs: SongDao,
         @ApplicationContext context: Context,
     ) : this(
         dao, overlays, deezer, spotify, wikidata, wikipedia, http, File(context.filesDir, "artists"),
         { listOf(Locale.getDefault().language, "en").distinct() }, System::currentTimeMillis,
+        musicBrainz, { songs.observeByArtist(it).first() },
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -81,7 +96,13 @@ class ArtistProfileRepositoryImpl internal constructor(
         val key = artistKey(artistName)
         gate.withLock {
             val old = dao.observe(key).first()
-            if (!profileNeedsRefresh(old?.updatedAt, now())) return
+            val songs = songsOf(artistName)
+            val edits = overlays.observeAll().first().associateBy { it.songId }
+            val mine = edits.values.filter { o -> o.artist?.let(::artistKey) == key || songs.any { it.id == o.songId } }
+            // A language or an identity chosen since then may name another artist; a failed lookup still waits its day.
+            val news = old != null && now() - old.updatedAt < PROFILE_STALE_AFTER_MS - RETRY_AFTER_MS &&
+                mine.any { (it.language != null || it.mbArtistId != null) && it.updatedAt > old.updatedAt }
+            if (!news && !profileNeedsRefresh(old?.updatedAt, now())) return
             var failed = false
             suspend fun <T> attempt(block: suspend () -> T): T? = try {
                 block()
@@ -90,15 +111,31 @@ class ArtistProfileRepositoryImpl internal constructor(
                 null
             }
 
+            // Romaji titles first: Deezer knows Japanese songs by them.
+            val titles = songs.flatMap { listOfNotNull(edits[it.id]?.title, it.title) }.distinct().sortedBy { containsKana(it) || containsHan(it) }
+                .map { searchTitle(queryFrom(it, artistName).title) }
+            val language = mostCommon(songs.map { s -> edits[s.id].let { o -> o?.language ?: languageOf(o?.title, s.title, o?.album, s.album) } })
+            val named = attempt { deezer.findArtist(artistName, titles) }
+            // Without a song that says who it is, the language does: the artist of that country.
+            // A stored id may come from another language, so it only counts while there is none.
+            val mbId = mostCommon(mine.map { it.mbArtistId })
+                ?: countryOf(language)?.takeIf { named?.proven != true }?.let { c -> attempt { musicBrainz.findArtist(artistName, c) } }
+                ?: old?.mbArtistId?.takeIf { language == null }
+            val wd = attempt { wikidata.find(mbId, named?.id, artistName, language) }
+            val known = wd?.takeIf { it.exact }
+            val dz = known?.deezerId?.takeIf { named?.proven != true && it != named?.id && it != 0L }?.let { id -> attempt { deezer.artist(id).copy(proven = true) } } ?: named
             // Only when the user connected Spotify; otherwise no Spotify request is made.
-            val sp = spotify.credentials()?.let { c -> attempt { spotify.findArtist(artistName, c) } }
-            val dz = attempt { deezer.findArtist(artistName) }
-            val mbId = old?.mbArtistId ?: overlays.observeAll().first().firstOrNull {
-                it.mbArtistId != null && it.artist?.let(::artistKey) == key
-            }?.mbArtistId
-            val wd = attempt { wikidata.find(mbId, dz?.id, artistName) }
-            val imageUrl = sp?.imageUrl ?: dz?.imageUrl ?: wd?.imageUrl
+            val sp = spotify.credentials()?.let { c ->
+                val byName = attempt { spotify.findArtist(artistName, c) }
+                known?.spotifyId?.takeIf { it != byName?.id }?.let { id -> attempt { spotify.artist(id) } } ?: byName
+            }
+            val sameAsWikidata = sp != null && sp.id == known?.spotifyId
+            val imageUrl = sp?.imageUrl?.takeIf { sameAsWikidata } ?: dz?.imageUrl?.takeIf { dz.proven } ?: sp?.imageUrl ?: dz?.imageUrl ?: wd?.imageUrl
             val image = imageUrl?.let { url -> attempt { downloadImage(key, url) } }
+            // It was somebody else: nothing of theirs stays, once everything else is here (a failure tries again tomorrow).
+            val other = old?.wikidataId != null && known != null && old.wikidataId != known.id
+            val kept = old?.takeIf { !other || failed }
+            if (old != null && other && !failed) forget(key, old)
             val about = wd?.let { w ->
                 languages().firstNotNullOfOrNull { lang ->
                     w.sitelinks["${lang}wiki"]?.let { title -> attempt { wikipedia.intro(lang, title) } }
@@ -110,15 +147,22 @@ class ArtistProfileRepositoryImpl internal constructor(
             dao.upsert(
                 ArtistProfileEntity(
                     artistKey = key,
-                    imagePath = image ?: old?.imagePath,
-                    spotifyUrl = sp?.url ?: wd?.spotifyUrl ?: old?.spotifyUrl,
-                    youtubeMusicUrl = wd?.youtubeMusicUrl ?: old?.youtubeMusicUrl,
+                    imagePath = image ?: kept?.imagePath,
+                    spotifyUrl = sp?.url ?: wd?.spotifyUrl ?: kept?.spotifyUrl,
+                    youtubeMusicUrl = wd?.youtubeMusicUrl ?: kept?.youtubeMusicUrl,
                     mbArtistId = mbId,
-                    wikidataId = wd?.id ?: old?.wikidataId,
+                    wikidataId = if (other && failed) old?.wikidataId else wd?.id ?: old?.wikidataId,
                     updatedAt = stamp,
                 )
             )
         }
+    }
+
+    private fun <T : Any> mostCommon(values: List<T?>): T? = values.filterNotNull().groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+
+    private suspend fun forget(key: String, old: ArtistProfileEntity) = withContext(Dispatchers.IO) {
+        aboutFile(key).delete()
+        old.imagePath?.let { File(it).delete() }
     }
 
     private suspend fun downloadImage(key: String, url: String): String = withContext(Dispatchers.IO) {

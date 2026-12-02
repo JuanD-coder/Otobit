@@ -135,6 +135,27 @@ class MigrationAndGroupsTest {
     }
 
     @Test
+    fun migrate7To8_keepsEdits_addsTheLanguage_andLooksArtistsUpAgain() {
+        helper.createDatabase(DB, 7).apply {
+            execSQL("INSERT INTO song_metadata_overlay (songId, title, artist, source, lockedFields, updatedAt) VALUES (1, 'T', 'aiko', 'manual', 'TITLE,ARTIST', 5)")
+            execSQL("INSERT INTO artist_profile (artistKey, imagePath, spotifyUrl, updatedAt) VALUES ('aiko', '/old.jpg', 'u', 99)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 8, true)
+
+        db.query("SELECT title, artist, lockedFields, updatedAt, language FROM song_metadata_overlay WHERE songId = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(listOf("T", "aiko", "TITLE,ARTIST", "5"), (0..3).map { c.getString(it) })
+            assertEquals(true, c.isNull(4))
+        }
+        db.query("SELECT imagePath, spotifyUrl, updatedAt FROM artist_profile WHERE artistKey = 'aiko'").use { c ->
+            c.moveToFirst()
+            assertEquals("/old.jpg", c.getString(0)); assertEquals("u", c.getString(1)); assertEquals(0L, c.getLong(2))
+        }
+    }
+
+    @Test
     fun artistAndAlbumQueries_groupAndFilterTheLibrary() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), OtobitDatabase::class.java).build()
         val dao = db.songDao()

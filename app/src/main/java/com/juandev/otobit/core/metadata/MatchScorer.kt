@@ -80,6 +80,14 @@ object MatchScorer {
         return if (diff <= 3_000) 1.0 else if (diff <= 10_000) 0.5 else 0.0
     }
 
+    /** The best similarity of [x] with any spelling; null when none is in a comparable script. */
+    private fun best(x: String, vararg spellings: String?): Double? = spellings.mapNotNull { s -> s?.let { similarity(x, it) } }.maxOrNull()
+
+    private fun titleSimilarity(query: MetadataQuery, c: MetadataCandidate) = best(query.title, c.title, c.altTitle)
+
+    /** The titles are in different scripts, so nothing says whether they are the same song. */
+    fun titleUnknown(queries: List<MetadataQuery>, c: MetadataCandidate) = queries.all { titleSimilarity(it, c) == null }
+
     fun score(query: MetadataQuery, c: MetadataCandidate): Double {
         val duration = if (query.durationMs != null && c.durationMs != null) durationScore(query.durationMs, c.durationMs) else null
         // Credit for text in another script: only a matching duration vouches for it.
@@ -87,8 +95,8 @@ object MatchScorer {
         var total = 0.0
         var weight = 0.0
         fun part(w: Double, s: Double?) { weight += w; total += w * (s ?: incomparable) }
-        part(50.0, similarity(query.title, c.title))
-        val artistSim = query.artist?.takeIf { it.isNotBlank() }?.let { wanted -> similarity(wanted, c.artist).also { part(30.0, it) } }
+        part(50.0, titleSimilarity(query, c))
+        val artistSim = query.artist?.takeIf { it.isNotBlank() }?.let { wanted -> best(wanted, c.artist, c.altArtist).also { part(30.0, it) } }
         if (query.durationMs != null) part(20.0, duration ?: 0.0)
         var result = total / weight * 100
         val albumSim = query.album?.takeIf { it.isNotBlank() && c.album.isNotBlank() }?.let { similarity(it, c.album) }

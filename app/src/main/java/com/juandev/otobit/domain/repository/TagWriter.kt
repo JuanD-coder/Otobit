@@ -13,6 +13,8 @@ data class TagData(
     val disc: Int? = null,
     val genre: String? = null,
     val coverPath: String? = null,
+    /** ISO 639-1. */
+    val language: String? = null,
 )
 
 sealed interface TagWriteResult {
@@ -39,7 +41,7 @@ fun tagDataFrom(overlay: MetadataOverlay?): TagData? {
     overlay ?: return null
     val data = TagData(
         overlay.title, overlay.artist, overlay.album, overlay.albumArtist, overlay.year,
-        overlay.trackNumber, overlay.discNumber, overlay.genre, overlay.coverPath,
+        overlay.trackNumber, overlay.discNumber, overlay.genre, overlay.coverPath, overlay.language,
     )
     return data.takeIf { it != TagData() }
 }

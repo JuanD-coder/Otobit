@@ -45,6 +45,11 @@ data class MetadataCandidate(
     val source: String = "musicbrainz",
     val ids: MetadataIds = MetadataIds(),
     val score: Double = 0.0,
+    /** ISO 639-1. */
+    val language: String? = null,
+    /** The same title and artist in another script (romaji), only to compare: never shown or saved. */
+    val altTitle: String? = null,
+    val altArtist: String? = null,
 )
 
 /** MusicBrainz search result, already flattened out of the wire format. */
@@ -90,6 +95,8 @@ data class MbReleaseDetail(
     /** The release artist's own genres: the last resort. */
     val artistGenres: List<String> = emptyList(),
     val media: List<MbMedium>,
+    /** Of its track list, ISO 639-3 ("jpn"). */
+    val language: String? = null,
 )
 
 data class MbMedium(val position: Int, val trackCount: Int, val tracks: List<MbMediumTrack>)

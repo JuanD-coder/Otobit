@@ -50,6 +50,11 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
   - S21.12 Player (L60, Image #2, Metrolist): "la portada es el protagonista no debe competir con los controles u opciones": smaller and more muted controls; connected pill groups as in Image #2 (top center group, bottom group of options, 3 dots apart), cover large and dominant.
   - S21.11 Artists: detect the same artist written differently ("por un caracter adicional") and let the user keep one, editing the songs.
 
+- **S23 (user 2026-12-02, verbatim in L68), branch `feat/song-language`:**
+  - S23.1 Song search: romaji titles ("koi wo shita nowa") are found; when one source has nothing the search goes on in another; the Japanese title is looked up from the romaji one.
+  - S23.2 Artist: at least the artist is found, and the picture is the right artist's ("la imagen del artista no es correcto").
+  - S23.3 Language as song metadata; it helps to pick the artist of that language.
+
 - **S22 (user 2026-12-02, verbatim in L61):**
   - S22.1 Metadata search: always returns the closest results; when the title finds nothing, it looks by artist.
   - S22.2 Audio recognition: the system recognizes the song from its audio and offers the right metadata. Assumption: AcoustID (official, free) with the user's own key, like Spotify.
@@ -116,6 +121,9 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R2-T4 | S21.11 | delegated (parallel) | done | 69b1a05, 9bf5bdf (verifier fixes, RED then GREEN); risk item 1 |
 | R2-T5 | S22.1 + UI of S22.2 | delegated (parallel) | done | 96a8f8c, 7dd46e7, c8ea5dd; emulator: live MusicBrainz search |
 | R2-T6 | S22.2 engine | delegated (parallel) | done | d37db6d, 3470bc7; same fingerprints as fpcalc; live AcoustID lookup not tested (needs the user key) |
+| R3-T1 | S23.1 | inline | done | 5e72f4a; emulator: "koi wo shita nowa" found live in MusicBrainz, Deezer and iTunes |
+| R3-T2 | S23.2 | inline | done | 7cbad4c, 9b11fcb; emulator: right aiko photo from a romaji and from a Japanese title |
+| R3-T3 | S23.3 (DB v8) | inline | done | c29e207; emulator: language applied, shown and changed; migration 7 to 8 test |
 
 ## Pending
 
@@ -169,6 +177,9 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P45. A refused tag restore whose file can't be checked afterwards still opens the 10 minute window of P28; leaving a screen while Android's delete dialog is open loses its answer. [verifier]
 - P46. Artist merge: the last result text stays in the sheet until the app's process ends; a file write cancelled before it started drops that song's undo. [verifier] Not covered by a test. [R1-001, R4-cancelled-write-assumed-written, R3-001]
 - P47. Artist merge: leaving the screen while one file is being written and coming back at once lets Undo run before that write ends; that song can end with the old artist in the app and the new one in its file. [R4-undo-races-orphaned-write, R3-002]
+- P48. MusicBrainz covers: the Cover Art Archive took 12 to 19 s on 2026-12-02 and the download gave up, so the cover was not applied.
+- P49. A song search with nothing good in MusicBrainz takes 15 s or more: its stages wait one second each before the other sources are asked.
+- P50. Artist profile: one failing Deezer title search drops its whole result until the next day; a language can be changed but not emptied. [verifier]
 
 ## Log
 
@@ -240,3 +251,7 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L64 (2026-12-02, user, verbatim):** "sí, arregla todo eso antes de subir" (answer to: fix P39-P42 plus P28, P30 and P31 before pushing; push itself not requested yet).
 - **L65 (2026-12-02):** P28, P30, P31, P39-P42 fixed test first (P41, P39: new API, checked by mutation), emulator pass of merge, leave, come back and undo. Independent verifier on eb14ad6..224a130: all met, no blocker or major; its player error finding fixed, the rest kept as P45-P46.
 - **L66 (2026-12-02):** Native review of eb14ad6..48c5351 (risk, resilience, reliability; consent granted by the user): approved and acknowledged, no blockers, advisory findings kept as P46-P47.
+- **L67 (2026-12-02, user, verbatim):** "sí, sube las dos ramas a GitHub y haz PPr a main aceptalas si todo esta bien y cierra las ramams". Done: PR #1 (c80b6cf) and PR #2 (ec9f08b) merged, branches deleted.
+- **L68 (2026-12-02, user, verbatim):** "Veo quee para las cnacniones dde aiko no se encutras como koi wo shita nowa, lo puedes solucioanrr que si no encutre siga en otro o tratar de almenos encotrar al artista ya que incluso laa imagen del artiista no es correto se me ocurre que opueda buscar por la que s epuede leeren espanol como trate de relizar una busqueda en japonese adfemas de agregar un metaddato el idioma para facilitar la obtnecin del artista ya que se enfoca en el artista de ese idimos si es de japon u otros"
+- **L69 (2026-12-02):** Causes, checked against the live services: Deezer's `artist:"" track:""` filters now return nothing (even Radiohead - Creep) while plain text works; MusicBrainz only has the Japanese title; the iTunes store has both spellings under one track id (US: Koi wo Shita nowa, JP: 恋をしたのは); Deezer has several artists named "Aiko" and the first one was taken.
+- **L70 (2026-12-02):** S23 done on `feat/song-language` (5e72f4a, c29e207, 7cbad4c, 9b11fcb). 509 JVM and 46 instrumented tests pass. Risk: item 1 (Room v8, stored artist pictures, a new file tag). Independent verifier: two major findings on the artist refresh (a stored id won over a changed language; the picture was deleted before its replacement), both reproduced RED and fixed in 9b11fcb; minor ones kept as P50. Saving the language into a real file was not tried on a device.

@@ -21,6 +21,7 @@ import java.io.Closeable
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 
@@ -37,6 +38,7 @@ internal fun mergeTags(existing: Map<String, Array<String>>, data: TagData): Has
     put("TITLE", data.title); put("ARTIST", data.artist); put("ALBUM", data.album); put("ALBUMARTIST", data.albumArtist)
     put("DATE", data.year?.toString()); putNumber("TRACKNUMBER", data.track); putNumber("DISCNUMBER", data.disc)
     put("GENRE", data.genre)
+    put("LANGUAGE", data.language?.let { Locale(it).isO3Language }) // tags use three letters: "jpn"
     return tags
 }
 

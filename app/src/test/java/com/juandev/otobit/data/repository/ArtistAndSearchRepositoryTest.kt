@@ -137,7 +137,7 @@ class ArtistAndSearchRepositoryTest {
     private fun search(vararg a: Pair<String, Pair<Int, String>>): Pair<MetadataSearchRepositoryImpl, FakeWeb> {
         val web = FakeWeb(a.toMap())
         val mb = MusicBrainzClient(web.http, { 0L }, {})
-        return MetadataSearchRepositoryImpl(mb, DeezerClient(web.http), com.juandev.otobit.data.remote.CoverArtChecker(web.http), com.juandev.otobit.presentation.fakeSpotifyClient(web.http)) to web
+        return MetadataSearchRepositoryImpl(mb, DeezerClient(web.http), com.juandev.otobit.data.remote.CoverArtChecker(web.http), com.juandev.otobit.presentation.fakeSpotifyClient(web.http), com.juandev.otobit.data.remote.ITunesClient(web.http)) to web
     }
 
     private val mbAnswer = "musicbrainz.org" to (200 to resource("musicbrainz_recordings.json"))

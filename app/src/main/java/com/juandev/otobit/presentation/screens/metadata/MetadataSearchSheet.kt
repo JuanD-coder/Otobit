@@ -68,6 +68,7 @@ import coil3.request.crossfade
 import com.juandev.otobit.R
 import com.juandev.otobit.core.metadata.MatchScorer
 import com.juandev.otobit.core.metadata.MetadataCandidate
+import com.juandev.otobit.core.metadata.languageName
 import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.EmptyHint
@@ -270,7 +271,7 @@ fun durationDelta(fileMs: Long?, candidateMs: Long?): String? {
     return "±${abs(fileMs - candidateMs) / 1000} s"
 }
 
-fun sourceLabel(source: String) = when (source) { "musicbrainz" -> "MusicBrainz"; else -> source.replaceFirstChar(Char::uppercase) }
+fun sourceLabel(source: String) = when (source) { "musicbrainz" -> "MusicBrainz"; "itunes" -> "iTunes"; else -> source.replaceFirstChar(Char::uppercase) }
 
 @Composable
 private fun Chip(text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {
@@ -395,11 +396,13 @@ private fun fieldLabel(f: MetadataField) = when (f) {
     MetadataField.TITLE -> "Title"; MetadataField.ARTIST -> "Artist"; MetadataField.ALBUM -> "Album"
     MetadataField.ALBUM_ARTIST -> "Album artist"; MetadataField.YEAR -> "Year"; MetadataField.TRACK -> "Track"
     MetadataField.DISC -> "Disc"; MetadataField.GENRE -> "Genre"; MetadataField.COVER -> "Cover"
+    MetadataField.LANGUAGE -> "Language"
 }
 
 @Composable
 private fun DiffRowItem(row: DiffRow, checked: Boolean, currentCover: String?, previewCover: String, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    fun shown(value: String) = if (row.field == MetadataField.LANGUAGE) languageName(value) else value
     val box by animateColorAsState(if (checked) colors.primary else colors.surfaceContainerHighest, label = "diffCheck")
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceContainerHigh)
@@ -421,8 +424,8 @@ private fun DiffRowItem(row: DiffRow, checked: Boolean, currentCover: String?, p
                     else CandidateCover(previewCover, row.candidate, Modifier.size(44.dp), RoundedCornerShape(10.dp))
                 }
             } else {
-                if (row.current.isNotBlank()) Text(row.current, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(row.candidate, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (row.current.isNotBlank()) Text(shown(row.current), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(shown(row.candidate), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

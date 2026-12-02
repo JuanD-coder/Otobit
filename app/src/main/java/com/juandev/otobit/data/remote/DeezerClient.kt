@@ -3,6 +3,7 @@ package com.juandev.otobit.data.remote
 import com.juandev.otobit.core.metadata.DzAlbumDetail
 import com.juandev.otobit.core.metadata.DzTrack
 import com.juandev.otobit.core.metadata.DzTrackDetail
+import com.juandev.otobit.core.metadata.MatchScorer
 import com.juandev.otobit.domain.model.artistKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,7 +22,12 @@ import javax.inject.Singleton
 data class DzAlbumCover(val title: String, val artist: String, val thumb: String, val full: String)
 
 /** The artist found on Deezer: [imageUrl] is null when Deezer only has its blank placeholder. */
-data class DeezerArtist(val id: Long, val imageUrl: String?)
+data class DeezerArtist(
+    val id: Long,
+    val imageUrl: String?,
+    /** Sings the songs it was asked with; otherwise only its name says so. */
+    val proven: Boolean = false,
+)
 
 /**
  * Keyless Deezer search (about 50 requests per 5 s allowed; a screen opening makes 3 or 4, so no throttle).
@@ -31,21 +37,37 @@ data class DeezerArtist(val id: Long, val imageUrl: String?)
 class DeezerClient @Inject constructor(private val http: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** The artist whose name equals [name] after normalization; a partial match is never accepted. */
-    suspend fun findArtist(name: String): DeezerArtist? {
+    /**
+     * The artist whose name equals [name] after normalization; a partial match is never accepted. Among namesakes, the one
+     * who sings one of [titles], else the one with more fans.
+     */
+    suspend fun findArtist(name: String, titles: List<String> = emptyList()): DeezerArtist? {
         val url = BASE.toHttpUrl().newBuilder().addPathSegments("search/artist")
-            .addQueryParameter("q", name).addQueryParameter("limit", "5").build()
-        val hits = decode(get(url.toString()), DzArtistPage.serializer()).data
-        return pickArtist(hits, name)
+            .addQueryParameter("q", name).addQueryParameter("limit", "25").build()
+        val key = artistKey(name)
+        val namesakes = decode(get(url.toString()), DzArtistPage.serializer()).data.filter { artistKey(it.name) == key }
+        if (namesakes.size > 1) {
+            val singer = titles.take(MAX_TITLES).flatMap { title ->
+                searchTracks(title, name).filter { artistKey(it.artist) == key && sameTitle(it.title, title) }.map { it.artistId }.distinct()
+            }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+            if (singer != null) return (namesakes.firstOrNull { it.id == singer }?.toModel() ?: artist(singer)).copy(proven = true)
+        }
+        return namesakes.maxByOrNull { it.fans }?.toModel()
     }
 
+    suspend fun artist(id: Long): DeezerArtist = decode(get("${BASE}artist/$id"), DzArtistDto.serializer()).toModel()
+
+    private fun sameTitle(a: String, b: String) = MatchScorer.normalize(a) == MatchScorer.normalize(b)
+
+    private fun DzArtistDto.toModel() = DeezerArtist(id, usableImage(pictureXl, pictureBig))
+
     suspend fun searchTracks(title: String, artist: String?): List<DzTrack> {
-        fun phrase(s: String) = "\"" + s.replace("\"", " ") + "\""
-        val q = listOfNotNull(artist?.takeIf { it.isNotBlank() }?.let { "artist:${phrase(it)}" }, "track:${phrase(title)}").joinToString(" ")
+        // Plain words: Deezer's artist:"" track:"" filters stopped matching even exact names (2026-12). The scorer sorts out the noise.
+        val q = listOfNotNull(artist?.takeIf { it.isNotBlank() }, title).joinToString(" ")
         val url = BASE.toHttpUrl().newBuilder().addPathSegment("search")
             .addQueryParameter("q", q).addQueryParameter("limit", "10").build()
         return decode(get(url.toString()), DzTrackPage.serializer()).data.map {
-            DzTrack(it.id, it.title, it.duration, it.artist?.name.orEmpty(), it.album?.id ?: 0, it.album?.title.orEmpty(), it.album?.coverBig, it.album?.coverXl)
+            DzTrack(it.id, it.title, it.duration, it.artist?.name.orEmpty(), it.album?.id ?: 0, it.album?.title.orEmpty(), it.album?.coverBig, it.album?.coverXl, it.artist?.id ?: 0)
         }
     }
 
@@ -88,16 +110,11 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
 
     internal companion object {
         const val BASE = "https://api.deezer.com/"
+        const val MAX_TITLES = 3
 
         /** picture_xl, else picture_big, only on dzcdn.net and never Deezer's blank "/artist//" placeholder. */
         fun usableImage(vararg urls: String?): String? = urls.firstOrNull { u ->
             u != null && !u.contains("/artist//") && u.toHttpUrlOrNull()?.let { it.isHttps && (it.host == "dzcdn.net" || it.host.endsWith(".dzcdn.net")) } == true
-        }
-
-        internal fun pickArtist(hits: List<DzArtistDto>, name: String): DeezerArtist? {
-            val exact = hits.filter { artistKey(it.name) == artistKey(name) }
-            val first = exact.firstOrNull() ?: return null
-            return DeezerArtist(first.id, exact.firstNotNullOfOrNull { usableImage(it.pictureXl, it.pictureBig) })
         }
     }
 }
@@ -110,6 +127,7 @@ internal data class DzArtistDto(
     val name: String = "",
     @SerialName("picture_big") val pictureBig: String? = null,
     @SerialName("picture_xl") val pictureXl: String? = null,
+    @SerialName("nb_fan") val fans: Int = 0,
 )
 
 @Serializable private data class DzTrackPage(val data: List<DzTrackDto> = emptyList())
@@ -133,7 +151,7 @@ private data class DzAlbumHitDto(
     @SerialName("cover_xl") val coverXl: String? = null,
 )
 
-@Serializable private data class DzNameDto(val name: String = "")
+@Serializable private data class DzNameDto(val name: String = "", val id: Long = 0)
 
 @Serializable
 private data class DzAlbumRefDto(

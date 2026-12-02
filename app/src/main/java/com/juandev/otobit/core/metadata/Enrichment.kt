@@ -30,6 +30,7 @@ fun MetadataCandidate.enrichedWith(release: MbReleaseDetail): MetadataCandidate 
         trackNumber = hit?.second?.position ?: trackNumber,
         totalTracks = hit?.first?.trackCount?.takeIf { it > 0 } ?: totalTracks,
         totalDiscs = release.media.size.takeIf { hit != null && it > 0 } ?: totalDiscs,
+        language = languageFromIso3(release.language) ?: language,
         label = release.label?.takeIf { it.isNotBlank() } ?: label,
         releaseType = recordType(release.primaryType) ?: releaseType,
         enriched = true,

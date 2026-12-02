@@ -64,7 +64,7 @@ class SpotifyIntegrationTest {
     private fun search(connected: Boolean, vararg a: Pair<String, Pair<Int, String>>): Pair<MetadataSearchRepositoryImpl, FakeWeb> {
         val web = FakeWeb(a.toMap())
         val spotify = SpotifyClient(SpotifyAuth(web.http), web.http, FakeSpotifyCredentials(creds.takeIf { connected }))
-        return MetadataSearchRepositoryImpl(MusicBrainzClient(web.http, { 0L }, {}), DeezerClient(web.http), CoverArtChecker(web.http), spotify) to web
+        return MetadataSearchRepositoryImpl(MusicBrainzClient(web.http, { 0L }, {}), DeezerClient(web.http), CoverArtChecker(web.http), spotify, com.juandev.otobit.data.remote.ITunesClient(web.http)) to web
     }
 
     private fun spotifyHits(web: FakeWeb) = web.requests.count { it.url.host.endsWith("spotify.com") }
@@ -119,7 +119,7 @@ class SpotifyIntegrationTest {
                 .body(body.toResponseBody("application/json".toMediaType())).build()
         }.build()
         val store = FakeSpotifyCredentials(creds)
-        val repo = MetadataSearchRepositoryImpl(MusicBrainzClient(http, { 0L }, {}), DeezerClient(http), CoverArtChecker(http), SpotifyClient(SpotifyAuth(http), http, store))
+        val repo = MetadataSearchRepositoryImpl(MusicBrainzClient(http, { 0L }, {}), DeezerClient(http), CoverArtChecker(http), SpotifyClient(SpotifyAuth(http), http, store), com.juandev.otobit.data.remote.ITunesClient(http))
         val found = repo.search("Yume Utsutsu", "Lamp", null, 315_000)
         assertTrue(spotifyStartedDuringMb)
         assertEquals("spotify", found.first().source)

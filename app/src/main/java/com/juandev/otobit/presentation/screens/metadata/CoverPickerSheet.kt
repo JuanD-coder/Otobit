@@ -64,7 +64,7 @@ import com.juandev.otobit.presentation.ui.components.bounceClickable
 import com.juandev.otobit.presentation.ui.components.rememberEffectsSpec
 import com.juandev.otobit.presentation.ui.components.rememberReducedMotion
 
-private fun badge(source: String) = if (source == "deezer") "Deezer" else "MusicBrainz"
+private fun badge(source: String) = if (source == "caa") "MusicBrainz" else sourceLabel(source)
 
 /** "Choose a cover": online covers for this song plus the gallery; tapping one previews it large with Apply / Cancel. */
 @Composable
@@ -214,7 +214,7 @@ private fun Preview(option: CoverOption, picker: PickerState, onPreview: (CoverO
             Column(Modifier.padding(start = 8.dp)) {
                 Text(option.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(if (option.source == "deezer") "Deezer" else "MusicBrainz · Cover Art Archive", option.sizePx?.let { "$it px" }).joinToString(" · "),
+                    listOfNotNull(if (option.source == "caa") "MusicBrainz · Cover Art Archive" else sourceLabel(option.source), option.sizePx?.let { "$it px" }).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                 )
             }
