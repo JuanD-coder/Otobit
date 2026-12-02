@@ -109,10 +109,18 @@ fun LibraryRow(
 
 /** Title row of a library screen: name, item count and the layout picker. */
 @Composable
-fun LibraryHeader(title: String, count: Int, layout: LibraryLayout, onLayoutChange: (LibraryLayout) -> Unit, modifier: Modifier = Modifier) {
+fun LibraryHeader(
+    title: String,
+    count: Int,
+    layout: LibraryLayout,
+    onLayoutChange: (LibraryLayout) -> Unit,
+    modifier: Modifier = Modifier,
+    action: @Composable () -> Unit = {},
+) {
     Row(modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.headlineMedium)
         Text(count.toString(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp).weight(1f))
+        action()
         LibraryLayoutButton(layout, onLayoutChange)
     }
 }

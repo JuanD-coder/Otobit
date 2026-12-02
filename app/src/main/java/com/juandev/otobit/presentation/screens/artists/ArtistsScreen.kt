@@ -2,6 +2,10 @@ package com.juandev.otobit.presentation.screens.artists
 
 import com.juandev.otobit.core.components.LocalBottomChromePadding
 import com.juandev.otobit.presentation.ui.components.RomajiLine
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,6 +51,8 @@ fun ArtistsScreen(
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
     val shape = viewModel.shape.collectAsStateWithLifecycle().value.toShape()
+    val duplicates by hiltViewModel<ArtistMergeViewModel>().duplicateCount.collectAsStateWithLifecycle()
+    var merging by rememberSaveable { mutableStateOf(false) }
     val state = rememberLazyGridState()
     // Fetches the photos of the artists on screen (the view model dedups, paces and bounds the requests).
     LaunchedEffect(state, artists) {
@@ -59,7 +65,12 @@ fun ArtistsScreen(
         contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) { LibraryHeader("Artists", artists.size, layout, viewModel::setLayout) }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            LibraryHeader("Artists", artists.size, layout, viewModel::setLayout) {
+                // Only there when some artists look like the same one.
+                if (duplicates > 0) FilledTonalButton(onClick = { merging = true }) { Text("Merge $duplicates") }
+            }
+        }
         items(artists, key = { it.artist.name }) { (artist, picture) ->
             if (layout.list) {
                 LibraryRow(
@@ -94,4 +105,5 @@ fun ArtistsScreen(
             }
         }
     }
+    if (merging) ArtistMergeSheet(onDismiss = { merging = false })
 }

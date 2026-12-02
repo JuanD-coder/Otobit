@@ -10,6 +10,8 @@ import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.domain.model.merged
 import com.juandev.otobit.domain.repository.MetadataRepository
 import coil3.SingletonImageLoader
+import com.juandev.otobit.domain.repository.hasNothing
+import com.juandev.otobit.domain.repository.withArtistRestored
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +42,12 @@ class MetadataRepositoryImpl @Inject constructor(
             val merged = dao.get(patch.songId)?.toOverlay().merged(patch, manual, System.currentTimeMillis())
             dao.upsert(merged.toEntity())
         }
+    }
+
+    override suspend fun restoreArtist(songId: Long, expected: String, artist: String?, locked: Boolean): Boolean = writes.withLock {
+        val next = dao.get(songId)?.toOverlay().withArtistRestored(expected, artist, locked, System.currentTimeMillis()) ?: return@withLock false
+        if (next.hasNothing()) dao.delete(songId) else dao.upsert(next.toEntity())
+        true
     }
 
     override suspend fun reset(songId: Long) {

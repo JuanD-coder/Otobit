@@ -2,6 +2,8 @@ package com.juandev.otobit.presentation
 
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.merged
+import com.juandev.otobit.domain.repository.hasNothing
+import com.juandev.otobit.domain.repository.withArtistRestored
 import com.juandev.otobit.domain.model.Artist
 import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.domain.model.ReadingMode
@@ -183,8 +185,16 @@ class FakeMetadataRepository : com.juandev.otobit.domain.repository.MetadataRepo
     override fun observeOverlay(songId: Long): Flow<com.juandev.otobit.domain.model.MetadataOverlay?> = overlays.map { it[songId] }
     override suspend fun allOverlays() = overlays.value.values.toList()
     override suspend fun save(patch: com.juandev.otobit.domain.model.MetadataOverlay, manual: Boolean) {
+        if (patch.songId in failingSaves) error("disk full")
         saves += patch to manual
         overlays.value += patch.songId to overlays.value[patch.songId].merged(patch, manual, now = 1L)
+    }
+    /** Song ids whose save throws. */
+    val failingSaves = mutableSetOf<Long>()
+    override suspend fun restoreArtist(songId: Long, expected: String, artist: String?, locked: Boolean): Boolean {
+        val next = overlays.value[songId].withArtistRestored(expected, artist, locked, now = 2L) ?: return false
+        if (next.hasNothing()) overlays.value -= songId else overlays.value += songId to next
+        return true
     }
     override suspend fun reset(songId: Long) { resets += songId; overlays.value -= songId }
     override suspend fun clearCover(songId: Long) {
