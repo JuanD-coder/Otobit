@@ -105,6 +105,11 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
   - S27.2 "llanza una relise y actuliza el readme": README and a published release, signed with an own key ("la recomenddada").
   - S27.3 "haz que la app pueda crear bakup": save and restore a backup. Assumption: made by hand from Settings, not by itself; keys and music files left out; a restore replaces what is there.
   - S27.4 A professional app icon in the style and identity of the app, from references.
+- **S28 (user 2026-12-02, verbatim in L90), branch `feat/stats-and-speed`:**
+  - S28.1 "Haz una aditoria para mejorar el rendimiento de la app": audit, improvements and figures before and after.
+  - S28.2 "una interfaz o pantalla para las estadisticasd de escuha como en oto music". Assumption: the layout is our own, its store page does not describe one.
+  - S28.3 "la opcion poara reescanear los archivos por si ahi nuevos arvhivos que las app no lo toma".
+  - S28.4 HTML with Cosmos references, 5 icon proposals and one in manga or anime style; "te digo que cual dejamos".
 
 ## Tasks
 
@@ -193,6 +198,10 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R7-T2 | S27.3 | inline | done | b4431b5; RED: unresolved Backup; 634 JVM, 53 connected; emulator: backup, app data cleared, restored with its picture |
 | R7-T3 | S27.4 | inline | done | 3b483e4; four and then three proposals compared at 32-260 px; A dropped (like a Poke Ball), F chosen; monochrome seen rendered, not on a launcher |
 | R7-T4 | S27.2 | inline | in progress | e801526 README; 2880fd3 own key in ~/.android/otobit (not in git); release pending |
+| R7-T5 | S27.3 | inline | done | 6507b3f, e10d45b: fixes of the native review (data of songs away at backup time). Independent verifier: no blocker. Native review review-37320a0068ce67da approved and acknowledged |
+| R8-T1 | S28.1, S28.3 | inline | done in code | d4f6f1e; emulator-5554, 2010 songs, release build: back to the app 1224 -> 334 ms of CPU, playing with the list on screen 532 -> 466 ms/s, closed 42 -> 32 ms/s, cold start the same within noise. Left out: index on play_events (needs a migration), baseline profile, cover color animation, blur of far lyric lines |
+| R8-T2 | S28.2 | inline | done in code | 4d63338; 12 JVM tests of the numbers and the view model; visual pass pending |
+| R8-T3 | S28.4 | inline | waits for the user | otobit-iconos.html in Downloads: 6 proposals; the choice then goes into the app |
 
 ## Pending
 
@@ -350,3 +359,4 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L87 (2026-12-02, user, verbatim):** "prubalas y con esto llanza una relise y actuliza el readme".
 - **L88 (2026-12-02, user, verbatim):** "la recomenddada ademas haz que la app pueda crear bakup" (own signing key). Risk: item 1 (a restore replaces stored data), item 5 (signing); independent verifier launched; native assess high, review due.
 - **L89 (2026-12-02, user, verbatim):** "Listo lo ultimo para cerras fusca referecncias a unestro estilo e identidad para que disenes un inbic para la app profesional al estilo que quermeos transmitir y lo que representa". Assumption: "inbic" = icon.
+- **L90 (2026-12-02, user, verbatim):** "1, Haz una aditoria para mejorar el rendimiento de la app ademas de una interfaz o pantalla para las estadisticasd de escuha como en oto music la opcion poara reescanear los archivos por si ahi nuevos arvhivos que las app no lo toma, sobre el icono busca referecnia en cosmos haz un html donde pngas las rteferecias y propuestas y te digo que cual dejamos haz 5 propuestas eres toamente libre son lo quue sabes ya sabes que proponerme, ademas dame una propuesta parte al estilo manga oo anime japones" ("1": review consent of the backup). Risk: none (reads and writes the library cache only, which a refresh rebuilds).

@@ -31,7 +31,10 @@ pide permiso para instalar apps de fuera de la tienda.
 - Playlists con portada en collage, con un patrón o con una imagen propia.
 - Importa y exporta playlists en M3U8. Si un archivo cambió de lugar o de nombre, busca la canción
   por parecido y por huella de audio.
-- Canciones más escuchadas, horas de escucha y recomendaciones.
+- Estadísticas de escucha por semana, mes, año y en total: tiempo, canciones, artistas, álbumes y hora
+  favorita.
+- Canciones más escuchadas del mes y recomendaciones.
+- Busca música nueva cuando un archivo recién copiado no aparece.
 
 **Datos de las canciones**
 - Completa título, álbum, año, portada y foto del artista con varios servicios.
