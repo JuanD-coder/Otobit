@@ -5,6 +5,7 @@ import com.juandev.otobit.core.metadata.MbMediumTrack
 import com.juandev.otobit.core.metadata.MbRecording
 import com.juandev.otobit.core.metadata.MbRelease
 import com.juandev.otobit.core.metadata.MbReleaseDetail
+import com.juandev.otobit.domain.model.artistKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -64,6 +65,19 @@ class MusicBrainzClient internal constructor(
      */
     suspend fun searchLoose(title: String?, artist: String?, limit: Int = 10): List<MbRecording> =
         buildLooseQuery(title, artist)?.let { search(it, limit) }.orEmpty()
+
+    /** The id of the artist of [country] called [name] (its name or an alias, after normalization). */
+    suspend fun findArtist(name: String, country: String): String? {
+        val url = BASE.toHttpUrl().newBuilder().addPathSegment("artist")
+            .addQueryParameter("query", "artist:${phrase(name)} AND country:$country")
+            .addQueryParameter("fmt", "json").addQueryParameter("limit", "10").build()
+        return try {
+            val found = json.decodeFromString(MbArtistPage.serializer(), fetch(url.toString())).artists
+            (found.firstOrNull { artistKey(it.name) == artistKey(name) } ?: found.firstOrNull { a -> a.aliases.any { artistKey(it.name) == artistKey(name) } })?.id
+        } catch (e: SerializationException) {
+            throw IOException("Unexpected MusicBrainz response", e)
+        }
+    }
 
     /** One recording by its MusicBrainz id, with its releases, artist credit, ISRCs and tags (one request). */
     suspend fun recording(id: String): MbRecording {
@@ -161,6 +175,12 @@ class MusicBrainzClient internal constructor(
 
 @Serializable
 private data class MbSearchResponse(val recordings: List<MbRecordingDto> = emptyList())
+
+@Serializable private data class MbArtistPage(val artists: List<MbArtistHit> = emptyList())
+
+@Serializable private data class MbArtistHit(val id: String, val name: String = "", val aliases: List<MbAliasDto> = emptyList())
+
+@Serializable private data class MbAliasDto(val name: String = "")
 
 @Serializable
 private data class MbRecordingDto(

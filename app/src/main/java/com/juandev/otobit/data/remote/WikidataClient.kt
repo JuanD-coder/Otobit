@@ -26,6 +26,9 @@ data class WikidataArtist(
     val sitelinks: Map<String, String>,
     /** Has an identifier only musical artists carry (MusicBrainz, Spotify, YouTube channel, Deezer). */
     val musical: Boolean,
+    val deezerId: Long? = null,
+    /** Found by an identifier statement, not by its name. */
+    val exact: Boolean = false,
 ) {
     val spotifyUrl get() = spotifyId?.let { "https://open.spotify.com/artist/$it" }
     val youtubeMusicUrl get() = youtubeChannelId?.let { "https://music.youtube.com/channel/$it" }
@@ -43,16 +46,19 @@ class WikidataClient @Inject constructor(private val http: OkHttpClient) {
 
     /**
      * The artist's entity: through its MusicBrainz id, then its Deezer id (exact identifier statements), and only
-     * then by name, keeping the first hit that is a musical artist ("Lamp" alone also names lamps and a gene).
+     * then by name, keeping the first hit that is a musical artist ("Lamp" alone also names lamps and a gene), one with a
+     * Wikipedia article in [language] first.
      */
-    suspend fun find(mbArtistId: String?, deezerId: Long?, name: String): WikidataArtist? {
+    suspend fun find(mbArtistId: String?, deezerId: Long?, name: String, language: String? = null): WikidataArtist? {
         val byId = listOfNotNull(mbArtistId?.let { "P434=$it" }, deezerId?.let { "P2722=$it" })
         for (statement in byId) {
             val hit = searchIds("haswbstatement:$statement", "query").firstOrNull() ?: continue
-            entities(listOf(hit)).firstOrNull()?.let { return it }
+            entities(listOf(hit)).firstOrNull()?.let { return it.copy(exact = true) }
         }
         val ids = searchIds(name, "entities").take(NAME_CANDIDATES)
-        return if (ids.isEmpty()) null else entities(ids).firstOrNull { it.musical }
+        if (ids.isEmpty()) return null
+        val artists = entities(ids).filter { it.musical }
+        return artists.firstOrNull { language != null && "${language}wiki" in it.sitelinks } ?: artists.firstOrNull()
     }
 
     private suspend fun searchIds(search: String, mode: String): List<String> {
@@ -104,6 +110,7 @@ class WikidataClient @Inject constructor(private val http: OkHttpClient) {
                     imageFile = claims.string("P18"),
                     sitelinks = e["sitelinks"]?.jsonObject?.mapValues { it.value.jsonObject["title"]!!.jsonPrimitive.content }.orEmpty(),
                     musical = listOf("P434", "P1902", "P2397", "P2722").any { it in claims },
+                    deezerId = claims.string("P2722")?.toLongOrNull(),
                 )
             }
         }

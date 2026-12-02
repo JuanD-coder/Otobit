@@ -10,6 +10,7 @@ data class DzTrack(
     val album: String,
     val coverBig: String?,
     val coverXl: String?,
+    val artistId: Long = 0,
 )
 
 /** Deezer has no track numbers or genres in search; [year] comes from the album's release date when fetched. */
