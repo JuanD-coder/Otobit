@@ -78,6 +78,12 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
   - S24.16 Artists without a photo: a manual search that votes the results of every service.
   - S24.17 Artist photos looked up by themselves in the background, in a queue.
   - S24.18 State icons: while searching, for empty and for errors.
+- **S25 (user 2026-12-02, verbatim in L78), branch `feat/player-and-search`:**
+  - S25.1 Metadata search: some names are in English and are not found, "trata también de cambiar la búsqueda a su nombre en japonés, puede con un botón que diga cambiar el nombre de la canción o algo así" (spelling fixed; verbatim in L78).
+  - S25.2 "cómo optimizas cuando hay más de un artista en artista": more than one artist in the artist field. Assumption: in the metadata search; the library list is asked apart.
+  - S25.3 Player: the cover is up but the controls and the song indicator leave a large empty space in between; move them up, improve composition and layout, with the design skill.
+  - S25.4 Then group 1, small faults: P48, P49, P50 (Deezer failure, empty language), P47, P36, P38.
+  - S25.5 Then group 3, improvements: P27 (delete from the player menu), P34 (undo more than one merge, also after the app closes), P11 (romaji in the mini player), P16 (lighter app).
 
 ## Tasks
 
@@ -150,6 +156,10 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R4-T4 | S24.2, S24.11-S24.15 | inline | done | 5c031dc: SleepDialTest; emulator screenshots |
 | R4-T5 | S24.3 (card), S24.4, S24.5, S24.7 | inline | done | 3afa814: HomeMixTest, HomeViewModelTest, PlaylistsViewModelTest; emulator screenshots |
 | R4-T6 | S24.6, S24.16 (screen) | inline | done | bceffba, 2786bc6: CollectionViewModelTest, SettingsViewModelTest; picture chosen by hand and offline state on the emulator |
+| R5-T1 | S25.3 | inline | todo | Player layout |
+| R5-T2 | S25.1, S25.2, S25.4 (P48, P49) | inline | todo | Japanese name, several artists, faster search and covers |
+| R5-T3 | S25.4 (P50, P47, P36, P38) | inline | todo | Small faults |
+| R5-T4 | S25.5 | inline | todo | Improvements |
 
 ## Pending
 
@@ -287,3 +297,6 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L74 (2026-12-02, user, verbatim):** "1" (answer to the review consent: review this change). The whole round exceeds the reviewer budget, so only the data part was reviewed (f2bea1a..45eb45e plus the photo queue fix, detached worktree, lineage review-50f465cc51b7d31a; risk, resilience, reliability). One critical finding (R3 and R4, same cause): failed Deezer title searches passed for an answer and could replace a proven picture with a namesake's. Fixed with two RED tests (2c23087), validated, approved and acknowledged. Advisory findings left for later, by id: P51 = R3-picked-keeps-old-identity (a choice without Wikidata id keeps the links and intro of the wrong artist); P52 = R4-unvalidated-network and R4-unbounded-load (Wi-Fi without internet uses up the day's try; no back off, mobile data too, see R1-001); P53 = R4-no-requeue, R4-collector-crash, R4-silent-failure. Not an issue: the upsert and SQLite 3.24 (minSdk is 30).
 - **L75 (2026-12-02, user, verbatim):** "sí, arregla todo eso antes de subir". P51 to P53 fixed test first (3dd9750): a hand-picked picture without an id in common drops the old links, ids and intro; only a validated network counts, on mobile data only the artists on screen are looked up, failing services are asked more slowly; artists on screen are checked again after an hour and errors are reported. Seen on the emulator: 0 photos on a metered network and offline, 3 once the Wi-Fi is back. Independent verifier (items 1 and 4): all three pass, four low findings. Fixed (f68282a): the intro of the chosen artist comes right away. Kept on purpose: a choice with no ids clears the stored ones even when it is the same artist (they come back through the user's songs). Not worth it: a lookup longer than an hour counted twice, an Error in a worker (it ends the app anyway). 558 JVM and 48 connected tests (connected before f68282a). Risk: item 1 (stored links), item 4 (photo queue).
 - **L76 (2026-12-02, user, verbatim):** "1" (review consent). Native review of 1e6177d..bf2d508 (lineage review-1d8bf9b9a54bfd59; risk, resilience, reliability): approved without correction and acknowledged. Its advisory findings fixed test first (6c76268): the pause during an outage goes up to 10 s instead of 77 s, a storage error after choosing a picture or opening an artist no longer ends the app, and the header says whether photos wait for internet or for unmetered Wi-Fi. 561 JVM and 48 connected tests. Not reviewed natively: assessed medium, not due. Risk: none. Next: user's decision on push of feat/song-language and feat/interface-round.
+- **L77 (2026-12-02, user, verbatim):** "ya lo probes esta bien unanos y cierra ramas". PR #3 and #4 merged into main (7094a38), branches deleted.
+- **L78 (2026-12-02, user, verbatim):** "Una cosa es que en la busqueda de los metadatos algunos nombre estan en ingles y no lo encuatra asi que trataa tambien de cambiar la busqueda a su nombre en japones, puede coinun boton que digha cambiar el nombre la cancion o algo haci y como optimizas cuiando mas de un artosta en en artisa? con eso tambien mejora un poc el repdouctor ya que subiiste la portada como te indique pero no estidates para mejorar composicion y maquertacion de los controles y el inidcadoor dde la cancion dejando un espacio vacvio grande entre medio, subalo y mejora eso ayudate de skill de siieno con eso ya puedes pasar a grupo 1 de fallos pequenos  a sollucionar y luego al grupo 3 de mejoras"
+- **L79 (2026-12-02):** services probed with 16 English titles: the Japanese iTunes store answers an English title with its Japanese one (For Lovers is 恋人へ, Telephone Number is テレフォン・ナンバー, Monster is 怪物), also when the US store only has covers; Deezer with `Accept-Language: ja` too (夜に駆ける, 真夜中のドア). MusicBrainz aliases help little and Wikidata finds namesakes.
