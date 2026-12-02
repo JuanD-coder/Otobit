@@ -79,7 +79,9 @@ fun PlaylistsScreen(
     onCollectionClick: (kind: String, title: String) -> Unit,
     onMonthlyTopClick: () -> Unit,
     viewModel: PlaylistsViewModel = hiltViewModel(),
+    transfer: PlaylistTransferViewModel = hiltViewModel(),
 ) {
+    val pickers = rememberPlaylistPickers(transfer)
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val autoCovers by viewModel.autoCovers.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
@@ -118,7 +120,19 @@ fun PlaylistsScreen(
                             painterResource(R.drawable.ic_chunky_playlists),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(if (layout.list) 28.dp else 48.dp),
+                        )
+                    }
+                }
+            }
+            item(key = "import") {
+                GridCard(title = "Import playlist", subtitle = "From a file", layout = layout, modifier = Modifier.animateItem(), onClick = pickers.import) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer), Alignment.Center) {
+                        Icon(
+                            painterResource(R.drawable.ic_chunky_import),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.size(if (layout.list) 28.dp else 48.dp),
                         )
                     }
                 }
@@ -139,6 +153,7 @@ fun PlaylistsScreen(
                         OtobitMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             OtobitMenuItem("Rename", { menu = false; renaming = playlist.id }, painterResource(R.drawable.ic_chunky_rename))
                             OtobitMenuItem("Change cover", { menu = false; coverFor = playlist.id }, painterResource(R.drawable.ic_chunky_image))
+                            OtobitMenuItem("Export", { menu = false; pickers.export(playlist.id, playlist.name) }, painterResource(R.drawable.ic_chunky_export))
                             OtobitMenuItem("Delete", { menu = false; deleting = playlist.id }, painterResource(R.drawable.ic_chunky_trash))
                         }
                     }
@@ -150,8 +165,10 @@ fun PlaylistsScreen(
                 }
             }
         }
-        OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
+        OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomChromePadding.current))
+        OtobitMessageHost(transfer.messages, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomChromePadding.current))
     }
+    PlaylistTransferDialog(transfer)
 
     if (creating) {
         PlaylistNameDialog(

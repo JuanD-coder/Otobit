@@ -59,7 +59,9 @@ fun PlaylistDetailScreen(
     onBack: () -> Unit,
     onEditInfo: (songId: Long) -> Unit = {},
     viewModel: PlaylistDetailViewModel = hiltViewModel(),
+    transfer: PlaylistTransferViewModel = hiltViewModel(),
 ) {
+    val pickers = rememberPlaylistPickers(transfer)
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val currentSongId by viewModel.currentSongId.collectAsStateWithLifecycle()
@@ -162,14 +164,17 @@ fun PlaylistDetailScreen(
                 OtobitMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     OtobitMenuItem("Rename", { menu = false; renaming = true }, painterResource(R.drawable.ic_chunky_rename))
                     OtobitMenuItem("Change cover", { menu = false; changingCover = true }, painterResource(R.drawable.ic_chunky_image))
+                    OtobitMenuItem("Export", { menu = false; playlist?.let { pickers.export(it.id, it.name) } }, painterResource(R.drawable.ic_chunky_export))
                     OtobitMenuItem("Delete", { menu = false; deleting = true }, painterResource(R.drawable.ic_chunky_trash))
                 }
             }
         }
-        OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
+        OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter).padding(bottom = songListBottomPadding(list)))
+        OtobitMessageHost(transfer.messages, Modifier.align(Alignment.BottomCenter).padding(bottom = songListBottomPadding(list)))
         SongListActions(list, order, onPlay = viewModel::playOnly, onRemove = { ids -> ids.forEach(viewModel::remove) })
     }
 
+    PlaylistTransferDialog(transfer)
     if (renaming) {
         PlaylistNameDialog(
             title = "Rename playlist",
