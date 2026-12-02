@@ -167,7 +167,8 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P43. Artist merge: rare characters (CJK Extension B) are ignored when comparing names, so they can come preselected. [R3-003]
 - P44. Artist merge: (the escaping read error is done, 224a130) undo keeps the overlay marked manual; the vanished-song test misses its branch. [R4-song-list-read-uncaught, R3-005, R3-006]
 - P45. A refused tag restore whose file can't be checked afterwards still opens the 10 minute window of P28; leaving a screen while Android's delete dialog is open loses its answer. [verifier]
-- P46. Artist merge: the last result text stays in the sheet until the app's process ends; a file write cancelled before it started drops that song's undo. [verifier]
+- P46. Artist merge: the last result text stays in the sheet until the app's process ends; a file write cancelled before it started drops that song's undo. [verifier] Not covered by a test. [R1-001, R4-cancelled-write-assumed-written, R3-001]
+- P47. Artist merge: leaving the screen while one file is being written and coming back at once lets Undo run before that write ends; that song can end with the old artist in the app and the new one in its file. [R4-undo-races-orphaned-write, R3-002]
 
 ## Log
 
@@ -238,3 +239,4 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L63 (2026-12-02):** Native review (risk, resilience, reliability; consent granted by the user) of the artist merge only (181483d..69b1a05 plus 9bf5bdf, in a detached worktree): approved and acknowledged, no blockers, advisory findings kept as P39-P44. The whole branch exceeds the lens context budget, so the rest of R2 was not reviewed natively.
 - **L64 (2026-12-02, user, verbatim):** "sí, arregla todo eso antes de subir" (answer to: fix P39-P42 plus P28, P30 and P31 before pushing; push itself not requested yet).
 - **L65 (2026-12-02):** P28, P30, P31, P39-P42 fixed test first (P41, P39: new API, checked by mutation), emulator pass of merge, leave, come back and undo. Independent verifier on eb14ad6..224a130: all met, no blocker or major; its player error finding fixed, the rest kept as P45-P46.
+- **L66 (2026-12-02):** Native review of eb14ad6..48c5351 (risk, resilience, reliability; consent granted by the user): approved and acknowledged, no blockers, advisory findings kept as P46-P47.
