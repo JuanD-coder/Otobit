@@ -69,7 +69,10 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
     suspend fun singerOf(name: String, titles: List<String>): Long? {
         var failure: IOException? = null
         val singers = titles.take(MAX_TITLES).flatMap { title ->
-            val found = try { searchTracks(title, name) } catch (e: IOException) { failure = e; emptyList() }
+            // A second try: one hiccup would leave the artist unknown until tomorrow.
+            val found = try { searchTracks(title, name) } catch (e: IOException) {
+                try { searchTracks(title, name) } catch (again: IOException) { failure = again; emptyList() }
+            }
             found.filter { artistKey(it.artist) == artistKey(name) && sameTitle(it.title, title) }.map { it.artistId }.distinct()
         }
         return singers.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: failure?.let { throw it }
@@ -81,12 +84,13 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
 
     private fun DzArtistDto.toModel() = DeezerArtist(id, usableImage(pictureXl, pictureBig), name = name, fans = fans)
 
-    suspend fun searchTracks(title: String, artist: String?): List<DzTrack> {
+    /** [language] is the one Deezer should name the songs in, where it knows their name in it. */
+    suspend fun searchTracks(title: String, artist: String?, language: String? = null): List<DzTrack> {
         // Plain words: Deezer's artist:"" track:"" filters stopped matching even exact names (2026-12). The scorer sorts out the noise.
         val q = listOfNotNull(artist?.takeIf { it.isNotBlank() }, title).joinToString(" ")
         val url = BASE.toHttpUrl().newBuilder().addPathSegment("search")
             .addQueryParameter("q", q).addQueryParameter("limit", "10").build()
-        return decode(get(url.toString()), DzTrackPage.serializer()).data.map {
+        return decode(get(url.toString(), language), DzTrackPage.serializer()).data.map {
             DzTrack(it.id, it.title, it.duration, it.artist?.name.orEmpty(), it.album?.id ?: 0, it.album?.title.orEmpty(), it.album?.coverBig, it.album?.coverXl, it.artist?.id ?: 0)
         }
     }
@@ -120,7 +124,7 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
         return DzAlbumDetail(a.genres.data.map { it.name }, a.releaseDate, a.label, a.recordType, a.artist?.name, a.nbTracks)
     }
 
-    private suspend fun get(url: String) = withContext(Dispatchers.IO) { http.getString(url) }
+    private suspend fun get(url: String, language: String? = null) = withContext(Dispatchers.IO) { http.getString(url, language) }
 
     private fun <T> decode(body: String, s: kotlinx.serialization.KSerializer<T>): T = try {
         json.decodeFromString(s, body)

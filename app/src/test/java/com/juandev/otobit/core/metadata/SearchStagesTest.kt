@@ -53,4 +53,25 @@ class SearchStagesTest {
         assertEquals(70.0, MatchScorer.DEFAULT_THRESHOLD, 0.0)
         assertFalse(MatchScorer.isWeak(cand("a", "b", score = 60.0)))
     }
+
+    private fun artistScore(wanted: String, found: String) = MatchScorer.score(
+        MetadataQuery("Song", wanted, null, 200_000), MetadataCandidate("Song", found, "", durationMs = 200_000),
+    )
+
+    @Test fun severalArtistsMatchInAnyOrder_orByOneOfThem() {
+        assertTrue(artistScore("A-ha, Blur", "Blur & A-ha") >= MatchScorer.DEFAULT_THRESHOLD)
+        assertTrue(artistScore("Night Tempo, Anri", "Night Tempo") >= MatchScorer.DEFAULT_THRESHOLD)
+        assertTrue(artistScore("Anri", "Night Tempo feat. Anri") >= MatchScorer.DEFAULT_THRESHOLD)
+        assertTrue(artistScore("Night Tempo, Anri", "Somebody Else") < MatchScorer.DEFAULT_THRESHOLD)
+        assertTrue(artistScore("Night Tempo, Anri", "Night Tempo, Anri") > artistScore("Night Tempo, Anri", "Night Tempo"))
+    }
+
+    @Test fun artistsAreReadFromOneField() {
+        assertEquals(listOf("Night Tempo", "Anri"), artistParts("Night Tempo feat. Anri"))
+        assertEquals(listOf("A", "B", "C", "D"), artistParts("A, B & C / D"))
+        assertEquals(listOf("米津玄師", "菅田将暉"), artistParts("米津玄師×菅田将暉"))
+        assertEquals(listOf("YOASOBI"), artistParts("YOASOBI"))
+        assertEquals(listOf("Lil Nas X"), artistParts("Lil Nas X"))
+        assertEquals(listOf("AC/DC"), artistParts("AC/DC"))
+    }
 }

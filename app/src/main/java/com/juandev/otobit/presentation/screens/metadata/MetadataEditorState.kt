@@ -197,6 +197,15 @@ sealed interface SearchState {
     data object Offline : SearchState
 }
 
+/** The Japanese names of the song, looked up from the search sheet. */
+sealed interface NamesState {
+    data object Idle : NamesState
+    data object Searching : NamesState
+    data class Found(val names: List<String>) : NamesState
+    data object None : NamesState
+    data object Offline : NamesState
+}
+
 /** Audio recognition in the search sheet: what it is doing, or why it has nothing. Found ends up as search results. */
 sealed interface RecognitionState {
     data object Idle : RecognitionState

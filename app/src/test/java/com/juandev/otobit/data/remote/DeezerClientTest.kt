@@ -15,7 +15,7 @@ import java.io.IOException
 
 /** Interceptor that answers by URL substring; records the requests. */
 internal class FakeWeb(private val answers: Map<String, Pair<Int, String>>) {
-    val requests = mutableListOf<Request>()
+    val requests: MutableList<Request> = java.util.Collections.synchronizedList(mutableListOf<Request>())
     val http = OkHttpClient.Builder().addInterceptor { chain ->
         requests += chain.request()
         val url = chain.request().url.toString()

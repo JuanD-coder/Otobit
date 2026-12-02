@@ -234,6 +234,16 @@ class FakeMetadataSearchRepository : com.juandev.otobit.domain.repository.Metada
         return result
     }
 
+    var names: List<String> = emptyList()
+    var namesError: Exception? = null
+    val nameQueries = mutableListOf<List<Any?>>()
+    override suspend fun japaneseTitles(title: String, artist: String?, durationMs: Long?): List<String> {
+        nameQueries += listOf(title, artist, durationMs)
+        gate?.await()
+        namesError?.let { throw it }
+        return names
+    }
+
     /** Candidates by MusicBrainz recording id (audio recognition); an id in [lookupErrors] fails with that error. */
     var recordings: Map<String, List<com.juandev.otobit.core.metadata.MetadataCandidate>> = emptyMap()
     var lookupErrors: Map<String, Exception> = emptyMap()

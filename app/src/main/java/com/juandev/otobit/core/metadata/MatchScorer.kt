@@ -23,6 +23,7 @@ object MatchScorer {
     private const val MIN_LEAD = 5.0
     /** Under this similarity it is another artist, not another spelling of the same one. */
     private const val SAME_ARTIST = 0.6
+    private const val SHARED_ARTIST = 0.85
 
     private val decorations = Regex("""\([^)]*\)|\[[^\]]*]|\bf(ea)?t\.?\s.*|\bfeaturing\s.*""", RegexOption.IGNORE_CASE)
     private val notAlnum = Regex("""[^\p{L}\p{N}]""")
@@ -83,6 +84,18 @@ object MatchScorer {
     /** The best similarity of [x] with any spelling; null when none is in a comparable script. */
     private fun best(x: String, vararg spellings: String?): Double? = spellings.mapNotNull { s -> s?.let { similarity(x, it) } }.maxOrNull()
 
+    /** The whole artist field, or the main artist of either side being among the other's: "A, B" is "B & A", and nearly "A". */
+    private fun artistSimilarity(wanted: String, c: MetadataCandidate): Double? {
+        val whole = best(wanted, c.artist, c.altArtist)
+        val asked = artistParts(wanted)
+        val found = listOfNotNull(c.artist, c.altArtist).map(::artistParts)
+        if (asked.size == 1 && found.all { it.size == 1 }) return whole
+        fun List<String>.has(name: String) = any { normalize(it) == normalize(name) }
+        val together = found.any { it.size == asked.size && it.all(asked::has) }
+        val shared = found.any { it.isNotEmpty() && (it.has(asked.first()) || asked.has(it.first())) }
+        return if (together) 1.0 else if (shared) SHARED_ARTIST else whole
+    }
+
     private fun titleSimilarity(query: MetadataQuery, c: MetadataCandidate) = best(query.title, c.title, c.altTitle)
 
     /** The titles are in different scripts, so nothing says whether they are the same song. */
@@ -96,7 +109,7 @@ object MatchScorer {
         var weight = 0.0
         fun part(w: Double, s: Double?) { weight += w; total += w * (s ?: incomparable) }
         part(50.0, titleSimilarity(query, c))
-        val artistSim = query.artist?.takeIf { it.isNotBlank() }?.let { wanted -> best(wanted, c.artist, c.altArtist).also { part(30.0, it) } }
+        val artistSim = query.artist?.takeIf { it.isNotBlank() }?.let { wanted -> artistSimilarity(wanted, c).also { part(30.0, it) } }
         if (query.durationMs != null) part(20.0, duration ?: 0.0)
         var result = total / weight * 100
         val albumSim = query.album?.takeIf { it.isNotBlank() && c.album.isNotBlank() }?.let { similarity(it, c.album) }
@@ -150,6 +163,14 @@ private val searchNoise = Regex(
 /** [title] without "(Remastered)", "[Official Video]", "feat. X", "320kbps": what to ask a search service. */
 fun searchTitle(title: String): String =
     searchNoise.replace(title, " ").replace(Regex("""\s+"""), " ").trim().ifEmpty { title.trim() }
+
+private val artistSeparator = Regex(
+    """\s*[,;&、，；×]\s*|\s+[/+]\s+|\s*[(\[]?\b(?:feat|ft|featuring)\b\.?\s*|\s+(?:with|and|vs\.?|x)\s+""", RegexOption.IGNORE_CASE,
+)
+
+/** The artists named in one field, main one first. A band with "and" in its name splits too: compare the whole name first. */
+fun artistParts(artist: String): List<String> =
+    artist.split(artistSeparator).map { it.trim().trimEnd(')', ']').trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(artist.trim()) }
 
 /** "Artist - Title" read as a query, only when the artist is unknown; null otherwise. */
 fun splitArtistTitle(query: MetadataQuery): MetadataQuery? {

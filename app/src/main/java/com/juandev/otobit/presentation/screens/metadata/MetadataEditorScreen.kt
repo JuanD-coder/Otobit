@@ -193,6 +193,7 @@ fun MetadataEditorScreen(
         MetadataSearchSheet(
             state = state, artistImage = artistImage,
             onDismiss = { searching = false; viewModel.cancelRecognition() },
+            onFindNames = viewModel::findNames, onSearchAs = viewModel::searchAs,
             onRecognize = viewModel::recognize, onCancelRecognition = viewModel::cancelRecognition,
             onOpenSettings = onOpenSettings?.let { open -> { searching = false; viewModel.cancelRecognition(); open() } },
             onQuery = viewModel::setQuery, onSearch = viewModel::search, onSelect = viewModel::select,
