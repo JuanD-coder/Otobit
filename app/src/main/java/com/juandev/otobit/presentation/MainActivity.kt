@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.juandev.otobit.presentation.ui.components.ProvideRomaji
 import com.juandev.otobit.presentation.screens.allsongs.LocalFavoriteIds
@@ -118,10 +119,12 @@ fun BottomNavScreen() {
     // Activity-scoped: the mini player follows playback on every library screen.
     val playerViewModel: PlayerViewModel = hiltViewModel()
     val favorites by playerViewModel.favoriteIds.collectAsStateWithLifecycle()
-    val playerState by playerViewModel.uiStatePlayer.collectAsStateWithLifecycle()
+    // The position is in it and ticks twice a second: read where it is shown, never here.
+    val playerState = playerViewModel.uiStatePlayer.collectAsStateWithLifecycle()
+    val hasSong by remember { derivedStateOf { playerState.value.currentSelectedSong.id != EMPTY_SONG_DATA.id } }
 
     val showMiniPlayer = noMiniPlayerRoutes.none { destination?.hasRoute(it) == true } &&
-        playerState.currentSelectedSong.id != EMPTY_SONG_DATA.id
+        hasSong
     val barVisible = currentNavItem != null
     // Kept so the bar can still draw its last tab while it slides out.
     var lastNavItem by remember { mutableStateOf(currentNavItem) }
@@ -165,11 +168,12 @@ fun BottomNavScreen() {
                     enter = slideInVertically(slide) { it / 2 } + fadeIn(fade),
                     exit = slideOutVertically(slide) { it / 2 } + fadeOut(fade),
                 ) {
+                    val shown = playerState.value
                     MiniPlayer(
-                        song = playerState.currentSelectedSong,
-                        isPlaying = playerState.isPlaying,
-                        isFavorite = playerState.isFavorite,
-                        progress = playerState.progress,
+                        song = shown.currentSelectedSong,
+                        isPlaying = shown.isPlaying,
+                        isFavorite = shown.isFavorite,
+                        progress = shown.progress,
                         onOpen = { navController.navigate(PlayerNow) },
                         onPlayPause = { playerViewModel.onUIEvents(UIEventsPlayer.PlayPause) },
                         onNext = { playerViewModel.onUIEvents(UIEventsPlayer.SeekToNext) },

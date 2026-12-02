@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.domain.model.LibraryChange
 import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.domain.player.PlaybackState
 import com.juandev.otobit.domain.player.QueueItem
@@ -34,10 +35,11 @@ class SongDeleteViewModelTest {
     private var refreshing = kotlinx.coroutines.CompletableDeferred(Unit)
     private val stored = FakeSongRepository().apply { stored.value = device.map { song(it) } }
     private val songs = object : SongRepository by stored {
-        override suspend fun refreshLibrary() {
+        override suspend fun refreshLibrary(): LibraryChange {
             refreshing.await()
             if (refreshFails) error("no permission")
             stored.stored.value = device.map { song(it) }
+            return LibraryChange(device.size)
         }
     }
     private val metadata = FakeMetadataRepository().apply { overlays.value = (1L..4L).associateWith { MetadataOverlay(it, title = "t") } }

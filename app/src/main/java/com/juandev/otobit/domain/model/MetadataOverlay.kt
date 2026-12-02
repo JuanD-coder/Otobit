@@ -109,10 +109,10 @@ fun buildAlbums(songs: List<SongData>, overlays: Map<Long, MetadataOverlay>): Li
             songCount = group.size,
             artworkUri = group.mapNotNull { it.artworkImgUri }.minOrNull(),
         )
-    }.sortedBy { it.title.lowercase() }
+    }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
 
 /** Artists of [songs] (already overridden), grouped by effective artist name. */
 fun buildArtists(songs: List<SongData>): List<Artist> =
     songs.groupBy { it.artist }.map { (name, group) ->
         Artist(name, group.size, group.mapNotNull { it.artworkImgUri }.minOrNull())
-    }.sortedBy { it.name.lowercase() }
+    }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })

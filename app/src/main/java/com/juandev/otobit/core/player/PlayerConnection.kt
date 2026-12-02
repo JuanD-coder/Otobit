@@ -1,5 +1,6 @@
 package com.juandev.otobit.core.player
 
+import kotlinx.coroutines.withContext
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -71,14 +72,17 @@ class PlayerConnection @Inject constructor(
         // An edited cover must reach the running queue (player, theme seed, notification) without restarting playback.
         scope.launch {
             songRepository.observeSongs().collect { songs ->
-                val updates = _state.value.queue.artworkUpdates(songs)
+                val queue = _state.value.queue
+                val updates = if (queue.isEmpty()) emptyList() else withContext(Dispatchers.Default) { queue.artworkUpdates(songs) }
                 if (updates.isNotEmpty()) withController { applyArtwork(it, updates) }
             }
         }
     }
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = publish(player)
+        // The queue may have thousands of songs: it is only read again when it changed.
+        override fun onEvents(player: Player, events: Player.Events) =
+            publish(player, events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED))
     }
 
     fun connect() {
@@ -110,7 +114,7 @@ class PlayerConnection @Inject constructor(
             }
             failedAttempts = 0
             ready.addListener(listener)
-            publish(ready)
+            publish(ready, queueChanged = true)
             connected = ready
             controller.complete(ready)
         }, ContextCompat.getMainExecutor(context))
@@ -192,7 +196,7 @@ class PlayerConnection @Inject constructor(
         scope.launch { block(controller.await()) }
     }
 
-    private fun publish(player: Player) {
+    private fun publish(player: Player, queueChanged: Boolean) {
         _state.update {
             it.copy(
                 currentSongId = player.currentMediaItem?.mediaId?.toLongOrNull(),
@@ -200,7 +204,7 @@ class PlayerConnection @Inject constructor(
                 durationMs = player.duration.takeIf { d -> d != C.TIME_UNSET } ?: 0L,
                 shuffleEnabled = player.shuffleModeEnabled,
                 repeatMode = player.repeatMode.toRepeatMode(),
-                queue = player.playOrder().map { index -> player.getMediaItemAt(index).toQueueItem(index) },
+                queue = if (queueChanged) player.playOrder().map { index -> player.getMediaItemAt(index).toQueueItem(index) } else it.queue,
                 currentIndex = player.currentMediaItemIndex,
             )
         }

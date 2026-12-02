@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.db
 
+import kotlinx.serialization.Serializable
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -9,6 +10,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+@Serializable
 @Entity(tableName = "playlists")
 data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -23,6 +25,7 @@ data class PlaylistEntity(
  * missing for a while (e.g. an unmounted SD card) drops out of the cache, and a cascade would remove
  * it from every playlist for good. Reads join with `songs`, so missing files are hidden and come back.
  */
+@Serializable
 @Entity(tableName = "playlist_songs", primaryKeys = ["playlistId", "songId"])
 data class PlaylistSongEntity(
     val playlistId: Long,

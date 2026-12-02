@@ -43,6 +43,9 @@ abstract class RepositoryModule {
     abstract fun bindPlaylistFiles(impl: com.juandev.otobit.data.repository.PlaylistFilesImpl): com.juandev.otobit.domain.repository.PlaylistFiles
 
     @Binds
+    abstract fun bindBackupRepository(impl: com.juandev.otobit.data.backup.BackupRepositoryImpl): com.juandev.otobit.domain.repository.BackupRepository
+
+    @Binds
     @Singleton
     abstract fun bindPlaylistRepository(impl: PlaylistRepositoryImpl): PlaylistRepository
 

@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.db
 
+import com.juandev.otobit.domain.model.LibraryChange
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
@@ -62,20 +63,24 @@ abstract class SongDao {
     @Query("SELECT * FROM songs WHERE albumId = :albumId ORDER BY title COLLATE NOCASE")
     abstract fun observeByAlbum(albumId: Long): Flow<List<SongEntity>>
 
-    /** Makes the table match [songs]: inserts new rows, updates changed ones, deletes the rest. */
+    /** Makes the table match [songs]. Rows that are the same are left alone: a write makes every screen read the library again. */
     @Transaction
-    open suspend fun sync(songs: List<SongEntity>) {
-        upsertAll(songs)
-        val keep = songs.mapTo(HashSet()) { it.id }
+    open suspend fun sync(songs: List<SongEntity>): LibraryChange {
+        val stored = getAll().associateBy { it.id }
+        val wanted = songs.associateBy { it.id }
+        val changed = wanted.values.filter { stored[it.id] != it }
+        if (changed.isNotEmpty()) upsertAll(changed)
+        val gone = stored.keys.filterNot(wanted::containsKey)
         // SQLite on API 30 allows 999 bound variables per statement.
-        getAllIds().filterNot(keep::contains).chunked(MAX_BOUND_ARGS).forEach { deleteByIds(it) }
+        gone.chunked(MAX_BOUND_ARGS).forEach { deleteByIds(it) }
+        return LibraryChange(wanted.size, added = changed.count { it.id !in stored }, removed = gone.size)
     }
 
     @Upsert
     protected abstract suspend fun upsertAll(songs: List<SongEntity>)
 
-    @Query("SELECT id FROM songs")
-    protected abstract suspend fun getAllIds(): List<Long>
+    @Query("SELECT * FROM songs")
+    protected abstract suspend fun getAll(): List<SongEntity>
 
     @Query("DELETE FROM songs WHERE id IN (:ids)")
     protected abstract suspend fun deleteByIds(ids: List<Long>)

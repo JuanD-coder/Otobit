@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.datastore
 
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -49,6 +50,25 @@ class AppSettingsLocalDataSource @Inject constructor(
         val PROFILE_NAME = stringPreferencesKey("profile_name")
         val PROFILE_AVATAR = stringPreferencesKey("profile_avatar")
         val LAST_SEED_COLOR = intPreferencesKey("last_seed_color")
+        /** What a backup carries; the avatar is a file. */
+        val TEXTS = listOf(THEME_MODE, COLOR_SOURCE, PLAYER_BACKGROUND, COLOR_STYLE, ARTIST_SHAPE, LYRICS_READING_MODE, LYRICS_ANIMATION, SONG_SORT, PROFILE_NAME) +
+            LibrarySection.entries.map(::libraryLayout)
+    }
+
+    /** The settings as a backup keeps them. */
+    suspend fun snapshot(): Map<String, String> = context.dataStore.data.first().let { prefs ->
+        PreferencesKeys.TEXTS.mapNotNull { key -> prefs[key]?.let { key.name to it } }.toMap() +
+            listOfNotNull(prefs[PreferencesKeys.SONG_SORT_DESCENDING]?.let { PreferencesKeys.SONG_SORT_DESCENDING.name to "$it" })
+    }
+
+    /** Puts a [snapshot] back; what it doesn't have goes back to its default. */
+    suspend fun restore(snapshot: Map<String, String>, avatarPath: String?) {
+        context.dataStore.edit { prefs ->
+            fun <T> put(key: Preferences.Key<T>, value: T?) { if (value == null) prefs.remove(key) else prefs[key] = value }
+            PreferencesKeys.TEXTS.forEach { put(it, snapshot[it.name]) }
+            put(PreferencesKeys.SONG_SORT_DESCENDING, snapshot[PreferencesKeys.SONG_SORT_DESCENDING.name]?.toBooleanStrictOrNull())
+            put(PreferencesKeys.PROFILE_AVATAR, avatarPath)
+        }
     }
 
     private val preferences: Flow<Preferences> = context.dataStore.data

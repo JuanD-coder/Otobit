@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.local.db
 
+import com.juandev.otobit.domain.model.LibraryChange
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,6 +50,18 @@ class SongDaoTest {
 
         assertEquals(listOf(7L), dao.observeAll().first().map { it.id })
     }
+
+    @Test
+    fun sync_tellsWhatChanged_andWritesNothingWhenNothingDid() = runBlocking {
+        assertEquals(LibraryChange(total = 2, added = 2), dao.sync(listOf(song(1, "a"), song(2, "b"))))
+        val before = writes()
+        assertEquals(LibraryChange(total = 2), dao.sync(listOf(song(2, "b"), song(1, "a"))))
+        assertEquals(before, writes())
+        assertEquals(LibraryChange(total = 2, added = 1, removed = 1), dao.sync(listOf(song(1, "edited"), song(3, "c"))))
+        assertEquals(before + 3, writes())
+    }
+
+    private fun writes(): Int = db.openHelper.writableDatabase.query("SELECT total_changes()").use { it.moveToFirst(); it.getInt(0) }
 
     private fun song(id: Long, title: String) = SongEntity(
         id = id,

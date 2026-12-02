@@ -1,5 +1,6 @@
 package com.juandev.otobit.domain.repository
 
+import com.juandev.otobit.domain.model.ListeningLog
 import com.juandev.otobit.domain.model.RankedSong
 import com.juandev.otobit.domain.model.SongData
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +21,8 @@ interface ListeningRepository {
     suspend fun addListening(songId: Long, ms: Long)
     /** Playing time per day, oldest first; only days with some. */
     fun observeListening(): Flow<Map<LocalDate, Long>>
+    /** Everything heard since [from], or ever. */
+    fun observeLog(from: LocalDate?): Flow<ListeningLog>
     fun observeRecentlyPlayed(limit: Int): Flow<List<SongData>>
     fun observeMostPlayed(limit: Int): Flow<List<SongData>>
     /** Played at least 3 times but not in the last 30 days. */

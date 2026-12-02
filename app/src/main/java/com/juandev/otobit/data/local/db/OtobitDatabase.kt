@@ -30,6 +30,7 @@ abstract class OtobitDatabase : RoomDatabase() {
     abstract fun listeningDao(): ListeningDao
     abstract fun songMetadataDao(): SongMetadataDao
     abstract fun artistProfileDao(): ArtistProfileDao
+    abstract fun backupDao(): BackupDao
 }
 
 /** Artists picked by name alone may be someone else's: every profile is looked up again, the old one stays until then. */

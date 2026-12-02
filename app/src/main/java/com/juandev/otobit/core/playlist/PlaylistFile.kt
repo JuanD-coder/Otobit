@@ -85,7 +85,7 @@ private fun entry(path: String, tags: Map<String, String>): PlaylistEntry {
     return PlaylistEntry(read.title, read.artist, read.album, tags[LENGTH]?.toLongOrNull()?.takeIf { it > 0 } ?: seconds?.let { (it * 1000).toLong() }, path, tags[FINGERPRINT]?.ifEmpty { null })
 }
 
-private const val SAME_LENGTH_MS = 3_000L
+internal const val SAME_LENGTH_MS = 3_000L
 private const val TITLE_ONLY = 95.0
 private const val SAME_SOUND = 0.8
 private const val FEW_SOUNDS = 16
@@ -123,7 +123,7 @@ suspend fun matchPlaylist(
     }.distinctBy { it.id }
 }
 
-private fun lookAlike(entry: PlaylistEntry, library: List<SongData>): SongData? {
+internal fun lookAlike(entry: PlaylistEntry, library: List<SongData>): SongData? {
     val query = queryFrom(entry.title, entry.artist, entry.album, entry.durationMs)
     // Without an artist only the title speaks for the song.
     val enough = if (query.artist == null) TITLE_ONLY else MatchScorer.DEFAULT_THRESHOLD

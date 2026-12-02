@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.search
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.conflate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.core.names.NameReadings
@@ -31,9 +33,14 @@ class SearchViewModel @Inject constructor(
         songRepository.observeSongs(), songRepository.observeAlbums(), songRepository.observeArtists(), playlistRepository.observePlaylists(),
     ) { songs, albums, artists, playlists -> SearchResults(songs, albums, artists, playlists) }
 
-    val results: StateFlow<SearchResults> = combine(query, library, names.romaji) { q, all, romaji ->
-        searchLibrary(q, all.songs, all.albums, all.artists, all.playlists, romaji::get)
-    }
+    /** Only used by [results], one at a time. ponytail: grows with the names of the library, gone with the screen. */
+    private val normalized = HashMap<String, String>()
+
+    val results: StateFlow<SearchResults> = combine(query, library, names.romaji, ::Triple)
+        .conflate() // typing faster than it searches skips what was already typed over
+        .map { (q, all, romaji) ->
+            searchLibrary(q, all.songs, all.albums, all.artists, all.playlists, romaji::get) { normalized.getOrPut(it) { normalizeForSearch(it) } }
+        }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
 

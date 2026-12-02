@@ -1,5 +1,8 @@
 package com.juandev.otobit.data.repository
 
+import com.juandev.otobit.domain.model.Play
+import com.juandev.otobit.domain.model.Listened
+import com.juandev.otobit.domain.model.ListeningLog
 import com.juandev.otobit.data.local.db.FavoriteEntity
 import com.juandev.otobit.data.local.db.ListeningDao
 import com.juandev.otobit.data.local.db.PlayEventEntity
@@ -48,6 +51,13 @@ class ListeningRepositoryImpl(
 
     override fun observeListening(): Flow<Map<LocalDate, Long>> =
         dao.observeListening().map { days -> days.associate { LocalDate.ofEpochDay(it.day) to it.ms } }
+
+    override fun observeLog(from: LocalDate?): Flow<ListeningLog> = combine(
+        dao.observeListeningSince(from?.toEpochDay() ?: Long.MIN_VALUE),
+        dao.observePlaysSince(from?.atStartOfDay(zone())?.toInstant()?.toEpochMilli() ?: Long.MIN_VALUE),
+    ) { listened, plays ->
+        ListeningLog(listened.map { Listened(LocalDate.ofEpochDay(it.day), it.songId, it.ms) }, plays.map { Play(it.songId, it.playedAt) })
+    }
 
     override fun observeRecentlyPlayed(limit: Int) = dao.observeRecentlyPlayed(limit).toSongs()
 

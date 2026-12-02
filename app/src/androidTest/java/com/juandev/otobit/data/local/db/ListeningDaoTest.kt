@@ -140,6 +140,21 @@ class ListeningDaoTest {
         )
     }
 
+    @Test
+    fun log_isWhatWasHeardSinceADay_orEver() = runBlocking {
+        val repo = com.juandev.otobit.data.repository.ListeningRepositoryImpl(dao, db.songMetadataDao()) { java.time.ZoneId.of("UTC") }
+        val day = java.time.LocalDate.of(2026, 12, 1)
+        val start = day.toEpochDay() * 86_400_000
+        play(1, start - 1); play(1, start)
+        dao.addListening(day.toEpochDay() - 1, 1, 5); dao.addListening(day.toEpochDay(), 2, 7)
+
+        val since = repo.observeLog(day).first()
+        assertEquals(listOf(com.juandev.otobit.domain.model.Play(1, start)), since.plays)
+        assertEquals(listOf(com.juandev.otobit.domain.model.Listened(day, 2, 7)), since.listened)
+        val ever = repo.observeLog(null).first()
+        assertEquals(2 to 2, ever.plays.size to ever.listened.size)
+    }
+
     private suspend fun play(songId: Long, at: Long) = dao.insertPlayEvent(PlayEventEntity(songId = songId, playedAt = at))
 
     private fun song(id: Long, added: Long = 0) = SongEntity(

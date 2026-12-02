@@ -100,6 +100,17 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
   - S26.10 The numbers of the top are cut at the bottom: fix.
   - S26.11 Mini player: the margin of the cover is thin, not a thick line.
 
+- **S27 (user 2026-12-02, verbatim in L87-L89), branch `feat/backup`:**
+  - S27.1 The three checks left from S26 (playlist with an own picture, mail and GitHub links, exporting twice).
+  - S27.2 "llanza una relise y actuliza el readme": README and a published release, signed with an own key ("la recomenddada").
+  - S27.3 "haz que la app pueda crear bakup": save and restore a backup. Assumption: made by hand from Settings, not by itself; keys and music files left out; a restore replaces what is there.
+  - S27.4 A professional app icon in the style and identity of the app, from references.
+- **S28 (user 2026-12-02, verbatim in L90), branch `feat/stats-and-speed`:**
+  - S28.1 "Haz una aditoria para mejorar el rendimiento de la app": audit, improvements and figures before and after.
+  - S28.2 "una interfaz o pantalla para las estadisticasd de escuha como en oto music". Assumption: the layout is our own, its store page does not describe one.
+  - S28.3 "la opcion poara reescanear los archivos por si ahi nuevos arvhivos que las app no lo toma".
+  - S28.4 HTML with Cosmos references, 5 icon proposals and one in manga or anime style; "te digo que cual dejamos".
+
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
@@ -183,6 +194,14 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R6-T4 | S26.4 | inline | done | 326e95a: PlaylistFileTest, PlaylistTransferViewModelTest green (parser, similarity, fingerprint) |
 | R6-T5 | S26.8, S26.9 | inline | done | d133425: 619 JVM tests, lint and release build pass |
 | R6-T6 | S26.7, all | inline | done | Release build on emulator-5554: options sheet, locate button with 263 songs (frames like a fling), lyrics search, collage light/dark, export, import by similarity and by fingerprint, reorder, album, settings, developer; 48 connected tests, 620 JVM tests, lint; native assess: medium, under_budget |
+| R7-T1 | S27.1 | inline | done | emulator-5554: own picture as hero, mail and both GitHub links open, second export is "Night drive (1).m3u8" |
+| R7-T2 | S27.3 | inline | done | b4431b5; RED: unresolved Backup; 634 JVM, 53 connected; emulator: backup, app data cleared, restored with its picture |
+| R7-T3 | S27.4 | inline | done | 3b483e4; four and then three proposals compared at 32-260 px; A dropped (like a Poke Ball), F chosen; monochrome seen rendered, not on a launcher |
+| R7-T4 | S27.2 | inline | in progress | e801526 README; 2880fd3 own key in ~/.android/otobit (not in git); release pending |
+| R7-T5 | S27.3 | inline | done | 6507b3f, e10d45b: fixes of the native review (data of songs away at backup time). Independent verifier: no blocker. Native review review-37320a0068ce67da approved and acknowledged |
+| R8-T1 | S28.1, S28.3 | inline | done | d4f6f1e; rescan on the emulator: 5 songs the system forgot plus 55 it had half read all came back ("60 songs added"); emulator-5554, 2010 songs, release build: back to the app 1224 -> 334 ms of CPU, playing with the list on screen 532 -> 466 ms/s, closed 42 -> 32 ms/s, cold start the same within noise. Left out: index on play_events (needs a migration), baseline profile, cover color animation, blur of far lyric lines |
+| R8-T2 | S28.2 | inline | done | 4d63338; 649 JVM and 57 connected tests pass; the four ranges seen on the emulator with a seeded history |
+| R8-T3 | S28.4 | inline | done | otobit-iconos.html in Downloads: 6 proposals; the user chose 3 with the pixel kanji of 2 in the red square (L91) |
 
 ## Pending
 
@@ -241,11 +260,30 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - P50 (done, 6303535). Artist profile: one failing Deezer title search drops its whole result until the next day; a language can be changed but not emptied. [verifier]
 
 ### From the native review of 2d28a13..090d7d0 (approved; advisory)
-- P54. The release build is signed with the debug key and nothing stops that APK from being handed out: an own key before sharing it. [R1-001, R3-002]
+- P54 (done, 2880fd3). The release build is signed with the debug key and nothing stops that APK from being handed out: an own key before sharing it. [R1-001, R3-002]
 - P55. Audio recognition, Spotify and writing a merge to files were not tried on the shrunk release build. [R3-001]
 - P56. No test covers which bottom bar tab belongs to which screen. [R3-003]
 - P57. The themed icon was only seen in a preview, not on a launcher with themed icons on.
 - R3-004 asked whether minSdk is at least 26 for the launcher icon: it is 30, nothing to do.
+
+### Found by the performance audit of 2026-12-02, not applied
+- P58. `play_events` has no index on (songId, playedAt): lists that count plays read it whole. Needs Room v10 and its migration test; worth it with tens of thousands of plays.
+- P59. No baseline profile: the first starts after an install or an update run uncompiled code (cold start stayed at about 1.8 s on the emulator). Adds a benchmark module and a plugin.
+- P60. The player screen is composed again on every position tick (2 a second). Pass the position as a lambda to the seek bar and the times only, as the bottom bar now does.
+- P61. Focus lyrics blur every line, also far ones; blurring only the nearest two would look slightly different.
+- P62. Changing cover animates the whole color scheme, so every screen in view is composed on each frame; no cheap fix found.
+- P63. Romaji names are published every 40 names, and each time search and lists run again: publish less often on a big library.
+- P64. Song rows build their menu on every composition and the list has no contentType.
+- P65. The APK carries TagLib for x86_64 (1.3 MB), only useful on emulators.
+- P66. The theme starts with its default colors and flips when the stored ones are read.
+- P67. Search still goes through every name on every letter; names are prepared once and stale searches are skipped, which was enough with 2000 songs.
+
+### From the native review of e801526..e10d45b (backup; approved, advisory)
+- P68. Restore writes the settings after the database is committed: if that write fails it says it failed although the data is in.
+- P69. No space left while the images are read is reported as an incomplete backup.
+- P70. A backup file is left half written when the copy to the chosen place fails.
+- P71. Finding songs by how they look compares all with all and takes the first that fits, not the best one: slow and less exact with thousands of songs that moved.
+- P72. Debug builds carry the release key: one that leaks would install over the published app. [R1-003]
 
 ## Log
 
@@ -337,3 +375,9 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L84 (2026-12-02, user, verbatim):** "Si haz eso y sube los cambios" (branch pushed, device selector untracked: e39a135); then "si yy una cosa y en que en el reproductor quedo redundate la colo de repoducion donde muestra el siguinte y el boton de arriba, elimina el boton de arribapara quitar la redundancia" (merge to main authorized).
 - **L85 (2026-12-02, user, verbatim):** "Si, Ademas mejjora la busqueda de letras y el dieno del componente que lo botones no estan alioneados, en la lista de canciones cuando periono el inidcador que me lleva a la cancion en lla lista sse ve trabado haz que se mas fluido ademas mejoras las opciones de las canciones y agrega icoonos, haz que to pueda importar o exportar una play liista y las caniones que no encuntra busca la pareciidad o huella y si no esta nbo muestrte el campo de la cancion, para la playt list te pedi este fondo y portada [Image #5] es tipo collage con las canciiones, hazlo y clao quuee to puedo colocar mis portadas personllizadas, mejora como se presentan las caniones de los abunes y los fondos de ello, es decir mejorra la interfaz ayudate de skill y de laas referecnias, ademas agrega un pagina donde indique el desarrollador y sus datos publicos como correo  y mejora como se presenta la pagina de configuraciones que se alinean al estilo e identidad, los numeros del top se corta por la parte inferior solucionalo y sobre la margen del pequeno reporiuctor d ela portada era algo delagdo no una margen o linea gruesa" ("Si" answers deleting `feat/player-and-search`: deleted after PR #5, 281ed02, which held it all.)
 - L86 (2026-12-02): S26 implemented in 00eee87, 54c037d, 031ca1b, 326e95a, d133425 and the fix after the emulator run. Risk: none for stored data; album order now follows track numbers (S26.6). Export writes Chromaprint fingerprints (about 4 s a song on the emulator, can be skipped). Not checked: custom cover as hero with a real picture, mail and GitHub links opened.
+- **L87 (2026-12-02, user, verbatim):** "prubalas y con esto llanza una relise y actuliza el readme".
+- **L88 (2026-12-02, user, verbatim):** "la recomenddada ademas haz que la app pueda crear bakup" (own signing key). Risk: item 1 (a restore replaces stored data), item 5 (signing); independent verifier launched; native assess high, review due.
+- **L89 (2026-12-02, user, verbatim):** "Listo lo ultimo para cerras fusca referecncias a unestro estilo e identidad para que disenes un inbic para la app profesional al estilo que quermeos transmitir y lo que representa". Assumption: "inbic" = icon.
+- **L90 (2026-12-02, user, verbatim):** "1, Haz una aditoria para mejorar el rendimiento de la app ademas de una interfaz o pantalla para las estadisticasd de escuha como en oto music la opcion poara reescanear los archivos por si ahi nuevos arvhivos que las app no lo toma, sobre el icono busca referecnia en cosmos haz un html donde pngas las rteferecias y propuestas y te digo que cual dejamos haz 5 propuestas eres toamente libre son lo quue sabes ya sabes que proponerme, ademas dame una propuesta parte al estilo manga oo anime japones" ("1": review consent of the backup). Risk: none (reads and writes the library cache only, which a refresh rebuilds).
+- **L91 (2026-12-02, user, verbatim):** "Dejo la opcion 3 y que el kanji unta en centro en detro del cuadrado rojo, como la opcion 2".
+- **L92 (2026-12-02, user, verbatim):** "deja docmuntadas la mejoorar alladdas que no aplicaste para mas adelante cuando termines, actuliza el readme haz PR y cierra las ramas dejando solo una y lanza la relase, haces push" -> P58 to P72.
