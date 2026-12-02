@@ -149,6 +149,7 @@ fun BottomNavScreen() {
                 ) { innerPadding ->
                     NavigationWrapper(
                         navController = navController,
+                        onToggleFavorite = playerViewModel::toggleFavorite,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }

@@ -78,11 +78,11 @@ class SongListState(
 
     /** The menu of one row. */
     fun menuFor(song: SongData, onEditInfo: (Long) -> Unit, onRemove: ((Long) -> Unit)? = null): List<SongMenuItem> = buildList {
-        add(SongMenuItem("Edit info") { onEditInfo(song.id) })
-        add(SongMenuItem("Add to playlist") { adding = listOf(song.id) })
-        if (onRemove != null) add(SongMenuItem("Remove from playlist") { onRemove(song.id) })
-        add(SongMenuItem("Select") { toggle(song.id) })
-        add(SongMenuItem("Delete from device") { deleting = listOf(song.id) })
+        add(SongMenuItem("Edit info", R.drawable.ic_chunky_edit, tile = true) { onEditInfo(song.id) })
+        add(SongMenuItem("Add to playlist", R.drawable.ic_chunky_add, tile = true) { adding = listOf(song.id) })
+        if (onRemove != null) add(SongMenuItem("Remove from playlist", R.drawable.ic_chunky_remove) { onRemove(song.id) })
+        add(SongMenuItem("Select", R.drawable.ic_chunky_select) { toggle(song.id) })
+        add(SongMenuItem("Delete from device", R.drawable.ic_chunky_trash, danger = true) { deleting = listOf(song.id) })
     }
 
     companion object {
@@ -185,8 +185,8 @@ private fun SelectionPill(
             Box {
                 ChunkyIconButton(onClick = { more = true }) { Icon(painterResource(R.drawable.ic_chunky_more_vert), contentDescription = "More selection options") }
                 OtobitMenu(expanded = more, onDismissRequest = { more = false }) {
-                    OtobitMenuItem("Select all", { more = false; onSelectAll() })
-                    if (onRemove != null && any) OtobitMenuItem("Remove from playlist", { more = false; onRemove() })
+                    OtobitMenuItem("Select all", { more = false; onSelectAll() }, painterResource(R.drawable.ic_chunky_select))
+                    if (onRemove != null && any) OtobitMenuItem("Remove from playlist", { more = false; onRemove() }, painterResource(R.drawable.ic_chunky_remove))
                 }
             }
         }

@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens
 
+import org.junit.Assert.assertNull
+import com.juandev.otobit.presentation.screens.allsongs.glideStart
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.model.SongSort
 import com.juandev.otobit.domain.model.SongSortBy
@@ -49,5 +51,12 @@ class PlayingPlaceTest {
         assertEquals(PlayingPlace.NOWHERE, place(null))
         assertEquals(PlayingPlace.NOWHERE, playingPlace(1, 0, -1))
     }
+    @Test fun aFarSong_isReachedFromAPageAway_aNearOneFromWhereTheListIs() {
+        assertNull(glideStart(target = 12, first = 5, page = 9))
+        assertEquals(188, glideStart(target = 200, first = 5, page = 9)) // 200 - 3 - 9
+        assertEquals(16, glideStart(target = 10, first = 300, page = 9))
+        assertEquals(7, glideStart(target = 1, first = 300, page = 9))
+    }
+
     private fun place(row: Int?) = playingPlace(row, 3, 8)
 }

@@ -122,9 +122,9 @@ fun MiniPlayer(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(58.dp)
-                    // The margin that tells the disc from the pill, whatever the cover's color.
-                    .background(colors.surface, CircleShape)
-                    .padding(4.dp)
+                    // A hairline that tells the disc from the pill, whatever the cover's color.
+                    .background(colors.surface.copy(alpha = 0.7f), CircleShape)
+                    .padding(1.5.dp)
                     .clip(CircleShape)
                     .discShine()
                     .discSpin(isPlaying)

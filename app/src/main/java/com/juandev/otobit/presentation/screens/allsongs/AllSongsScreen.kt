@@ -66,8 +66,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.CompactDisc
 import com.juandev.otobit.presentation.ui.components.NowPlayingBars
-import com.juandev.otobit.presentation.ui.components.OtobitMenu
-import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
 import com.juandev.otobit.presentation.ui.theme.OtobitTheme
 
 @Composable
@@ -173,8 +171,6 @@ fun AllSongsScreenContent(
     }
 }
 
-data class SongMenuItem(val label: String, val onClick: () -> Unit)
-
 /**
  * Metrolist-style row: rounded artwork (or a numbered badge when [trackNumber] is set), title, "artist · duration".
  * The current song gets a primaryContainer pill and animated bars. With a [list], a long press selects the row, and
@@ -279,20 +275,14 @@ fun SongItem(
                 modifier = Modifier.size(18.dp),
             )
         }
-        Box {
-            IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty() && !selecting) {
-                Icon(
-                    painter = painterResource(id = R.drawable.more_options),
-                    contentDescription = "More options",
-                    tint = if (selecting) Color.Transparent else content,
-                )
-            }
-            OtobitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                menuItems.forEach { item ->
-                    OtobitMenuItem(text = item.label, onClick = { menuOpen = false; item.onClick() })
-                }
-            }
+        IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty() && !selecting) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_chunky_more_vert),
+                contentDescription = "More options",
+                tint = if (selecting) Color.Transparent else content,
+            )
         }
+        if (menuOpen) SongOptionsSheet(song, menuItems, onDismiss = { menuOpen = false })
     }
 }
 
