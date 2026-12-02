@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.player
 
+import com.juandev.otobit.core.metadata.searchTitle
+import com.juandev.otobit.core.metadata.queryFrom
 import kotlinx.coroutines.Job
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -49,7 +51,10 @@ data class LyricsUiState(
     val activeIndex: Int = -1,
     /** Manual search results; null while no search is open. */
     val candidates: List<LyricsCandidate>? = null,
-    val searchQuery: String = "",
+    /** The words a manual search starts with, and the length it compares with. */
+    val searchTitle: String = "",
+    val searchArtist: String = "",
+    val durationMs: Long = 0L,
     /** Reading under each line (synced lines, or plain lines); empty when not Japanese or OFF. */
     val readings: List<String?> = emptyList(),
     val readingMode: ReadingMode = ReadingMode.ROMAJI,
@@ -119,7 +124,9 @@ class LyricsViewModel @Inject constructor(
             status = status,
             activeIndex = ready?.let { activeLineIndex(it.lyrics.synced, position + it.lyrics.offsetMs) } ?: -1,
             candidates = candidates,
-            searchQuery = song?.let { listOfNotNull(it.knownArtist, it.title).joinToString(" ") }.orEmpty(),
+            searchTitle = song?.let { searchTitle(queryFrom(it.title, it.knownArtist).title) }.orEmpty(),
+            searchArtist = song?.knownArtist.orEmpty(),
+            durationMs = song?.duration?.toLong() ?: 0L,
             readings = readings.values,
             readingMode = mode,
             isJapanese = readings.japanese,
@@ -186,15 +193,15 @@ class LyricsViewModel @Inject constructor(
         }
     }
 
-    fun search(query: String) {
-        if (query.isBlank()) return
+    fun search(title: String, artist: String) {
+        if (title.isBlank()) return
         val forSong = song?.id
         searchJob?.cancel()
         searchFailed.value = false
         searching.value = true
         searchJob = viewModelScope.launch {
             val results = try {
-                lyricsRepository.search(query)
+                lyricsRepository.search(title, artist, song?.duration?.toLong()?.takeIf { it > 0 })
             } catch (e: IOException) {
                 null
             }

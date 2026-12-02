@@ -33,7 +33,7 @@ class LyricsViewModelTest {
     private class FakeLyrics(var result: () -> Lyrics?) : LyricsRepository {
         val offsets = mutableListOf<Pair<Long, Long>>()
         override suspend fun lyricsFor(song: SongData) = result()
-        override suspend fun search(query: String) = emptyList<LyricsCandidate>()
+        override suspend fun search(title: String, artist: String, durationMs: Long?) = emptyList<LyricsCandidate>()
         override suspend fun choose(songId: Long, candidate: LyricsCandidate) = error("unused")
         override suspend fun setOffset(songId: Long, offsetMs: Long) { offsets += songId to offsetMs }
     }
@@ -95,7 +95,7 @@ class LyricsViewModelTest {
         val repo = object : LyricsRepository {
             override suspend fun lyricsFor(song: SongData): Lyrics? =
                 if (song.id == 1L && ++songOneCalls > 1) gate.await() else null
-            override suspend fun search(query: String) = emptyList<LyricsCandidate>()
+            override suspend fun search(title: String, artist: String, durationMs: Long?) = emptyList<LyricsCandidate>()
             override suspend fun choose(songId: Long, candidate: LyricsCandidate) = error("unused")
             override suspend fun setOffset(songId: Long, offsetMs: Long) = Unit
         }
@@ -119,7 +119,7 @@ class LyricsViewModelTest {
         var fail = true
         val repo = object : LyricsRepository {
             override suspend fun lyricsFor(song: SongData): Lyrics? = null
-            override suspend fun search(query: String): List<LyricsCandidate> = if (fail) throw IOException("offline") else gate.await()
+            override suspend fun search(title: String, artist: String, durationMs: Long?): List<LyricsCandidate> = if (fail) throw IOException("offline") else gate.await()
             override suspend fun choose(songId: Long, candidate: LyricsCandidate) = error("unused")
             override suspend fun setOffset(songId: Long, offsetMs: Long) = Unit
         }
@@ -130,12 +130,12 @@ class LyricsViewModelTest {
         backgroundScope.launch { vm.uiState.collect {} }
         player.state.value = PlaybackState(currentSongId = 1)
 
-        vm.search("x")
+        vm.search("x", "")
         assertEquals(true, vm.uiState.value.searchFailed)
         assertEquals(false, vm.uiState.value.searching)
 
         fail = false
-        vm.search("y") // slow search for song 1
+        vm.search("y", "") // slow search for song 1
         assertEquals(true, vm.uiState.value.searching)
         player.state.value = PlaybackState(currentSongId = 2)
         gate.complete(listOf(LyricsCandidate(9, "t", "a", "al", 1.0, "[00:01.00] x", null, false)))

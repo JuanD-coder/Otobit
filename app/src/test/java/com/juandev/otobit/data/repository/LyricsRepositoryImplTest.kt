@@ -1,5 +1,6 @@
 package com.juandev.otobit.data.repository
 
+import com.juandev.otobit.core.lyrics.JapaneseReadings
 import com.juandev.otobit.data.local.db.LyricsDao
 import com.juandev.otobit.data.local.db.LyricsEntity
 import com.juandev.otobit.data.remote.LrclibClient
@@ -44,7 +45,7 @@ class LyricsRepositoryImplTest {
     fun exactMatch_isParsedCachedAndServedFromCacheNextTime() = runTest {
         val lrclib = FakeLrclib(mapOf("/api/get" to (200 to track(1, 408.0, "[00:01.97] 憂鬱な都市に一人"))))
         val dao = FakeDao()
-        val repo = LyricsRepositoryImpl(dao, LrclibClient(lrclib.client))
+        val repo = LyricsRepositoryImpl(dao, LrclibClient(lrclib.client), JapaneseReadings())
 
         val first = repo.lyricsFor(song)
         val second = repo.lyricsFor(song)
@@ -59,7 +60,7 @@ class LyricsRepositoryImplTest {
     fun romanizedSearchResult_isPickedByDuration() = runTest {
         val results = "[${track(2, 290.0, "[00:01.00] wrong")},${track(3, 409.0, "[00:02.00] 憂鬱")}]"
         val lrclib = FakeLrclib(mapOf("/api/search" to (200 to results)))
-        val repo = LyricsRepositoryImpl(FakeDao(), LrclibClient(lrclib.client))
+        val repo = LyricsRepositoryImpl(FakeDao(), LrclibClient(lrclib.client), JapaneseReadings())
 
         assertEquals(listOf(LyricLine(2_000, "憂鬱")), repo.lyricsFor(song)?.synced)
     }
@@ -68,13 +69,13 @@ class LyricsRepositoryImplTest {
     fun miss_isRemembered_soTheProviderIsNotAskedAgainRightAway() = runTest {
         val lrclib = FakeLrclib(mapOf("/api/search" to (200 to "[]")))
         val dao = FakeDao()
-        val repo = LyricsRepositoryImpl(dao, LrclibClient(lrclib.client))
+        val repo = LyricsRepositoryImpl(dao, LrclibClient(lrclib.client), JapaneseReadings())
 
         assertNull(repo.lyricsFor(song))
         val requestsAfterFirst = lrclib.requests.size
         assertNull(repo.lyricsFor(song))
 
-        assertEquals(3, requestsAfterFirst) // get, field search, free-text search
+        assertEquals(5, requestsAfterFirst) // get, fields, free text, title alone, romaji
         assertEquals(requestsAfterFirst, lrclib.requests.size)
         assertTrue(dao.rows.getValue(7).notFound)
     }
@@ -84,16 +85,16 @@ class LyricsRepositoryImplTest {
         val lrclib = FakeLrclib(mapOf("/api/search" to (200 to "[]")))
         val untagged = song.copy(artist = "<unknown>")
 
-        LyricsRepositoryImpl(FakeDao(), LrclibClient(lrclib.client)).lyricsFor(untagged)
+        LyricsRepositoryImpl(FakeDao(), LrclibClient(lrclib.client), JapaneseReadings()).lyricsFor(untagged)
 
         assertTrue(lrclib.requests.none { it.contains("/api/get") || it.contains("unknown") })
-        assertEquals(2, lrclib.requests.size)
+        assertEquals(3, lrclib.requests.size) // fields, free text, romaji
     }
 
     @Test(expected = IOException::class)
     fun serverError_throws_andCachesNothing() = runTest {
         val dao = FakeDao()
-        val repo = LyricsRepositoryImpl(dao, LrclibClient(FakeLrclib(mapOf("/api/get" to (500 to "oops"))).client))
+        val repo = LyricsRepositoryImpl(dao, LrclibClient(FakeLrclib(mapOf("/api/get" to (500 to "oops"))).client), JapaneseReadings())
         try {
             repo.lyricsFor(song)
         } finally {
@@ -104,7 +105,7 @@ class LyricsRepositoryImplTest {
     @Test
     fun choose_replacesLyrics_andOffsetIsStored() = runTest {
         val dao = FakeDao()
-        val repo = LyricsRepositoryImpl(dao, LrclibClient(FakeLrclib(emptyMap()).client))
+        val repo = LyricsRepositoryImpl(dao, LrclibClient(FakeLrclib(emptyMap()).client), JapaneseReadings())
         val picked = com.juandev.otobit.domain.model.LyricsCandidate(9, "t", "a", "al", 408.0, "[00:03.00] 手動", null, false)
 
         repo.choose(7, picked)
@@ -113,6 +114,53 @@ class LyricsRepositoryImplTest {
         val lyrics = repo.lyricsFor(song)
         assertEquals(listOf(LyricLine(3_000, "手動")), lyrics?.synced)
         assertEquals(500L, lyrics?.offsetMs)
+    }
+
+    @Test
+    fun decoratedTitleAndSeveralArtists_areSearchedByTheirPlainNames() = runTest {
+        val lrclib = FakeLrclib(mapOf("/api/search" to (200 to "[${track(3, 409.0, "[00:02.00] la")}]")))
+        val messy = song.copy(title = "Koibito to Amagumo (Official Video) [HD]", artist = "Lamp feat. Someone")
+
+        assertEquals(listOf(LyricLine(2_000, "la")), LyricsRepositoryImpl(FakeDao(), LrclibClient(lrclib.client), JapaneseReadings()).lyricsFor(messy)?.synced)
+        val fields = lrclib.requests.first { it.contains("track_name") && it.contains("api/search") }
+        assertTrue(fields, fields.contains("track_name=Koibito%20to%20Amagumo&artist_name=Lamp"))
+    }
+
+    @Test
+    fun anotherSongOfTheSameLength_isNotTaken() = runTest {
+        val other = track(3, 408.0, "[00:02.00] no").replace("Koibito to Amagumo", "Completely Different Thing")
+        val lrclib = FakeLrclib(mapOf("/api/search" to (200 to "[$other]")))
+        assertNull(LyricsRepositoryImpl(FakeDao(), LrclibClient(lrclib.client), JapaneseReadings()).lyricsFor(song.copy(title = "Yume Utsutsu")))
+    }
+
+    @Test
+    fun manualSearch_asksInSeveralWays_mergesAndPutsTheBestFirst() = runTest {
+        val far = track(2, 290.0, "[00:01.00] far").replace("Koibito to Amagumo", "Koibito")
+        val results = "[$far,${track(3, 409.0, "[00:02.00] near")},${track(3, 409.0, "[00:02.00] near")}]"
+        val lrclib = FakeLrclib(mapOf("/api/search" to (200 to results)))
+        val found = LyricsRepositoryImpl(FakeDao(), LrclibClient(lrclib.client), JapaneseReadings()).search("Koibito to Amagumo", "Lamp", 408_300)
+
+        assertEquals(listOf(3L, 2L), found.map { it.id })
+        assertTrue(found[0].score > found[1].score)
+        assertEquals(3, lrclib.requests.size) // fields, free text, title alone
+        assertTrue(lrclib.requests.any { it.contains("q=Lamp%20Koibito%20to%20Amagumo") })
+    }
+
+    @Test
+    fun manualSearch_survivesOneFailedWay_andFailsWhenAllDo() = runTest {
+        var calls = 0
+        val flaky = OkHttpClient.Builder().addInterceptor { chain ->
+            calls++
+            if (chain.request().url.queryParameter("q") != null) throw IOException("offline")
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("x")
+                .body("[${track(3, 409.0, "[00:02.00] near")}]".toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        assertEquals(1, LyricsRepositoryImpl(FakeDao(), LrclibClient(flaky), JapaneseReadings()).search("Koibito to Amagumo", "Lamp", 408_300).size)
+        val dead = OkHttpClient.Builder().addInterceptor { throw IOException("offline") }.build()
+        try {
+            LyricsRepositoryImpl(FakeDao(), LrclibClient(dead), JapaneseReadings()).search("a", "", null)
+            org.junit.Assert.fail()
+        } catch (e: IOException) { }
     }
 
     private fun track(id: Long, duration: Double, lrc: String) =
