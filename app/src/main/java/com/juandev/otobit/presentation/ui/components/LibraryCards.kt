@@ -124,17 +124,3 @@ fun LibraryHeader(
         LibraryLayoutButton(layout, onLayoutChange)
     }
 }
-
-/** Intentional empty state: a tonal rounded box with a hint. */
-@Composable
-fun EmptyHint(text: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(24.dp),
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}

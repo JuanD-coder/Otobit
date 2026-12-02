@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation
 
+import com.juandev.otobit.presentation.screens.allsongs.LocalFavoriteIds
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -117,6 +118,7 @@ fun BottomNavScreen() {
 
     // Activity-scoped: the mini player follows playback on every library screen.
     val playerViewModel: PlayerViewModel = hiltViewModel()
+    val favorites by playerViewModel.favoriteIds.collectAsStateWithLifecycle()
     val playerState by playerViewModel.uiStatePlayer.collectAsStateWithLifecycle()
 
     val showMiniPlayer = noMiniPlayerRoutes.none { currentRouteString?.startsWith(it) == true } &&
@@ -140,7 +142,7 @@ fun BottomNavScreen() {
     Box(Modifier.fillMaxSize()) {
         // Content draws behind the floating chrome: Scaffold keeps only the top and side insets, screens pad their
         // scrolling content with LocalBottomChromePadding.
-        CompositionLocalProvider(LocalBottomChromePadding provides chromePadding) {
+        CompositionLocalProvider(LocalBottomChromePadding provides chromePadding, LocalFavoriteIds provides favorites) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),

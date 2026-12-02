@@ -1,5 +1,14 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
+import com.juandev.otobit.presentation.ui.components.StateView
+import com.juandev.otobit.presentation.ui.components.SearchingView
+import com.juandev.otobit.domain.model.SongSort
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.Image
@@ -23,7 +32,6 @@ import com.juandev.otobit.presentation.ui.components.rowClickable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +77,9 @@ fun AllSongsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val list = rememberSongListState()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val rows = rememberLazyListState()
+    var sorting by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         AllSongsScreenContent(
@@ -80,9 +91,16 @@ fun AllSongsScreen(
             onShuffleAll = { viewModel.onUIEvents(UIEventsListSongs.ShuffleAll) },
             list = list,
             menuFor = { song -> list.menuFor(song, onEditInfo) },
+            rows = rows,
+            sort = sort,
+            onSort = { sorting = true },
         )
+        // Song rows come after one header row.
+        val playingRow = uiState.songsList.indexOfFirst { it.id == uiState.currentSongId }.takeIf { it >= 0 }?.plus(1)
+        NowPlayingButton(rows, playingRow.takeUnless { list.selecting }, uiState.isPlaying, Modifier.align(Alignment.BottomEnd))
         SongListActions(list, uiState.songsList, onPlay = { viewModel.onUIEvents(UIEventsListSongs.PlaySelected(it)) })
     }
+    if (sorting) SongSortSheet(sort, onChoose = viewModel::sortBy, onDismiss = { sorting = false })
 }
 
 @Composable
@@ -92,6 +110,9 @@ fun AllSongsScreenContent(
     onShuffleAll: () -> Unit,
     list: SongListState? = null,
     menuFor: (SongData) -> List<SongMenuItem> = { emptyList() },
+    rows: LazyListState = rememberLazyListState(),
+    sort: SongSort = SongSort(),
+    onSort: () -> Unit = {},
 ) {
     val songs = state.songsList
     // 0 = error, 1 = loading, 2 = list; the states crossfade instead of popping.
@@ -103,19 +124,31 @@ fun AllSongsScreenContent(
     }
     Crossfade(targetState = stage, animationSpec = rememberEffectsSpec(), label = "songsState") { target ->
         when (target) {
-            0 -> CenteredMessage((state.loadState as? ScreenLoadState.Error)?.message.orEmpty())
-            1 -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            else -> LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = songListBottomPadding(list))) {
+            0 -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                StateView((state.loadState as? ScreenLoadState.Error)?.message.orEmpty(), detail = "Songs on your device show up here.", icon = R.drawable.ic_chunky_songs)
+            }
+            1 -> Box(Modifier.fillMaxSize(), Alignment.Center) { SearchingView("Loading your songs") }
+            else -> LazyColumn(state = rows, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = songListBottomPadding(list))) {
                 item(key = "header") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
-                        Text(
-                            text = songCountLabel(songs.size),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(songCountLabel(songs.size), style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "Sort songs", onClick = onSort).heightIn(min = 40.dp).padding(end = 12.dp),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_chunky_sort), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                Text(
+                                    sort.by.label + if (sort.descending) " ↓" else " ↑",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
                         FilledTonalButton(onClick = onShuffleAll) {
                             Icon(painterResource(R.drawable.shuffle), contentDescription = null)
                             Spacer(Modifier.size(8.dp))
@@ -139,13 +172,6 @@ fun AllSongsScreenContent(
     }
 }
 
-@Composable
-private fun CenteredMessage(text: String) {
-    Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 data class SongMenuItem(val label: String, val onClick: () -> Unit)
 
 /**
@@ -154,6 +180,9 @@ data class SongMenuItem(val label: String, val onClick: () -> Unit)
  * while something is selected a tap toggles it.
  */
 private val DiscPeek = 22.dp
+
+/** The songs marked as favorites, for the heart in the rows of every list. */
+val LocalFavoriteIds = compositionLocalOf { emptySet<Long>() }
 
 @Composable
 fun SongItem(
@@ -241,6 +270,14 @@ fun SongItem(
             )
         }
         if (isSelected && (checked || trackNumber != null)) NowPlayingBars(animate = isPlaying, color = colors.primary, modifier = Modifier.padding(end = 4.dp))
+        if (song.id in LocalFavoriteIds.current) {
+            Icon(
+                painterResource(R.drawable.ic_chunky_favorite),
+                contentDescription = "Liked",
+                tint = if (isSelected || checked) content else colors.primary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
         Box {
             IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty() && !selecting) {
                 Icon(

@@ -93,6 +93,9 @@ class FakeAppSettingsRepository : AppSettingsRepository {
     val lyricsAnimation = MutableStateFlow(com.juandev.otobit.domain.model.LyricsAnimation.FOCUS)
     override fun getLyricsAnimation(): Flow<com.juandev.otobit.domain.model.LyricsAnimation> = lyricsAnimation
     override suspend fun setLyricsAnimation(animation: com.juandev.otobit.domain.model.LyricsAnimation) { lyricsAnimation.value = animation }
+    val songSort = MutableStateFlow(com.juandev.otobit.domain.model.SongSort())
+    override fun getSongSort(): Flow<com.juandev.otobit.domain.model.SongSort> = songSort
+    override suspend fun setSongSort(sort: com.juandev.otobit.domain.model.SongSort) { songSort.value = sort }
     val profile = MutableStateFlow(UserProfile())
     var failAvatar = false
     override fun getProfile(): Flow<UserProfile> = profile

@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.playlist
 
+import com.juandev.otobit.presentation.ui.components.EmptyHint
 import com.juandev.otobit.core.components.LocalBottomChromePadding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -60,11 +61,11 @@ import com.juandev.otobit.presentation.ui.components.OtobitMessageHost
 import com.juandev.otobit.presentation.ui.components.bounceClickable
 
 /** Playlists that fill themselves: a fixed pattern seed and a chunky icon each. */
-private data class AutoPlaylist(val kind: String, val title: String, val seed: Int, val icon: Int)
+data class AutoPlaylist(val kind: String, val title: String, val seed: Int, val icon: Int)
 
-private const val MONTHLY_TOP = "monthlyTop"
+const val MONTHLY_TOP = "monthlyTop"
 
-private val autoPlaylists = listOf(
+val autoPlaylists = listOf(
     AutoPlaylist(MONTHLY_TOP, "Top this month", 30, R.drawable.ic_chunky_trophy),
     AutoPlaylist(SongCollection.FAVORITES, "Starred", 14, R.drawable.ic_chunky_favorite),
     AutoPlaylist(SongCollection.MOST_PLAYED, "Most played", 18, R.drawable.ic_chunky_top),
@@ -145,11 +146,7 @@ fun PlaylistsScreen(
             }
             if (playlists.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        "No playlists yet. Create one, or add a song from its menu.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    EmptyHint("No playlists yet. Create one, or add a song from its menu.", Modifier.padding(8.dp), icon = R.drawable.ic_chunky_playlists)
                 }
             }
         }

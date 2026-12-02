@@ -6,6 +6,7 @@ import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.datastore.AppSettingsLocalDataSource
 import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
+import com.juandev.otobit.domain.model.SongSort
 import com.juandev.otobit.domain.model.LibraryLayout
 import com.juandev.otobit.domain.model.LibrarySection
 import com.juandev.otobit.domain.model.ThemeSettings
@@ -41,6 +42,10 @@ class AppSettingsRepositoryImpl @Inject constructor(
     override fun getLyricsAnimation(): Flow<LyricsAnimation> = localDataSource.lyricsAnimation
 
     override suspend fun setLyricsAnimation(animation: LyricsAnimation) = localDataSource.setLyricsAnimation(animation)
+
+    override fun getSongSort(): Flow<SongSort> = localDataSource.songSort
+
+    override suspend fun setSongSort(sort: SongSort) = localDataSource.setSongSort(sort)
 
     private val avatarFile get() = File(File(context.filesDir, "profile"), "avatar.jpg")
 

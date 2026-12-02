@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.albums
 
+import com.juandev.otobit.R
+import com.juandev.otobit.presentation.ui.components.StateView
 import com.juandev.otobit.core.components.LocalBottomChromePadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +27,6 @@ import com.juandev.otobit.presentation.ui.components.LibraryHeader
 import kotlinx.coroutines.launch
 import com.juandev.otobit.domain.repository.SongRepository
 import com.juandev.otobit.presentation.ui.components.AlbumCard
-import com.juandev.otobit.presentation.ui.components.EmptyHint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +57,7 @@ fun AlbumsScreen(onAlbumClick: (Album) -> Unit, viewModel: AlbumsViewModel = hil
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) { LibraryHeader("Albums", albums.size, layout, viewModel::setLayout) }
         if (albums.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) { EmptyHint("No albums yet. Add some music to your device.", Modifier.padding(8.dp)) }
+            item(span = { GridItemSpan(maxLineSpan) }) { StateView("No albums yet", detail = "Add some music to your device.", icon = R.drawable.ic_chunky_albums) }
         }
         items(albums, key = { it.id }) { album ->
             if (layout.list) AlbumRow(album, { onAlbumClick(album) }, Modifier.animateItem())

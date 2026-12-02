@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -27,8 +26,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,7 +50,6 @@ import com.juandev.otobit.domain.model.UserProfile
 import com.juandev.otobit.presentation.screens.ranking.RankedSongRow
 import com.juandev.otobit.presentation.ui.components.AlbumCard
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
-import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
 import com.juandev.otobit.presentation.ui.components.EmptyHint
 import com.juandev.otobit.presentation.ui.components.ProfileAvatar
 import com.juandev.otobit.presentation.ui.components.appearStaggered
@@ -62,12 +58,10 @@ import com.juandev.otobit.presentation.ui.components.bounceClickable
 @Composable
 fun HomeScreen(
     onOpenSettings: () -> Unit,
-    onOpenSearch: () -> Unit,
     onAlbumClick: (Album) -> Unit,
     onOpenAlbums: () -> Unit,
     onOpenCollection: (kind: String, title: String) -> Unit,
     onOpenMonthlyTop: () -> Unit,
-    searchPillModifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
@@ -78,30 +72,10 @@ fun HomeScreen(
     val monthlyTop by viewModel.monthlyTop.collectAsStateWithLifecycle()
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        staged(0) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(searchPillModifier)
-                        .height(52.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .bounceClickable(onOpenSearch)
-                        .padding(horizontal = 18.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_chunky_search), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Search", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                }
-                ChunkyIconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
-            }
-        }
         staged(1) { WelcomeBanner(viewModel.greeting, profile, onOpenSettings, (recentlyPlayed + recentlyAdded).mapNotNull { it.artworkImgUri }.distinct().take(4)) }
         staged(2) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -136,7 +110,7 @@ fun HomeScreen(
         }
         staged(10) { SectionHeader("Top this month", onOpenMonthlyTop) }
         staged(11) {
-            if (monthlyTop.isEmpty()) EmptyHint("Play some songs this month to see your ranking", Modifier.padding(horizontal = 16.dp))
+            if (monthlyTop.isEmpty()) EmptyHint("Play some songs this month to see your ranking", Modifier.padding(horizontal = 16.dp), icon = R.drawable.ic_chunky_trophy)
             else Column(Modifier.padding(horizontal = 8.dp)) {
                 monthlyTop.forEach { entry ->
                     RankedSongRow(entry, artworkSize = 48.dp) { viewModel.playFrom(monthlyTop.map { it.song }, entry.song.id) }
@@ -145,7 +119,7 @@ fun HomeScreen(
         }
         staged(4) { SectionHeader("Listen again") { onOpenCollection(SongCollection.RECENT, "History") } }
         staged(5) {
-            if (recentlyPlayed.isEmpty()) EmptyHint("Play some songs to see them here.", Modifier.padding(horizontal = 16.dp))
+            if (recentlyPlayed.isEmpty()) EmptyHint("Play some songs to see them here.", Modifier.padding(horizontal = 16.dp), icon = R.drawable.ic_chunky_history)
             else LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(recentlyPlayed, key = { it.id }) { song ->
                     Column(Modifier.animateItem().width(140.dp).clip(RoundedCornerShape(20.dp)).bounceClickable { viewModel.playFrom(recentlyPlayed, song.id) }.padding(bottom = 8.dp)) {
@@ -159,7 +133,7 @@ fun HomeScreen(
         }
         staged(6) { SectionHeader("Recently added") { onOpenCollection(SongCollection.RECENT_ADDED, "Recently added") } }
         staged(7) {
-            if (recentlyAdded.isEmpty()) EmptyHint("New songs on your device show up here.", Modifier.padding(horizontal = 16.dp))
+            if (recentlyAdded.isEmpty()) EmptyHint("New songs on your device show up here.", Modifier.padding(horizontal = 16.dp), icon = R.drawable.ic_chunky_songs)
             else LazyHorizontalGrid(
                 rows = GridCells.Fixed(2),
                 modifier = Modifier.height(136.dp),
@@ -172,7 +146,7 @@ fun HomeScreen(
         }
         staged(8) { SectionHeader("Albums for you", onOpenAlbums) }
         staged(9) {
-            if (albums.isEmpty()) EmptyHint("Albums from your music appear here.", Modifier.padding(horizontal = 16.dp))
+            if (albums.isEmpty()) EmptyHint("Albums from your music appear here.", Modifier.padding(horizontal = 16.dp), icon = R.drawable.ic_chunky_albums)
             else LazyRow(contentPadding = PaddingValues(horizontal = 8.dp)) {
                 items(albums, key = { it.id }) { album -> AlbumCard(album, { onAlbumClick(album) }, Modifier.animateItem().width(160.dp)) }
             }

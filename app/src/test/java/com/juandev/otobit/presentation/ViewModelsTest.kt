@@ -33,7 +33,7 @@ class ViewModelsTest {
     @Test
     fun allSongs_refreshesLibrary_andIsReadyWithStoredSongs() = runTest(UnconfinedTestDispatcher()) {
         val repo = FakeSongRepository(mediaStore = listOf(song(1), song(2)))
-        val vm = AllSongsViewModel(FakeMusicPlayer(), repo)
+        val vm = AllSongsViewModel(FakeMusicPlayer(), repo, FakeAppSettingsRepository())
         backgroundScope.launch { vm.uiState.collect {} }
 
         assertEquals(1, repo.refreshCalls)
@@ -43,7 +43,7 @@ class ViewModelsTest {
 
     @Test
     fun allSongs_emptyLibrary_isError() = runTest(UnconfinedTestDispatcher()) {
-        val vm = AllSongsViewModel(FakeMusicPlayer(), FakeSongRepository())
+        val vm = AllSongsViewModel(FakeMusicPlayer(), FakeSongRepository(), FakeAppSettingsRepository())
         backgroundScope.launch { vm.uiState.collect {} }
 
         assertEquals(ScreenLoadState.Error("No songs found"), vm.uiState.value.loadState)
@@ -53,7 +53,7 @@ class ViewModelsTest {
     fun allSongs_refreshFailure_isError_andKeepsCachedSongs() = runTest(UnconfinedTestDispatcher()) {
         val repo = FakeSongRepository(refreshError = SecurityException("no permission"))
         repo.stored.value = listOf(song(7))
-        val vm = AllSongsViewModel(FakeMusicPlayer(), repo)
+        val vm = AllSongsViewModel(FakeMusicPlayer(), repo, FakeAppSettingsRepository())
         backgroundScope.launch { vm.uiState.collect {} }
 
         assertEquals(ScreenLoadState.Error("Failed to load songs: no permission"), vm.uiState.value.loadState)
@@ -63,7 +63,7 @@ class ViewModelsTest {
     @Test
     fun allSongs_songSelected_playsWholeLibraryFromThatSong_keepingShuffleMode_andMarksCurrent() = runTest(UnconfinedTestDispatcher()) {
         val player = FakeMusicPlayer()
-        val vm = AllSongsViewModel(player, FakeSongRepository(mediaStore = listOf(song(1), song(2), song(3))))
+        val vm = AllSongsViewModel(player, FakeSongRepository(mediaStore = listOf(song(1), song(2), song(3))), FakeAppSettingsRepository())
         backgroundScope.launch { vm.uiState.collect {} }
         player.state.value = PlaybackState(currentSongId = 2)
 
@@ -79,7 +79,7 @@ class ViewModelsTest {
     @Test
     fun allSongs_shuffleAll_playsWholeLibraryWithShuffleOn() = runTest(UnconfinedTestDispatcher()) {
         val player = FakeMusicPlayer()
-        val vm = AllSongsViewModel(player, FakeSongRepository(mediaStore = listOf(song(1), song(2), song(3))))
+        val vm = AllSongsViewModel(player, FakeSongRepository(mediaStore = listOf(song(1), song(2), song(3))), FakeAppSettingsRepository())
         backgroundScope.launch { vm.uiState.collect {} }
 
         vm.onUIEvents(UIEventsListSongs.ShuffleAll)

@@ -2,6 +2,7 @@ package com.juandev.otobit.presentation.screens.search
 
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.Artist
+import com.juandev.otobit.domain.model.Playlist
 import com.juandev.otobit.presentation.song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,6 +32,23 @@ class SearchLogicTest {
         assertEquals(listOf(2L), searchLibrary("ninos", songs, albums, artists).songs.map { it.id })
     }
 
+    @Test fun findsPlaylists_theUsersAndTheAutomaticOnes() {
+        val mine = listOf(Playlist(1, "Canción de viaje", 3), Playlist(2, "Gym", 1))
+        val r = searchLibrary("cancion", songs, albums, artists, mine)
+        assertEquals(listOf(1L), r.playlists.map { it.id })
+        assertEquals(listOf("Most played"), searchLibrary("most", songs, albums, artists, mine).autoPlaylists.map { it.title })
+    }
+
+    @Test fun aFilterShowsOnlyItsKind() {
+        val r = searchLibrary("lamp", songs, albums, artists, listOf(Playlist(1, "Lamp mix", 3)))
+        assertEquals(r, r.only(SearchFilter.ALL))
+        assertEquals(SearchResults(songs = r.songs), r.only(SearchFilter.SONGS))
+        assertEquals(SearchResults(artists = r.artists), r.only(SearchFilter.ARTISTS))
+        assertEquals(SearchResults(albums = r.albums), r.only(SearchFilter.ALBUMS))
+        assertEquals(listOf("Lamp mix"), r.only(SearchFilter.PLAYLISTS).playlists.map { it.name })
+        assertTrue(searchLibrary("yoasobi", songs, albums, artists).only(SearchFilter.ALBUMS).isEmpty)
+    }
+
     @Test fun filtersAlbumsAndArtists() {
         val r = searchLibrary("lamp", songs, albums, artists)
         assertEquals(listOf("Misc"), r.albums.map { it.title })
@@ -44,9 +62,9 @@ class SearchRomajiTest {
 
     @Test fun romajiMatches_ignoringCaseAccentsAndSpaces() {
         val lookup: (String) -> String? = romaji::get
-        assertEquals(listOf(1L), searchLibrary("koibito", songs, emptyList(), emptyList(), lookup).songs.map { it.id })
-        assertEquals(listOf(1L), searchLibrary("KoibitoToAma", songs, emptyList(), emptyList(), lookup).songs.map { it.id })
-        assertEquals(listOf(1L), searchLibrary("tokyo", songs, emptyList(), emptyList(), lookup).songs.map { it.id })
+        assertEquals(listOf(1L), searchLibrary("koibito", songs, emptyList(), emptyList(), romaji = lookup).songs.map { it.id })
+        assertEquals(listOf(1L), searchLibrary("KoibitoToAma", songs, emptyList(), emptyList(), romaji = lookup).songs.map { it.id })
+        assertEquals(listOf(1L), searchLibrary("tokyo", songs, emptyList(), emptyList(), romaji = lookup).songs.map { it.id })
     }
 
     @Test fun withoutLookup_romajiDoesNotMatch() {

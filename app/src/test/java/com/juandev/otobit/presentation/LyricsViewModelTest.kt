@@ -132,9 +132,11 @@ class LyricsViewModelTest {
 
         vm.search("x")
         assertEquals(true, vm.uiState.value.searchFailed)
+        assertEquals(false, vm.uiState.value.searching)
 
         fail = false
         vm.search("y") // slow search for song 1
+        assertEquals(true, vm.uiState.value.searching)
         player.state.value = PlaybackState(currentSongId = 2)
         gate.complete(listOf(LyricsCandidate(9, "t", "a", "al", 1.0, "[00:01.00] x", null, false)))
         assertEquals(null, vm.uiState.value.candidates)

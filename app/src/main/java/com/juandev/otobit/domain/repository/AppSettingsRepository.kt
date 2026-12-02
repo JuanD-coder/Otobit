@@ -2,6 +2,7 @@ package com.juandev.otobit.domain.repository
 
 import com.juandev.otobit.domain.model.LyricsAnimation
 import com.juandev.otobit.domain.model.ReadingMode
+import com.juandev.otobit.domain.model.SongSort
 import com.juandev.otobit.domain.model.LibraryLayout
 import com.juandev.otobit.domain.model.LibrarySection
 import com.juandev.otobit.domain.model.ThemeSettings
@@ -25,6 +26,10 @@ interface AppSettingsRepository {
     fun getLyricsAnimation(): Flow<LyricsAnimation>
 
     suspend fun setLyricsAnimation(animation: LyricsAnimation)
+
+    fun getSongSort(): Flow<SongSort>
+
+    suspend fun setSongSort(sort: SongSort)
 
     fun getProfile(): Flow<UserProfile>
 

@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import com.juandev.otobit.presentation.ui.components.StateView
+import com.juandev.otobit.core.components.LibraryActionButtons
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,7 +68,6 @@ import com.juandev.otobit.presentation.ui.components.AlbumCard
 import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.artworkEnter
-import com.juandev.otobit.presentation.ui.components.EmptyHint
 
 private val AUTO_KINDS = setOf(
     SongCollection.RECENT, SongCollection.FAVORITES, SongCollection.MOST_PLAYED,
@@ -164,7 +165,7 @@ fun CollectionScreen(
                 }
                 if (songs.isNotEmpty()) item(key = "songs-title") { SectionTitle("Songs") }
             }
-            if (songs.isEmpty()) item(key = "empty") { EmptyHint(viewModel.emptyMessage, Modifier.animateItem().padding(horizontal = 16.dp)) }
+            if (songs.isEmpty()) item(key = "empty") { StateView(viewModel.emptyMessage, Modifier.animateItem(), icon = R.drawable.ic_chunky_songs) }
             itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
                 SongItem(
                     song = song,
@@ -223,8 +224,9 @@ private fun CompactBar(title: String, progress: Float, onBack: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 12.dp).alpha(progress),
+                modifier = Modifier.weight(1f).padding(horizontal = 12.dp).alpha(progress),
             )
+            LibraryActionButtons()
         }
     }
 }

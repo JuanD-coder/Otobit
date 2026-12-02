@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.ranking
 
+import com.juandev.otobit.presentation.ui.components.StateView
+import com.juandev.otobit.core.components.LibraryActionButtons
 import com.juandev.otobit.core.components.LocalBottomChromePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -46,7 +47,6 @@ import com.juandev.otobit.domain.model.RankMovement
 import com.juandev.otobit.domain.model.RankedSong
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
-import com.juandev.otobit.presentation.ui.components.EmptyHint
 import com.juandev.otobit.presentation.ui.components.JapanesePatternBackground
 import com.juandev.otobit.presentation.ui.components.NameWithRomaji
 import com.juandev.otobit.presentation.ui.components.PatternShape
@@ -76,8 +76,12 @@ fun RankingScreen(onBack: () -> Unit, viewModel: RankingViewModel = hiltViewMode
         item(key = "header") {
             Box(Modifier.fillMaxWidth().background(colors.surfaceContainerLow)) {
                 JapanesePatternBackground(PatternShape.ASANOHA, Modifier.matchParentSize(), alpha = 0.07f)
-                Column(Modifier.statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)) {
-                    ChunkyIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                Column(Modifier.padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        ChunkyIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                        Spacer(Modifier.weight(1f))
+                        LibraryActionButtons()
+                    }
                     Column(Modifier.padding(start = 12.dp)) {
                         Text("Top this month", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                         Text(month.label(), style = MaterialTheme.typography.titleMedium, color = colors.primary)
@@ -91,9 +95,9 @@ fun RankingScreen(onBack: () -> Unit, viewModel: RankingViewModel = hiltViewMode
         }
         if (entries.isEmpty()) {
             item(key = "empty") {
-                EmptyHint(
-                    if (canGoNext) "No plays recorded in ${month.label()}." else "Play some songs this month to see your ranking",
-                    Modifier.padding(horizontal = 16.dp),
+                StateView(
+                    if (canGoNext) "No plays recorded in ${month.label()}" else "Play some songs this month to see your ranking",
+                    icon = R.drawable.ic_chunky_trophy,
                 )
             }
         } else {
