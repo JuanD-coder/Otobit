@@ -118,8 +118,10 @@ class HomeViewModelTest {
     @Test fun listeningTime_isSummarized() {
         val today = java.time.LocalDate.now()
         listening.listening.value = mapOf(today to 60_000L, today.minusDays(40) to 5L)
-        assertEquals(60_000L, vm().listening.value.todayMs)
-        assertEquals(60_005L, vm().listening.value.totalMs)
+        val vm = vm()
+        kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { vm.listening.collect {} }
+        assertEquals(60_000L, vm.listening.value.todayMs)
+        assertEquals(60_005L, vm.listening.value.totalMs)
     }
 
     @Test fun shuffleAll_playsTheWholeLibraryShuffled() {

@@ -78,11 +78,11 @@ private val PRESETS = listOf(15, 30, 45, 60, 90)
 
 internal fun clampSleep(minutes: Int) = minutes.coerceIn(STEP, MAX_SLEEP)
 
-/** Minutes the dial shows for a touch at ([x], [y]) from its center: zero at the top, clockwise, never across the top. */
-internal fun dialMinutes(x: Float, y: Float, current: Int): Int {
+/** Minutes the dial shows for a touch at ([x], [y]) from its center: zero at the top, clockwise. A drag passes its [current] minutes and never crosses the top. */
+internal fun dialMinutes(x: Float, y: Float, current: Int?): Int {
     val turn = ((atan2(x, -y) / (2 * PI) + 1) % 1).toFloat()
     val touched = clampSleep((turn * MAX_SLEEP / STEP).roundToInt() * STEP)
-    return if (abs(touched - current) > MAX_SLEEP / 2) (if (current > MAX_SLEEP / 2) MAX_SLEEP else STEP) else touched
+    return if (current != null && abs(touched - current) > MAX_SLEEP / 2) (if (current > MAX_SLEEP / 2) MAX_SLEEP else STEP) else touched
 }
 
 /** A dial to set when the music stops; [endsAtMs] is null while no timer runs. [onSelect] with null turns it off. */
@@ -153,7 +153,7 @@ private fun SleepDial(minutes: Int, onChange: (Int) -> Unit, caption: String, mo
                 setProgress { change(clampSleep((it / STEP).roundToInt() * STEP)); true }
             }
             .pointerInput(Unit) {
-                detectTapGestures { p -> change(dialMinutes(p.x - size.width / 2f, p.y - size.height / 2f, current)) }
+                detectTapGestures { p -> change(dialMinutes(p.x - size.width / 2f, p.y - size.height / 2f, current = null)) }
             }
             .pointerInput(Unit) {
                 detectDragGestures { pointer, _ ->

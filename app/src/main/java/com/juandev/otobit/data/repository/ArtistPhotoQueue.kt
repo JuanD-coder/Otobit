@@ -69,7 +69,7 @@ class ArtistPhotoQueue(
     /** Puts [names] at the front, unless they were already looked up. */
     fun prioritize(names: List<String>) {
         synchronized(lock) {
-            val first = names.map { artistKey(it) }.filter { it in waiting }.map { it to waiting.remove(it)!! }
+            val first = names.map { artistKey(it) }.mapNotNull { key -> waiting.remove(key)?.let { key to it } }
             val rest = waiting.toList()
             waiting.clear()
             waiting.putAll(first + rest)

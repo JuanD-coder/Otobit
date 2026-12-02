@@ -63,6 +63,16 @@ class ArtistPhotoQueueTest {
         assertEquals(listOf("f", "e"), asked.drop(3))
     }
 
+    @Test fun twoSpellingsOfOneArtistOnScreen_areOneInTheQueue() = runTest {
+        gate = CompletableDeferred()
+        val queue = queue()
+        queue.start(); runCurrent()
+        queue.prioritize(listOf("f", "F", "f"))
+        gate.complete(Unit)
+        advanceTime()
+        assertEquals(listOf("f", "e"), asked.drop(3))
+    }
+
     @Test fun offlineNothingIsAsked() = runTest {
         online.value = false
         val queue = queue()

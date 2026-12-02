@@ -16,6 +16,11 @@ class SleepDialTest {
         assertEquals(5, dialMinutes(x = -0.1f, y = -1f, current = 10))
     }
 
+    @Test fun aTapGoesWhereItIs_howeverFar() {
+        assertEquals(100, dialMinutes(x = -0.866f, y = -0.5f, current = null))
+        assertEquals(15, dialMinutes(x = 1f, y = -1f, current = null))
+    }
+
     @Test fun buttonsStayInRange() {
         assertEquals(120, clampSleep(125)); assertEquals(5, clampSleep(0)); assertEquals(35, clampSleep(35))
     }

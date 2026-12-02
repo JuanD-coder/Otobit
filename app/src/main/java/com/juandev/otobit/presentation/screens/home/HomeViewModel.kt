@@ -92,9 +92,10 @@ class HomeViewModel(
 
     fun refreshMixes() { refreshes.value++ }
 
+    /** Summed up again each time the screen comes back, so "today" follows the day. */
     val listening: StateFlow<ListeningSummary> = listeningRepository.observeListening()
         .map { summarizeListening(it, LocalDate.now()) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, summarizeListening(emptyMap(), LocalDate.now()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), summarizeListening(emptyMap(), LocalDate.now()))
 
     fun playFrom(songs: List<SongData>, songId: Long) = player.playSongs(songs, songId)
 
