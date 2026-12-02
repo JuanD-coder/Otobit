@@ -1,9 +1,9 @@
 package com.juandev.otobit.presentation.screens.artists
 
+import com.juandev.otobit.presentation.screens.metadata.FileWrite
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.core.artists.DuplicateGroup
-import com.juandev.otobit.core.artists.artistDuplicateKey
 import com.juandev.otobit.core.artists.findArtistDuplicates
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -59,7 +59,7 @@ class ArtistMergeViewModel internal constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MergeUiState())
 
     private fun DuplicateGroup.toUi(edit: Edit?): GroupUi {
-        val selected = edit?.selected ?: variants.filter { artistDuplicateKey(it.name) == keepKey }.map { it.name }.toSet()
+        val selected = edit?.selected ?: variants.filter { isSafe(it.name) }.map { it.name }.toSet()
         val name = edit?.keep ?: keep
         val valid = name.isNotBlank() && name.trim() != "<unknown>"
         return GroupUi(
@@ -91,5 +91,5 @@ class ArtistMergeViewModel internal constructor(
 
     fun undo() = merger.undo()
 
-    fun fileWritten(songId: Long) = merger.fileWritten(songId)
+    fun onFile(songId: Long, write: FileWrite) = merger.onFile(songId, write)
 }

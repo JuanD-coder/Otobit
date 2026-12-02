@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.artists
 
+import com.juandev.otobit.presentation.screens.metadata.FileWrite
 import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.domain.model.MetadataOverlay
 import com.juandev.otobit.presentation.FakeMetadataRepository
@@ -186,7 +187,7 @@ class ArtistMergeViewModelTest {
     @Test fun a_song_written_to_its_file_is_no_longer_undone() {
         val v = vm(); val id = v.group().id
         v.toggle(id, "Radiohea"); v.merge(id)                                       // songs 4 and 5
-        v.fileWritten(4); v.fileWritten(4); v.fileWritten(99)
+        v.onFile(4, FileWrite.WRITTEN); v.onFile(4, FileWrite.WRITTEN); v.onFile(99, FileWrite.WRITTEN)
         assertEquals("Merged 2 songs into Radiohead. 1 music file was changed too; Undo covers the rest", v.state.value.notice?.text)
         v.undo()
         assertEquals(setOf(4L), metadata.overlays.value.keys)                       // the file and the app still agree
@@ -194,7 +195,7 @@ class ArtistMergeViewModelTest {
     }
 
     @Test fun nothing_can_be_undone_once_every_file_is_written() {
-        val v = vm(); v.merge(v.group().id); v.fileWritten(5)
+        val v = vm(); v.merge(v.group().id); v.onFile(5, FileWrite.WRITTEN)
         assertEquals("Merged 1 song into Radiohead. The music files were changed too, so this can't be undone here", v.state.value.notice?.text)
         assertFalse(v.state.value.notice!!.undoable)
         v.undo()
@@ -212,6 +213,29 @@ class ArtistMergeViewModelTest {
 
     @Test fun undo_with_no_later_edit_leaves_no_overlay() {
         val v = vm(); v.merge(v.group().id); v.undo()
+        assertTrue(metadata.overlays.value.isEmpty())
+    }
+
+    @Test fun undo_waits_for_a_file_that_is_being_written() {
+        val left = vm(); val id = left.group().id
+        left.toggle(id, "Radiohea"); left.merge(id)                                 // songs 4 and 5
+        left.onFile(4, FileWrite.STARTED)
+        left.viewModelScope.cancel()                                                // the write goes on
+        val back = vm()
+        assertTrue(back.state.value.busy)
+        back.undo()
+        assertEquals(setOf(4L, 5L), metadata.overlays.value.keys)
+        back.onFile(4, FileWrite.WRITTEN)
+        assertFalse(back.state.value.busy)
+        back.undo()
+        assertEquals(setOf(4L), metadata.overlays.value.keys)
+    }
+
+    @Test fun a_file_that_could_not_be_written_is_still_undone() {
+        val v = vm(); v.merge(v.group().id)
+        v.onFile(5, FileWrite.STARTED); v.onFile(5, FileWrite.UNTOUCHED)
+        assertFalse(v.state.value.busy)
+        v.undo()
         assertTrue(metadata.overlays.value.isEmpty())
     }
 }

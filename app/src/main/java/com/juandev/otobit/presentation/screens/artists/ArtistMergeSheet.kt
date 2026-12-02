@@ -56,7 +56,7 @@ fun ArtistMergeSheet(
                         Row {
                             if (n.undoable) TextButton(onClick = viewModel::undo, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo") }
                             if (n.songIds.isNotEmpty()) TextButton(
-                                onClick = { tagWriter.saveSongs(n.songIds, showSheet = true, artistOnly = true, onWritten = viewModel::fileWritten) },
+                                onClick = { tagWriter.saveSongs(n.songIds, showSheet = true, artistOnly = true, onFile = viewModel::onFile) },
                                 enabled = !busy,
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("Also write to the music files") }

@@ -51,7 +51,7 @@ fun MetadataOverlay?.merged(patch: MetadataOverlay, manual: Boolean, now: Long):
         add(MetadataField.ALBUM, patch.album); add(MetadataField.ALBUM_ARTIST, patch.albumArtist)
         add(MetadataField.YEAR, patch.year); add(MetadataField.TRACK, patch.trackNumber)
         add(MetadataField.DISC, patch.discNumber); add(MetadataField.GENRE, patch.genre)
-        add(MetadataField.COVER, patch.coverPath); add(MetadataField.LANGUAGE, patch.language)
+        add(MetadataField.COVER, patch.coverPath); add(MetadataField.LANGUAGE, patch.language?.ifBlank { null })
     }
     return old.copy(
         title = pick(MetadataField.TITLE, old.title, patch.title),
@@ -63,7 +63,7 @@ fun MetadataOverlay?.merged(patch: MetadataOverlay, manual: Boolean, now: Long):
         discNumber = pick(MetadataField.DISC, old.discNumber, patch.discNumber),
         genre = pick(MetadataField.GENRE, old.genre, patch.genre),
         coverPath = pick(MetadataField.COVER, old.coverPath, patch.coverPath),
-        language = pick(MetadataField.LANGUAGE, old.language, patch.language),
+        language = pick(MetadataField.LANGUAGE, old.language, patch.language)?.ifBlank { null }, // "" empties it
         mbRecordingId = patch.mbRecordingId ?: old.mbRecordingId,
         mbReleaseId = patch.mbReleaseId ?: old.mbReleaseId,
         mbArtistId = patch.mbArtistId ?: old.mbArtistId,

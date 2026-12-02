@@ -83,4 +83,14 @@ class DeezerClientTest {
     @Test(expected = IOException::class) fun anHttpErrorIsAnIOException() = runTest {
         DeezerClient(FakeWeb(mapOf("search/artist" to (500 to "boom"))).http).findArtist("X")
     }
+
+    @Test fun aTitleSearchThatFailsOnceIsTriedAgain() = runTest {
+        var calls = 0
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            if (++calls == 1) throw IOException("hiccup")
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("x")
+                .body("""{"data":[{"id":1,"title":"Song","artist":{"id":7,"name":"Lamp"}}]}""".toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        assertEquals(7L, DeezerClient(http).singerOf("Lamp", listOf("Song")))
+    }
 }

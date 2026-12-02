@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.artists
 
+import com.juandev.otobit.presentation.screens.metadata.FileWrite
+import kotlinx.coroutines.flow.update
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.domain.model.MetadataOverlay
@@ -12,7 +14,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,23 +50,29 @@ class ArtistMerger internal constructor(
     private var lastMerge: List<Undo> = emptyList()
     private var text = ""
     private var written = 0
+    private var running = false
+    /** Songs whose file is being written right now: Undo waits for them, also when the screen that asked is gone. */
+    private val writing = mutableSetOf<Long>()
 
     /** Claims the run before any suspending work, so a double tap can't start two. */
     private fun start(block: suspend () -> String) {
-        if (_status.getAndUpdate { it.copy(busy = true) }.busy) return
+        if (_status.value.busy) return
+        running = true
+        _status.update { it.copy(busy = true) }
         scope.launch {
             text = block()
-            publish(busy = false)
+            running = false
+            publish()
         }
     }
 
-    private fun publish(busy: Boolean) {
+    private fun publish() {
         val files = when {
             written == 0 -> ""
             lastMerge.isEmpty() -> ". The music files were changed too, so this can't be undone here"
             else -> ". ${if (written == 1) "1 music file was" else "$written music files were"} changed too; Undo covers the rest"
         }
-        _status.value = MergeStatus(busy, MergeNotice(text + files, lastMerge.map { it.songId }))
+        _status.value = MergeStatus(running || writing.isNotEmpty(), MergeNotice(text + files, lastMerge.map { it.songId }))
     }
 
     /** Gives the songs of every artist in [from] the artist [keep]. */
@@ -111,12 +118,14 @@ class ArtistMerger internal constructor(
         }
     }
 
-    /** The song's file now has the merged artist too, and Undo doesn't change files. */
-    fun fileWritten(songId: Long) {
-        val left = lastMerge.filter { it.songId != songId }
-        if (left.size == lastMerge.size) return
-        lastMerge = left
-        written++
-        publish(_status.value.busy)
+    /** A written file has the merged artist too, and Undo doesn't change files: that song leaves it. */
+    fun onFile(songId: Long, write: FileWrite) {
+        if (write == FileWrite.STARTED) writing += songId else writing -= songId
+        if (write == FileWrite.WRITTEN) {
+            val left = lastMerge.filter { it.songId != songId }
+            if (left.size < lastMerge.size) written++
+            lastMerge = left
+        }
+        publish()
     }
 }

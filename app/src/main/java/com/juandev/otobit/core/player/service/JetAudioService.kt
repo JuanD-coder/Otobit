@@ -1,5 +1,7 @@
 package com.juandev.otobit.core.player.service
 
+import androidx.media3.common.util.UnstableApi
+import androidx.annotation.OptIn
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
@@ -80,6 +82,7 @@ class JetAudioService : MediaSessionService() {
 
     private inner class SessionCallback : MediaSession.Callback {
 
+        @OptIn(UnstableApi::class) // the session commands builder
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo

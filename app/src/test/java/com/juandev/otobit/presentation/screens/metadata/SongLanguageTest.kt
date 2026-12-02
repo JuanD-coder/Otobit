@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.metadata
 
+import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.core.metadata.MetadataCandidate
 import com.juandev.otobit.core.metadata.MbReleaseDetail
 import com.juandev.otobit.core.metadata.enrichedWith
@@ -63,5 +64,22 @@ class SongLanguageTest {
 
     @Test fun theFieldShowsTheChosenLanguage_elseTheDetectedOne() {
         assertEquals("Korean", languageLabel("ko", "ja")); assertEquals("Japanese (detected)", languageLabel("", "ja")); assertEquals("Not set", languageLabel("", null))
+    }
+
+    @Test fun aLanguageCanBeEmptied_andIsNoLongerLocked() {
+        val stored = MetadataOverlay(1, title = "T", language = "ja", lockedFields = setOf(MetadataField.TITLE, MetadataField.LANGUAGE))
+        val form = EditorForm.of(FormValues(title = "T", language = "ja"), stored).edit(MetadataField.LANGUAGE, "")
+        assertTrue(form.dirty)
+        assertEquals(setOf(MetadataField.TITLE), form.locked)
+        assertTrue(form.locked != form.lockedAfterManualSave) // so the lock itself is saved too
+        val saved = stored.merged(form.patch(1), manual = true, now = 1)
+        assertNull(saved.language)
+        assertEquals("T", saved.title)
+        assertFalse(form.saved().dirty)
+        // A language never stored and left empty is no change; the other fields still can't be blanked.
+        assertFalse(EditorForm.of(FormValues(), null).edit(MetadataField.LANGUAGE, "").dirty)
+        assertFalse(EditorForm.of(FormValues(title = "T"), null).edit(MetadataField.TITLE, "").dirty)
+        val fresh = (null as MetadataOverlay?).merged(MetadataOverlay(1, language = ""), manual = true, now = 1)
+        assertTrue(fresh.lockedFields.isEmpty())
     }
 }
