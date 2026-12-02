@@ -1,4 +1,4 @@
-<img src="docs/icon.png" width="128" alt="Ícono de Otobit: un círculo de pincel japonés y un sello rojo con el kanji de sonido hecho de píxeles">
+<img src="docs/icon.png" width="128" alt="Ícono de Otobit: un círculo de pincel japonés y un sello rojo con el kanji de canción (歌, uta) hecho de píxeles">
 
 # Otobit
 

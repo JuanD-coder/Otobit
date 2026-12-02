@@ -201,7 +201,7 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R7-T5 | S27.3 | inline | done | 6507b3f, e10d45b: fixes of the native review (data of songs away at backup time). Independent verifier: no blocker. Native review review-37320a0068ce67da approved and acknowledged |
 | R8-T1 | S28.1, S28.3 | inline | done | d4f6f1e; rescan on the emulator: 5 songs the system forgot plus 55 it had half read all came back ("60 songs added"); emulator-5554, 2010 songs, release build: back to the app 1224 -> 334 ms of CPU, playing with the list on screen 532 -> 466 ms/s, closed 42 -> 32 ms/s, cold start the same within noise. Left out: index on play_events (needs a migration), baseline profile, cover color animation, blur of far lyric lines |
 | R8-T2 | S28.2 | inline | done | 4d63338; 649 JVM and 57 connected tests pass; the four ranges seen on the emulator with a seeded history |
-| R8-T3 | S28.4 | inline | done | otobit-iconos.html in Downloads: 6 proposals; the user chose 3 with the pixel kanji of 2 in the red square (L91) |
+| R8-T3 | S28.4 | inline | done | otobit-iconos.html in Downloads: 6 proposals; the user chose 3 with a pixel kanji as in 2 inside the red square, and the kanji is uta, not oto (L91, L93) |
 
 ## Pending
 
@@ -381,3 +381,4 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L90 (2026-12-02, user, verbatim):** "1, Haz una aditoria para mejorar el rendimiento de la app ademas de una interfaz o pantalla para las estadisticasd de escuha como en oto music la opcion poara reescanear los archivos por si ahi nuevos arvhivos que las app no lo toma, sobre el icono busca referecnia en cosmos haz un html donde pngas las rteferecias y propuestas y te digo que cual dejamos haz 5 propuestas eres toamente libre son lo quue sabes ya sabes que proponerme, ademas dame una propuesta parte al estilo manga oo anime japones" ("1": review consent of the backup). Risk: none (reads and writes the library cache only, which a refresh rebuilds).
 - **L91 (2026-12-02, user, verbatim):** "Dejo la opcion 3 y que el kanji unta en centro en detro del cuadrado rojo, como la opcion 2".
 - **L92 (2026-12-02, user, verbatim):** "deja docmuntadas la mejoorar alladdas que no aplicaste para mas adelante cuando termines, actuliza el readme haz PR y cierra las ramas dejando solo una y lanza la relase, haces push" -> P58 to P72.
+- **L93 (2026-12-02, user, verbatim):** "sobre el iinocno es el kanji uta y NO oto" -> "unta" in L91 was uta. Assumption: 歌, the common one for song.
