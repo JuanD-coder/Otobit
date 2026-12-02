@@ -33,6 +33,17 @@ class SearchStagesTest {
         assertEquals(ranked.sortedByDescending { it.score }, ranked)
     }
 
+    @Test fun theSameTitleAndLengthByAnotherArtistIsNeverAutoApplied() {
+        val q = MetadataQuery("Funny Bunny", "the pillow", durationMs = 120_000)
+        val other = cand("Funny Bunny", "The Blue Birds").copy(durationMs = 120_000)
+        val real = cand("Funny Bunny", "the pillows").copy(durationMs = 253_000)
+        assertNull(MatchScorer.bestMatch(q, listOf(other)))
+        assertEquals("the pillows", MatchScorer.rank(q, listOf(other, real)).first().artist)
+        // A collaboration with the artist, and a file without one, still match.
+        assertTrue(MatchScorer.score(q.copy(artist = "Queen"), cand("Funny Bunny", "Queen & David Bowie").copy(durationMs = 120_000)) >= MatchScorer.DEFAULT_THRESHOLD)
+        assertTrue(MatchScorer.score(q.copy(artist = null), other) >= MatchScorer.DEFAULT_THRESHOLD)
+    }
+
     @Test fun weakResultsAreLabelledAndNeverAutoApplied() {
         val q = MetadataQuery("Yume Utsutsu", "Lamp")
         val weak = listOf(cand("Zzz", "Lamp"), cand("Qqq", "Lamp"))

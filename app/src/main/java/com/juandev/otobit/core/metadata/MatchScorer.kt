@@ -21,6 +21,8 @@ object MatchScorer {
     /** Below this a result is shown but labelled weak; it is far under [DEFAULT_THRESHOLD], so it is never auto-applied. */
     const val WEAK_THRESHOLD = 50.0
     private const val MIN_LEAD = 5.0
+    /** Under this similarity it is another artist, not another spelling of the same one. */
+    private const val SAME_ARTIST = 0.6
 
     private val decorations = Regex("""\([^)]*\)|\[[^\]]*]|\bf(ea)?t\.?\s.*|\bfeaturing\s.*""", RegexOption.IGNORE_CASE)
     private val notAlnum = Regex("""[^\p{L}\p{N}]""")
@@ -86,12 +88,14 @@ object MatchScorer {
         var weight = 0.0
         fun part(w: Double, s: Double?) { weight += w; total += w * (s ?: incomparable) }
         part(50.0, similarity(query.title, c.title))
-        query.artist?.takeIf { it.isNotBlank() }?.let { part(30.0, similarity(it, c.artist)) }
+        val artistSim = query.artist?.takeIf { it.isNotBlank() }?.let { wanted -> similarity(wanted, c.artist).also { part(30.0, it) } }
         if (query.durationMs != null) part(20.0, duration ?: 0.0)
         var result = total / weight * 100
         val albumSim = query.album?.takeIf { it.isNotBlank() && c.album.isNotBlank() }?.let { similarity(it, c.album) }
         if (albumSim != null && albumSim >= 0.9) result += 5
-        return result.coerceIn(0.0, 100.0)
+        // Same title and length by someone else: worth showing, never good enough to apply by itself.
+        val otherArtist = artistSim != null && artistSim < SAME_ARTIST
+        return result.coerceIn(0.0, if (otherArtist) DEFAULT_THRESHOLD - 1 else 100.0)
     }
 
     fun isWeak(c: MetadataCandidate) = c.score < WEAK_THRESHOLD
