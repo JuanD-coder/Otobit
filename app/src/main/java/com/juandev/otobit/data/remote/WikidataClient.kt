@@ -27,8 +27,10 @@ data class WikidataArtist(
     /** Has an identifier only musical artists carry (MusicBrainz, Spotify, YouTube channel, Deezer). */
     val musical: Boolean,
     val deezerId: Long? = null,
-    /** Found by an identifier statement, not by its name. */
+    /** Found by an identifier that is sure to be the artist's, not by its name or through a guessed id. */
     val exact: Boolean = false,
+    val mbId: String? = null,
+    val name: String = "",
 ) {
     val spotifyUrl get() = spotifyId?.let { "https://open.spotify.com/artist/$it" }
     val youtubeMusicUrl get() = youtubeChannelId?.let { "https://music.youtube.com/channel/$it" }
@@ -49,16 +51,20 @@ class WikidataClient @Inject constructor(private val http: OkHttpClient) {
      * then by name, keeping the first hit that is a musical artist ("Lamp" alone also names lamps and a gene), one with a
      * Wikipedia article in [language] first.
      */
-    suspend fun find(mbArtistId: String?, deezerId: Long?, name: String, language: String? = null): WikidataArtist? {
-        val byId = listOfNotNull(mbArtistId?.let { "P434=$it" }, deezerId?.let { "P2722=$it" })
-        for (statement in byId) {
+    suspend fun find(mbArtistId: String?, deezerId: Long?, name: String, language: String? = null, deezerSure: Boolean = false): WikidataArtist? {
+        val byId = listOfNotNull(mbArtistId?.let { "P434=$it" to true }, deezerId?.let { "P2722=$it" to deezerSure })
+        for ((statement, sure) in byId) {
             val hit = searchIds("haswbstatement:$statement", "query").firstOrNull() ?: continue
-            entities(listOf(hit)).firstOrNull()?.let { return it.copy(exact = true) }
+            entities(listOf(hit)).firstOrNull()?.let { return it.copy(exact = sure) }
         }
-        val ids = searchIds(name, "entities").take(NAME_CANDIDATES)
-        if (ids.isEmpty()) return null
-        val artists = entities(ids).filter { it.musical }
+        val artists = search(name)
         return artists.firstOrNull { language != null && "${language}wiki" in it.sitelinks } ?: artists.firstOrNull()
+    }
+
+    /** Musical artists for a [name], Wikidata's order. */
+    suspend fun search(name: String): List<WikidataArtist> {
+        val ids = searchIds(name, "entities").take(NAME_CANDIDATES)
+        return if (ids.isEmpty()) emptyList() else entities(ids).filter { it.musical }
     }
 
     private suspend fun searchIds(search: String, mode: String): List<String> {
@@ -75,7 +81,7 @@ class WikidataClient @Inject constructor(private val http: OkHttpClient) {
 
     private suspend fun entities(ids: List<String>): List<WikidataArtist> {
         val url = API.toHttpUrl().newBuilder().addQueryParameter("action", "wbgetentities")
-            .addQueryParameter("ids", ids.joinToString("|")).addQueryParameter("props", "claims|sitelinks")
+            .addQueryParameter("ids", ids.joinToString("|")).addQueryParameter("props", "claims|sitelinks|labels")
             .addQueryParameter("format", "json").build()
         return parse { parseEntities(get(url.toString())) }
     }
@@ -111,6 +117,8 @@ class WikidataClient @Inject constructor(private val http: OkHttpClient) {
                     sitelinks = e["sitelinks"]?.jsonObject?.mapValues { it.value.jsonObject["title"]!!.jsonPrimitive.content }.orEmpty(),
                     musical = listOf("P434", "P1902", "P2397", "P2722").any { it in claims },
                     deezerId = claims.string("P2722")?.toLongOrNull(),
+                    mbId = claims.string("P434"),
+                    name = (e["labels"] as? JsonObject)?.let { l -> l["en"] ?: l.values.firstOrNull() }?.jsonObject?.get("value")?.jsonPrimitive?.contentOrNull.orEmpty(),
                 )
             }
         }

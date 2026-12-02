@@ -17,6 +17,7 @@ import com.juandev.otobit.domain.repository.ListeningRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
@@ -42,6 +43,11 @@ class ListeningRepositoryImpl(
 
     override suspend fun recordPlay(songId: Long) =
         dao.insertPlayEvent(PlayEventEntity(songId = songId, playedAt = System.currentTimeMillis()))
+
+    override suspend fun addListening(songId: Long, ms: Long) = dao.addListening(LocalDate.now(zone()).toEpochDay(), songId, ms)
+
+    override fun observeListening(): Flow<Map<LocalDate, Long>> =
+        dao.observeListening().map { days -> days.associate { LocalDate.ofEpochDay(it.day) to it.ms } }
 
     override fun observeRecentlyPlayed(limit: Int) = dao.observeRecentlyPlayed(limit).toSongs()
 

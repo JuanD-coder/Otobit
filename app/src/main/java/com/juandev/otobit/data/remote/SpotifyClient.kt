@@ -114,8 +114,10 @@ class SpotifyClient internal constructor(
 
     /** The artist whose name equals [name] after normalization; a partial match is never accepted. */
     suspend fun findArtist(name: String, creds: SpotifyCredentials? = null): SpArtist? =
-        decode(get(search("artist", "artist:\"" + name.replace("\"", " ") + "\""), creds), ArtistPage.serializer()).artists.items
-            .firstOrNull { artistKey(it.name) == artistKey(name) }?.toModel()
+        searchArtists(name, creds).firstOrNull { artistKey(it.name) == artistKey(name) }
+
+    suspend fun searchArtists(name: String, creds: SpotifyCredentials? = null): List<SpArtist> =
+        decode(get(search("artist", "artist:\"" + name.replace("\"", " ") + "\""), creds), ArtistPage.serializer()).artists.items.map { it.toModel() }
 
     suspend fun artist(id: String): SpArtist =
         decode(get("$BASE/artists/${id.filter { it.isLetterOrDigit() }}"), ArtistDto.serializer()).toModel()

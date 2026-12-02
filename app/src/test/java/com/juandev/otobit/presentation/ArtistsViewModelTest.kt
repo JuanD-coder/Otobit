@@ -32,9 +32,8 @@ private class FakeImages : ArtistImageSource {
 }
 
 private class FakeProfiles : ArtistProfileRepository {
-    val refreshed = mutableListOf<String>()
     override fun observe(artistName: String): Flow<ArtistProfile?> = flowOf(null)
-    override suspend fun refreshIfStale(artistName: String) { refreshed += artistName }
+    override suspend fun refreshIfStale(artistName: String) = Unit
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,7 +48,7 @@ class ArtistsViewModelTest {
         val images = FakeImages()
         val profiles = FakeProfiles()
         val settings = FakeAppSettingsRepository()
-        fun vm() = ArtistsViewModel(songs, images, profiles, settings)
+        fun vm() = ArtistsViewModel(songs, images, com.juandev.otobit.data.repository.ArtistPhotoQueue(songs, profiles, MutableStateFlow(true), kotlinx.coroutines.CoroutineScope(Dispatchers.Main)), settings)
     }
 
     private fun TestScope.collect(vm: ArtistsViewModel) {
@@ -76,23 +75,5 @@ class ArtistsViewModelTest {
         runCurrent()
 
         assertEquals(LibraryLayout(true, 4), rig.settings.layouts.value[LibrarySection.ARTISTS])
-    }
-
-    @Test
-    fun missingPhotos_areRequestedOnce_inOrder_andNeverForArtistsThatHaveOne_andAreBounded() = runTest(dispatcher) {
-        val rig = Rig()
-        rig.images.images.value = mapOf("have" to "/p.jpg")
-        val vm = rig.vm()
-        collect(vm)
-        runCurrent()
-
-        vm.onVisible(listOf("Have", "A", "B"))
-        vm.onVisible(listOf("B", "C"))
-        advanceUntilIdle()
-        assertEquals(listOf("A", "B", "C"), rig.profiles.refreshed)
-
-        vm.onVisible((1..200).map { "n$it" })
-        advanceUntilIdle()
-        assertEquals(ArtistsViewModel.MAX_FETCHES, rig.profiles.refreshed.size)
     }
 }

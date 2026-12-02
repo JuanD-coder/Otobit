@@ -167,6 +167,9 @@ class FakeListeningRepository : ListeningRepository {
     override suspend fun addFavorite(songId: Long) { favoriteIds.value += songId }
     override suspend fun removeFavorite(songId: Long) { favoriteIds.value -= songId }
     override suspend fun recordPlay(songId: Long) = Unit
+    val listening = MutableStateFlow<Map<java.time.LocalDate, Long>>(emptyMap())
+    override suspend fun addListening(songId: Long, ms: Long) = Unit
+    override fun observeListening(): Flow<Map<java.time.LocalDate, Long>> = listening
     override fun observeRecentlyPlayed(limit: Int): Flow<List<SongData>> = recentlyPlayed
     override fun observeMostPlayed(limit: Int): Flow<List<SongData>> = mostPlayed
     override fun observeForgotten(limit: Int): Flow<List<SongData>> = forgotten

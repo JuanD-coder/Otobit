@@ -12,6 +12,21 @@ data class ArtistProfile(
     val updatedAt: Long,
 )
 
+/** An artist found by name with a picture. [voters] says who points at it: services, or "Your songs" and "Language". */
+data class ArtistCandidate(
+    val name: String,
+    val imageUrl: String,
+    val voters: List<String>,
+    val fans: Int = 0,
+    val spotifyUrl: String? = null,
+    val youtubeMusicUrl: String? = null,
+    val mbArtistId: String? = null,
+    val wikidataId: String? = null,
+)
+
+/** [failed] names the services that could not be reached; [offline] when none could. */
+data class ArtistSearch(val candidates: List<ArtistCandidate> = emptyList(), val failed: List<String> = emptyList(), val offline: Boolean = false)
+
 const val PROFILE_STALE_AFTER_MS = 30L * 24 * 60 * 60 * 1000
 
 /** A profile is fetched when there is none, or the stored one is older than 30 days. */

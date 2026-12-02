@@ -3,6 +3,7 @@ package com.juandev.otobit.domain.repository
 import com.juandev.otobit.domain.model.RankedSong
 import com.juandev.otobit.domain.model.SongData
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 import java.time.YearMonth
 
 /** Favorites and listening history behind the personalized Home and the automatic playlists. */
@@ -15,6 +16,10 @@ interface ListeningRepository {
     suspend fun removeFavorite(songId: Long)
 
     suspend fun recordPlay(songId: Long)
+    /** Adds [ms] of real playing time of [songId] to today. */
+    suspend fun addListening(songId: Long, ms: Long)
+    /** Playing time per day, oldest first; only days with some. */
+    fun observeListening(): Flow<Map<LocalDate, Long>>
     fun observeRecentlyPlayed(limit: Int): Flow<List<SongData>>
     fun observeMostPlayed(limit: Int): Flow<List<SongData>>
     /** Played at least 3 times but not in the last 30 days. */

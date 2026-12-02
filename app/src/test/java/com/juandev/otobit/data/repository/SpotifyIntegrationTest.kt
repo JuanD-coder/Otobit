@@ -196,6 +196,26 @@ class SpotifyIntegrationTest {
         assertEquals("DEEZERJPEG", File(p.imagePath!!).readText())
     }
 
+    @Test fun theArtistWikidataNamesWinsOverANamesakeOnSpotify() = runTest {
+        val namesake = "api.spotify.com/v1/search?type=artist" to (200 to """{"artists":{"items":[{"id":"0OTHER","name":"Lamp","images":[{"url":"https://i.scdn.co/other","width":640}],"external_urls":{"spotify":"https://open.spotify.com/artist/0OTHER"}}]}}""")
+        val right = "api.spotify.com/v1/artists/" to (200 to """{"id":"0rFHElzeddB9ymDjgpBENX","name":"Lamp","images":[{"url":"https://i.scdn.co/right","width":640}],"external_urls":{"spotify":"https://open.spotify.com/artist/0rFHElzeddB9ymDjgpBENX"}}""")
+        val (repo, _, dao) = profiles(true, token, namesake, right, dzArtists, "i.scdn.co/right" to (200 to "RIGHT"), "i.scdn.co/other" to (200 to "OTHER"), "dzcdn.net" to (200 to "DEEZERJPEG"), *wikidata.toTypedArray())
+        dao.upsert(com.juandev.otobit.data.local.db.ArtistProfileEntity("lamp", null, null, null, "mb-lamp", null, -PROFILE_STALE))
+        repo.refreshIfStale("Lamp")
+        val p = repo.observe("lamp").first()!!
+        assertEquals("https://open.spotify.com/artist/0rFHElzeddB9ymDjgpBENX", p.spotifyUrl)
+        assertEquals("RIGHT", File(p.imagePath!!).readText())
+    }
+
+    @Test fun aSpotifyNamesakeIsKeptOnlyWhileNothingSaysOtherwise() = runTest {
+        val namesake = "api.spotify.com/v1/search?type=artist" to (200 to """{"artists":{"items":[{"id":"0OTHER","name":"Lamp","images":[{"url":"https://i.scdn.co/other","width":640}],"external_urls":{"spotify":"https://open.spotify.com/artist/0OTHER"}}]}}""")
+        val (repo, _, _) = profiles(true, token, namesake, dzArtists, "i.scdn.co" to (200 to "OTHER"), "wikidata.org" to (200 to """{"search":[],"query":{"search":[]}}"""))
+        repo.refreshIfStale("Lamp")
+        assertEquals("https://open.spotify.com/artist/0OTHER", repo.observe("lamp").first()!!.spotifyUrl)
+    }
+
+    private val PROFILE_STALE = com.juandev.otobit.domain.model.PROFILE_STALE_AFTER_MS * 2
+
     @Test fun notConnectedBehavesAsBeforeWithNoSpotifyRequest() = runTest {
         val (repo, web, _) = profiles(false, token, spArtists, dzArtists, "dzcdn.net" to (200 to "DEEZERJPEG"), *wikidata.toTypedArray())
         repo.refreshIfStale("Lamp")

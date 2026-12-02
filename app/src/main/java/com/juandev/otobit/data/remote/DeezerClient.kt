@@ -27,6 +27,8 @@ data class DeezerArtist(
     val imageUrl: String?,
     /** Sings the songs it was asked with; otherwise only its name says so. */
     val proven: Boolean = false,
+    val name: String = "",
+    val fans: Int = 0,
 )
 
 /**
@@ -42,24 +44,35 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
      * who sings one of [titles], else the one with more fans.
      */
     suspend fun findArtist(name: String, titles: List<String> = emptyList()): DeezerArtist? {
-        val url = BASE.toHttpUrl().newBuilder().addPathSegments("search/artist")
-            .addQueryParameter("q", name).addQueryParameter("limit", "25").build()
-        val key = artistKey(name)
-        val namesakes = decode(get(url.toString()), DzArtistPage.serializer()).data.filter { artistKey(it.name) == key }
+        val namesakes = searchArtists(name).filter { artistKey(it.name) == artistKey(name) }
         if (namesakes.size > 1) {
-            val singer = titles.take(MAX_TITLES).flatMap { title ->
-                searchTracks(title, name).filter { artistKey(it.artist) == key && sameTitle(it.title, title) }.map { it.artistId }.distinct()
-            }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-            if (singer != null) return (namesakes.firstOrNull { it.id == singer }?.toModel() ?: artist(singer)).copy(proven = true)
+            val singer = singerOf(name, titles)
+            if (singer != null) {
+                return (namesakes.firstOrNull { it.id == singer } ?: try { artist(singer) } catch (e: IOException) { null })?.copy(proven = true)
+                    ?: namesakes.maxByOrNull { it.fans }
+            }
         }
-        return namesakes.maxByOrNull { it.fans }?.toModel()
+        return namesakes.maxByOrNull { it.fans }
     }
+
+    /** Artists for a free-text [query], Deezer's order. */
+    suspend fun searchArtists(query: String): List<DeezerArtist> {
+        val url = BASE.toHttpUrl().newBuilder().addPathSegments("search/artist")
+            .addQueryParameter("q", query).addQueryParameter("limit", "25").build()
+        return decode(get(url.toString()), DzArtistPage.serializer()).data.map { it.toModel() }
+    }
+
+    /** The artist called [name] who sings most of [titles]; null when no title says. A failed title search is skipped. */
+    suspend fun singerOf(name: String, titles: List<String>): Long? = titles.take(MAX_TITLES).flatMap { title ->
+        val found = try { searchTracks(title, name) } catch (e: IOException) { emptyList() }
+        found.filter { artistKey(it.artist) == artistKey(name) && sameTitle(it.title, title) }.map { it.artistId }.distinct()
+    }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
 
     suspend fun artist(id: Long): DeezerArtist = decode(get("${BASE}artist/$id"), DzArtistDto.serializer()).toModel()
 
     private fun sameTitle(a: String, b: String) = MatchScorer.normalize(a) == MatchScorer.normalize(b)
 
-    private fun DzArtistDto.toModel() = DeezerArtist(id, usableImage(pictureXl, pictureBig))
+    private fun DzArtistDto.toModel() = DeezerArtist(id, usableImage(pictureXl, pictureBig), name = name, fans = fans)
 
     suspend fun searchTracks(title: String, artist: String?): List<DzTrack> {
         // Plain words: Deezer's artist:"" track:"" filters stopped matching even exact names (2026-12). The scorer sorts out the noise.

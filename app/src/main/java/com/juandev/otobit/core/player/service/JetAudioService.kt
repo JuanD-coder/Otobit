@@ -29,6 +29,7 @@ import javax.inject.Inject
 class JetAudioService : MediaSessionService() {
 
     @Inject lateinit var playRecorder: PlayRecorder
+    @Inject lateinit var listenTimer: ListenTimer
 
     private var mediaSession: MediaSession? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -48,6 +49,7 @@ class JetAudioService : MediaSessionService() {
             .build()
             .apply { keepShuffleStartingAtCurrent() }
         playRecorder.attach(player)
+        listenTimer.attach(player)
 
         val openApp = PendingIntent.getActivity(
             this,
@@ -67,6 +69,7 @@ class JetAudioService : MediaSessionService() {
     override fun onDestroy() {
         handler.removeCallbacks(sleepTimer)
         playRecorder.release()
+        listenTimer.release()
         mediaSession?.run {
             player.release()
             release()

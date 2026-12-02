@@ -13,6 +13,14 @@ import com.juandev.otobit.data.local.db.ArtistProfileEntity
 import com.juandev.otobit.data.local.db.SongDao
 import com.juandev.otobit.data.local.db.SongEntity
 import com.juandev.otobit.data.local.db.SongMetadataDao
+import com.juandev.otobit.data.local.db.SongMetadataEntity
+import com.juandev.otobit.domain.model.ArtistCandidate
+import com.juandev.otobit.domain.model.ArtistSearch
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import com.juandev.otobit.data.remote.DeezerClient
 import com.juandev.otobit.data.remote.MusicBrainzClient
 import com.juandev.otobit.data.remote.SpotifyClient
@@ -84,7 +92,8 @@ class ArtistProfileRepositoryImpl internal constructor(
     )
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val gate = Mutex()
+    /** One lookup per artist at a time; different artists may run together. */
+    private val gates = ConcurrentHashMap<String, Mutex>()
 
     override fun observe(artistName: String): Flow<ArtistProfile?> =
         dao.observe(artistKey(artistName)).map { e ->
@@ -92,9 +101,9 @@ class ArtistProfileRepositoryImpl internal constructor(
         }.flowOn(Dispatchers.IO)
 
     override suspend fun refreshIfStale(artistName: String) {
-        if (artistName.isBlank() || artistName == "<unknown>") return
+        if (artistName.isBlank() || artistName == UNKNOWN_ARTIST) return
         val key = artistKey(artistName)
-        gate.withLock {
+        gates.computeIfAbsent(key) { Mutex() }.withLock {
             val old = dao.observe(key).first()
             val songs = songsOf(artistName)
             val edits = overlays.observeAll().first().associateBy { it.songId }
@@ -111,17 +120,18 @@ class ArtistProfileRepositoryImpl internal constructor(
                 null
             }
 
-            // Romaji titles first: Deezer knows Japanese songs by them.
-            val titles = songs.flatMap { listOfNotNull(edits[it.id]?.title, it.title) }.distinct().sortedBy { containsKana(it) || containsHan(it) }
-                .map { searchTitle(queryFrom(it, artistName).title) }
-            val language = mostCommon(songs.map { s -> edits[s.id].let { o -> o?.language ?: languageOf(o?.title, s.title, o?.album, s.album) } })
+            val titles = titlesOf(songs, edits, artistName)
+            val language = languageOf(songs, edits)
             val named = attempt { deezer.findArtist(artistName, titles) }
             // Without a song that says who it is, the language does: the artist of that country.
-            // A stored id may come from another language, so it only counts while there is none.
-            val mbId = mostCommon(mine.map { it.mbArtistId })
-                ?: countryOf(language)?.takeIf { named?.proven != true }?.let { c -> attempt { musicBrainz.findArtist(artistName, c) } }
-                ?: old?.mbArtistId?.takeIf { language == null }
-            val wd = attempt { wikidata.find(mbId, named?.id, artistName, language) }
+            // A stored id may come from another language, so it only counts while there is none, or while nobody can say better.
+            val country = countryOf(language)?.takeIf { named?.proven != true }
+            val chosenId = mostCommon(mine.map { it.mbArtistId })
+            val ofCountry = country?.takeIf { chosenId == null }?.let { c -> attempt { listOfNotNull(musicBrainz.findArtist(artistName, c)) } }
+            val picked = old?.takeIf { it.picked }
+            val mbId = chosenId ?: picked?.mbArtistId ?: ofCountry?.firstOrNull() ?: old?.mbArtistId?.takeIf { language == null || (country != null && ofCountry == null) }
+            val wd = attempt { wikidata.find(mbId, named?.id, artistName, language, deezerSure = named?.proven == true) }
+                ?.takeUnless { picked?.wikidataId != null && it.id != picked.wikidataId }
             val known = wd?.takeIf { it.exact }
             val dz = known?.deezerId?.takeIf { named?.proven != true && it != named?.id && it != 0L }?.let { id -> attempt { deezer.artist(id).copy(proven = true) } } ?: named
             // Only when the user connected Spotify; otherwise no Spotify request is made.
@@ -131,16 +141,17 @@ class ArtistProfileRepositoryImpl internal constructor(
             }
             val sameAsWikidata = sp != null && sp.id == known?.spotifyId
             val imageUrl = sp?.imageUrl?.takeIf { sameAsWikidata } ?: dz?.imageUrl?.takeIf { dz.proven } ?: sp?.imageUrl ?: dz?.imageUrl ?: wd?.imageUrl
-            val image = imageUrl?.let { url -> attempt { downloadImage(key, url) } }
             // It was somebody else: nothing of theirs stays, once everything else is here (a failure tries again tomorrow).
-            val other = old?.wikidataId != null && known != null && old.wikidataId != known.id
-            val kept = old?.takeIf { !other || failed }
-            if (old != null && other && !failed) forget(key, old)
+            val other = old?.wikidataId != null && known != null && old.wikidataId != known.id && !old.picked
+            // The user's own choice stays; and during an outage a guess by name never replaces a picture that is there.
+            val guess = !sameAsWikidata && dz?.proven != true && known == null
+            val image = imageUrl?.takeUnless { old?.imagePath != null && (old.picked || failed && (guess || other)) }?.let { url -> attempt { downloadImage(key, url) } }
             val about = wd?.let { w ->
                 languages().firstNotNullOfOrNull { lang ->
                     w.sitelinks["${lang}wiki"]?.let { title -> attempt { wikipedia.intro(lang, title) } }
                 }
             }
+            val kept = old?.takeIf { !other || failed }
             if (about != null) writeAbout(key, ArtistAbout(about.text, about.url, about.language))
             // Incomplete: keep what was found and look again in a day, not in a month.
             val stamp = if (failed) now() - PROFILE_STALE_AFTER_MS + RETRY_AFTER_MS else now()
@@ -148,28 +159,92 @@ class ArtistProfileRepositoryImpl internal constructor(
                 ArtistProfileEntity(
                     artistKey = key,
                     imagePath = image ?: kept?.imagePath,
-                    spotifyUrl = sp?.url ?: wd?.spotifyUrl ?: kept?.spotifyUrl,
-                    youtubeMusicUrl = wd?.youtubeMusicUrl ?: kept?.youtubeMusicUrl,
+                    spotifyUrl = picked?.spotifyUrl ?: sp?.url ?: wd?.spotifyUrl ?: kept?.spotifyUrl,
+                    youtubeMusicUrl = picked?.youtubeMusicUrl ?: wd?.youtubeMusicUrl ?: kept?.youtubeMusicUrl,
                     mbArtistId = mbId,
                     wikidataId = if (other && failed) old?.wikidataId else wd?.id ?: old?.wikidataId,
                     updatedAt = stamp,
+                    picked = old?.picked == true,
                 )
             )
+            // Only now, so a stop in between never leaves the row pointing at a deleted file.
+            if (other && !failed && about == null) withContext(Dispatchers.IO) { aboutFile(key).delete() }
+            removeOtherImages(key, old, image ?: kept?.imagePath)
         }
     }
 
+    override suspend fun stale(names: List<String>): List<String> {
+        val known = dao.observeAll().first().associateBy { it.artistKey }
+        val lastEdit = overlays.observeAll().first().filter { it.language != null || it.mbArtistId != null }.maxOfOrNull { it.updatedAt } ?: 0
+        return names.filter { it.isNotBlank() && it != UNKNOWN_ARTIST }.filter { name ->
+            val p = known[artistKey(name)]
+            p == null || profileNeedsRefresh(p.updatedAt, now()) || p.updatedAt < lastEdit
+        }
+    }
+
+    override suspend fun search(query: String, artistName: String): ArtistSearch = coroutineScope {
+        val songs = songsOf(artistName)
+        val edits = overlays.observeAll().first().associateBy { it.songId }
+        val titles = titlesOf(songs, edits, artistName)
+        val failed = Collections.synchronizedSet(LinkedHashSet<String>())
+        val country = countryOf(languageOf(songs, edits))
+        var asked = if (country == null) 2 else 3
+        fun <T> ask(service: String, block: suspend () -> T): Deferred<T?> = async {
+            try { block() } catch (e: IOException) { failed += service; null }
+        }
+        val dz = ask(DEEZER) { deezer.searchArtists(query) }
+        val singer = ask(DEEZER) { deezer.singerOf(query, titles) }
+        val wd = ask(WIKIDATA) { wikidata.search(query) }
+        val mb = ask(MUSICBRAINZ) { country?.let { musicBrainz.findArtist(query, it) } }
+        val creds = spotify.credentials()
+        val sp = creds?.let { c -> asked++; ask(SPOTIFY) { spotify.searchArtists(query, c) } }
+        ArtistSearch(
+            voteArtists(query, dz.await().orEmpty(), sp?.await().orEmpty(), wd.await().orEmpty(), singer.await(), mb.await()),
+            failed = failed.toList(),
+            offline = failed.size == asked,
+        )
+    }
+
+    override suspend fun usePicture(artistName: String, choice: ArtistCandidate): Boolean {
+        val key = artistKey(artistName)
+        return gates.computeIfAbsent(key) { Mutex() }.withLock {
+            val old = dao.observe(key).first()
+            val image = try { downloadImage(key, choice.imageUrl) } catch (e: IOException) { return@withLock false }
+            val same = old?.wikidataId == null || choice.wikidataId == null || old.wikidataId == choice.wikidataId
+            dao.upsert(
+                ArtistProfileEntity(
+                    key, image,
+                    choice.spotifyUrl ?: old?.spotifyUrl?.takeIf { same }, choice.youtubeMusicUrl ?: old?.youtubeMusicUrl?.takeIf { same },
+                    choice.mbArtistId ?: old?.mbArtistId?.takeIf { same }, choice.wikidataId ?: old?.wikidataId,
+                    // The next refresh brings the intro of the artist just chosen.
+                    updatedAt = if (same) old?.updatedAt ?: 0 else 0, picked = true,
+                ),
+            )
+            if (!same) withContext(Dispatchers.IO) { aboutFile(key).delete() }
+            removeOtherImages(key, old, image)
+            true
+        }
+    }
+
+    /** Romaji titles first: Deezer knows Japanese songs by them. */
+    private fun titlesOf(songs: List<SongEntity>, edits: Map<Long, SongMetadataEntity>, artistName: String): List<String> =
+        songs.flatMap { listOfNotNull(edits[it.id]?.title, it.title) }.distinct().sortedBy { containsKana(it) || containsHan(it) }
+            .map { searchTitle(queryFrom(it, artistName).title) }
+
+    private fun languageOf(songs: List<SongEntity>, edits: Map<Long, SongMetadataEntity>): String? =
+        mostCommon(songs.map { s -> edits[s.id].let { o -> o?.language ?: languageOf(o?.title, s.title, o?.album, s.album) } })
+
     private fun <T : Any> mostCommon(values: List<T?>): T? = values.filterNotNull().groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
 
-    private suspend fun forget(key: String, old: ArtistProfileEntity) = withContext(Dispatchers.IO) {
-        aboutFile(key).delete()
-        old.imagePath?.let { File(it).delete() }
+    private suspend fun removeOtherImages(key: String, old: ArtistProfileEntity?, keep: String?) = withContext(Dispatchers.IO) {
+        old?.imagePath?.takeIf { it != keep }?.let { File(it).delete() }
+        dir.listFiles { f -> f.name.startsWith("${fileName(key)}-") && f.name.endsWith(".jpg") && f.path != keep }?.forEach { it.delete() }
     }
 
     private suspend fun downloadImage(key: String, url: String): String = withContext(Dispatchers.IO) {
         val name = fileName(key)
         val target = File(dir, "$name-${now()}.jpg")
         http.download(url, target)
-        dir.listFiles { f -> f.name.startsWith("$name-") && f.name.endsWith(".jpg") && f != target }?.forEach { it.delete() }
         target.path
     }
 
@@ -193,6 +268,7 @@ class ArtistProfileRepositoryImpl internal constructor(
     private data class AboutFile(val text: String, val url: String, val language: String)
 
     internal companion object {
+        private const val UNKNOWN_ARTIST = "<unknown>"
         const val RETRY_AFTER_MS = 24L * 60 * 60 * 1000
 
         /** A file-system safe, collision-resistant name for an artistKey (keys can hold any script). */
