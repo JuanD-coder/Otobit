@@ -48,8 +48,8 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
         if (namesakes.size > 1) {
             val singer = singerOf(name, titles)
             if (singer != null) {
-                return (namesakes.firstOrNull { it.id == singer } ?: try { artist(singer) } catch (e: IOException) { null })?.copy(proven = true)
-                    ?: namesakes.maxByOrNull { it.fans }
+                // A failure is told: the most popular namesake is known to be somebody else.
+                return (namesakes.firstOrNull { it.id == singer } ?: artist(singer)).copy(proven = true)
             }
         }
         return namesakes.maxByOrNull { it.fans }
@@ -62,11 +62,18 @@ class DeezerClient @Inject constructor(private val http: OkHttpClient) {
         return decode(get(url.toString()), DzArtistPage.serializer()).data.map { it.toModel() }
     }
 
-    /** The artist called [name] who sings most of [titles]; null when no title says. A failed title search is skipped. */
-    suspend fun singerOf(name: String, titles: List<String>): Long? = titles.take(MAX_TITLES).flatMap { title ->
-        val found = try { searchTracks(title, name) } catch (e: IOException) { emptyList() }
-        found.filter { artistKey(it.artist) == artistKey(name) && sameTitle(it.title, title) }.map { it.artistId }.distinct()
-    }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    /**
+     * The artist called [name] who sings most of [titles]; null when no title says. A failed title search is skipped,
+     * unless the others say nothing: then nobody knows, which is not the same as no one.
+     */
+    suspend fun singerOf(name: String, titles: List<String>): Long? {
+        var failure: IOException? = null
+        val singers = titles.take(MAX_TITLES).flatMap { title ->
+            val found = try { searchTracks(title, name) } catch (e: IOException) { failure = e; emptyList() }
+            found.filter { artistKey(it.artist) == artistKey(name) && sameTitle(it.title, title) }.map { it.artistId }.distinct()
+        }
+        return singers.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: failure?.let { throw it }
+    }
 
     suspend fun artist(id: Long): DeezerArtist = decode(get("${BASE}artist/$id"), DzArtistDto.serializer()).toModel()
 

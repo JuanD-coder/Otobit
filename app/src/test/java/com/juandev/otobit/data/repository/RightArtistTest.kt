@@ -201,6 +201,29 @@ class RightArtistTest {
         assertEquals("AIKO", repo.image())
     }
 
+    /** Her picture is stored and proven; a month later Deezer answers [later]: hers stays, and it is asked again in a day. */
+    private suspend fun keepsHers(vararg later: Pair<String, Pair<Int, String>>) {
+        repo(namesakes, tracks(hers), *images, noWiki).first.refreshIfStale("aiko")
+        now += PROFILE_STALE_AFTER_MS * 2
+        val (down, _) = repo(*later, *images, noWiki)
+        down.refreshIfStale("aiko")
+        assertEquals("AIKO", down.image())
+        now += PROFILE_STALE_AFTER_MS / 10
+        val (back, web) = repo(namesakes, tracks(hers), *images, noWiki)
+        back.refreshIfStale("aiko")
+        assertTrue(web.requests.isNotEmpty())
+        assertEquals("AIKO", back.image())
+    }
+
+    @Test fun failedTitleSearchesDoNotSwapTheRightArtistForTheMostPopular() = runTest {
+        keepsHers(namesakes, "api.deezer.com/search?" to (500 to ""))
+    }
+
+    @Test fun aFailedLookupOfTheProvenSingerDoesNotSwapHerForTheMostPopular() = runTest {
+        val others = "search/artist" to (200 to """{"data":[${artist(241, "Aiko", 60)},${artist(242, "AIKO", 40)}]}""")
+        keepsHers(others, tracks(hers), "api.deezer.com/artist/264" to (500 to ""))
+    }
+
     private fun named(q: String, name: String, deezer: String) = "wbgetentities" to (200 to """{"entities":{"$q":{"id":"$q","labels":{"en":{"value":"$name"}},"claims":{
         "P434":[{"mainsnak":{"datavalue":{"value":"mb-aiko"}},"rank":"normal"}],
         "P2722":[{"mainsnak":{"datavalue":{"value":"$deezer"}},"rank":"normal"}]},"sitelinks":{}}}}""")
