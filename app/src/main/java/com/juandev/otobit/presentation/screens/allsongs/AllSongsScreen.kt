@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
+import androidx.compose.ui.text.font.FontWeight
 import com.juandev.otobit.presentation.ui.components.withRomaji
 import com.juandev.otobit.presentation.ui.components.StateView
 import com.juandev.otobit.presentation.ui.components.SearchingView
@@ -191,6 +192,7 @@ fun SongItem(
     trackNumber: Int? = null,
     isPlaying: Boolean = true,
     list: SongListState? = null,
+    trailing: @Composable () -> Unit = {},
 ) {
     val selecting = list?.selecting == true
     val checked = list != null && song.id in list.selected
@@ -225,17 +227,15 @@ fun SongItem(
     ) {
         if (checked) {
             Box(
-                Modifier.size(if (trackNumber != null) 40.dp else 52.dp).clip(RoundedCornerShape(14.dp)).background(colors.primary),
+                Modifier.size(if (trackNumber != null) 36.dp else 52.dp).clip(RoundedCornerShape(14.dp)).background(colors.primary),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(R.drawable.ic_chunky_check), contentDescription = null, tint = colors.onPrimary)
             }
         } else if (trackNumber != null) {
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (isSelected) colors.primary.copy(alpha = 0.18f) else colors.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(trackNumber.toString(), style = MaterialTheme.typography.labelLarge, color = content)
+            Box(Modifier.size(36.dp, 48.dp), contentAlignment = Alignment.Center) {
+                if (isSelected) NowPlayingBars(animate = isPlaying, color = content)
+                else Text(trackNumber.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.primary)
             }
         } else if (isSelected) {
             // The playing song: its cover with a disc tucked behind it. The row keeps its 52 dp height.
@@ -259,14 +259,15 @@ fun SongItem(
             )
             RomajiLine(song.title, color = if (isSelected || checked) content else colors.onSurfaceVariant)
             Text(
-                text = if (trackNumber != null) duration else "${withRomaji(song.artist)} · $duration",
+                text = if (trackNumber != null) withRomaji(song.artist) else "${withRomaji(song.artist)} · $duration",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (isSelected || checked) content else colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (isSelected && (checked || trackNumber != null)) NowPlayingBars(animate = isPlaying, color = colors.primary, modifier = Modifier.padding(end = 4.dp))
+        if (isSelected && checked) NowPlayingBars(animate = isPlaying, color = colors.primary, modifier = Modifier.padding(end = 4.dp))
+        if (trackNumber != null) Text(duration, style = MaterialTheme.typography.bodyMedium, color = if (isSelected || checked) content else colors.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
         if (song.id in LocalFavoriteIds.current) {
             Icon(
                 painterResource(R.drawable.ic_chunky_favorite),
@@ -282,6 +283,7 @@ fun SongItem(
                 tint = if (selecting) Color.Transparent else content,
             )
         }
+        trailing()
         if (menuOpen) SongOptionsSheet(song, menuItems, onDismiss = { menuOpen = false })
     }
 }

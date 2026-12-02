@@ -2,10 +2,6 @@ package com.juandev.otobit.presentation.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -117,7 +113,7 @@ private fun DrawScope.drawShapes(spec: PatternSpec, ink: Color) {
 }
 
 /**
- * A playlist cover: custom image ([coverUri], a file path) over a chosen pattern ([coverPattern]) over a 2x2 collage
+ * A playlist cover: custom image ([coverUri], a file path) over a chosen pattern ([coverPattern]) over a tilted collage
  * of [artworks] over a pattern seeded with [fallbackSeed].
  */
 @Composable
@@ -128,6 +124,7 @@ fun PlaylistCover(
     fallbackSeed: Int,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(20.dp),
+    pitch: Float = 0.52f,
 ) {
     when {
         coverUri != null -> AsyncImage(
@@ -138,22 +135,6 @@ fun PlaylistCover(
         )
         coverPattern != null -> PatternCover(coverPattern, modifier, shape)
         artworks.isEmpty() -> PatternCover(fallbackSeed, modifier, shape)
-        else -> Column(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            // ponytail: with 2-3 artworks the grid repeats them; a smarter layout if it looks off.
-            repeat(2) { row ->
-                Row(Modifier.fillMaxWidth().weight(1f)) {
-                    repeat(2) { col ->
-                        Box(Modifier.weight(1f).fillMaxSize()) {
-                            AsyncImage(
-                                model = artworks[(row * 2 + col) % artworks.size],
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        else -> TiltedCollage(artworks, modifier.clip(shape), pitch)
     }
 }

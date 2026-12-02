@@ -137,9 +137,9 @@ fun PlaylistsScreen(
                     }
                     Box(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp)) {
                         OtobitMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            OtobitMenuItem("Rename", { menu = false; renaming = playlist.id })
-                            OtobitMenuItem("Change cover", { menu = false; coverFor = playlist.id })
-                            OtobitMenuItem("Delete", { menu = false; deleting = playlist.id })
+                            OtobitMenuItem("Rename", { menu = false; renaming = playlist.id }, painterResource(R.drawable.ic_chunky_rename))
+                            OtobitMenuItem("Change cover", { menu = false; coverFor = playlist.id }, painterResource(R.drawable.ic_chunky_image))
+                            OtobitMenuItem("Delete", { menu = false; deleting = playlist.id }, painterResource(R.drawable.ic_chunky_trash))
                         }
                     }
                 }

@@ -80,7 +80,7 @@ class PlaylistsViewModelTest {
         listening.mostPlayed.value = listOf(art(1), art(1), song(2).copy(artworkImgUri = null))
         val vm = PlaylistsViewModel(FakePlaylistRepository(), FakeAppSettingsRepository(), listening)
         backgroundScope.launch { vm.autoCovers.collect {} }
-        assertEquals(listOf("art1", "art2", "art3", "art4"), vm.autoCovers.value[SongCollection.FAVORITES])
+        assertEquals(listOf("art1", "art2", "art3", "art4", "art5", "art6"), vm.autoCovers.value[SongCollection.FAVORITES])
         assertEquals(listOf("art1"), vm.autoCovers.value[SongCollection.MOST_PLAYED])
         assertEquals(emptyList<String>(), vm.autoCovers.value[SongCollection.RECENT])
     }
