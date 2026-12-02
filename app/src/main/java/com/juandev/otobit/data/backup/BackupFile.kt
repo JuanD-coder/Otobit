@@ -71,6 +71,27 @@ data class Backup(
         lyrics = lyrics.mapNotNull { l -> ids[l.songId]?.let { l.copy(songId = it) } }.distinctBy { it.songId },
     )
 
+    /** Every song there is something about, also one whose file nobody knew when the backup was made. */
+    fun songIds(): Set<Long> = songs.mapTo(HashSet()) { it.id }.apply {
+        playlistSongs.mapTo(this) { it.songId }; favorites.mapTo(this) { it.songId }; plays.mapTo(this) { it.songId }
+        listening.mapTo(this) { it.songId }; overlays.mapTo(this) { it.songId }; lyrics.mapTo(this) { it.songId }
+    }
+
+    /**
+     * Which song of [library] each song is. In the library the backup was made of, one that is away (its card is out)
+     * keeps its id: what the user made for it waits there, as it does without a restore.
+     */
+    fun placesIn(library: List<SongData>): Map<Long, Long> {
+        val found = findSongs(songs, library)
+        val byPath = library.associateBy { it.data }
+        // ponytail: ids tell libraries apart well enough; a phone with the same files under the same ids is the same one.
+        val sameFiles = songs.mapNotNull { s -> byPath[s.path]?.let { it.id == s.id } }
+        if (sameFiles.count { it } * 2 <= sameFiles.size) return found
+        // Known by another file than the one that has its id now: that one is another song.
+        val others = library.mapTo(HashSet()) { it.id }.apply { retainAll(songs.mapTo(HashSet()) { it.id }) } + found.values
+        return found + songIds().filter { it !in found && it !in others }.associateWith { it }
+    }
+
     companion object { const val FORMAT = 1 }
 }
 

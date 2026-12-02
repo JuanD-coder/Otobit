@@ -56,11 +56,13 @@ class BackupRepositoryImpl @Inject constructor(
             val backup = readBackup(open(uri), staged)
             songs.refreshLibrary()
             val library = dao.songs().map { it.toSongData() }
-            val ids = findSongs(backup.songs, library)
-            if (backup.songs.isNotEmpty() && ids.isEmpty()) throw BackupException("None of the songs in this backup are in your library")
+            val ids = backup.placesIn(library)
+            val all = backup.songIds()
+            if (all.isNotEmpty() && ids.isEmpty()) throw BackupException("None of the songs in this backup are in your library")
             // The user can't stop it halfway from here on.
             withContext(NonCancellable) { apply(backup.forSongs(ids), staged) }
-            backup.songs.size - ids.size
+            val here = library.mapTo(HashSet()) { it.id }
+            all.count { ids[it] !in here }
         } finally {
             staged.deleteRecursively()
         }
@@ -75,10 +77,7 @@ class BackupRepositoryImpl @Inject constructor(
             listening = dao.listening(), overlays = dao.overlays(), lyrics = dao.lyrics(), artists = dao.artists(),
             settings = settings.snapshot(), avatar = settings.profile.first().avatarPath,
         )
-        val used = with(backup) {
-            playlistSongs.map { it.songId } + favorites.map { it.songId } + plays.map { it.songId } + listening.map { it.songId } +
-                overlays.map { it.songId } + lyrics.map { it.songId }
-        }.toSet()
+        val used = backup.songIds()
         // As the files say it, not as the user edited it: that is how they are found again.
         backup.copy(songs = dao.songs().filter { it.id in used }.map { s ->
             val song = s.toSongData()

@@ -141,11 +141,37 @@ class BackupRepositoryTest {
         fill(1)
         db.listeningDao().addFavorite(FavoriteEntity(2, 5))
         backups.create(uri)
-        db.songDao().sync(listOf(song(1, "a")))
+        // Another phone, where nothing has the same id.
+        db.songDao().sync(listOf(song(50, "a")))
         assertEquals(1, backups.restore(uri))
-        assertEquals(listOf(1L), db.listeningDao().observeFavoriteIds().first())
+        assertEquals(listOf(50L), db.listeningDao().observeFavoriteIds().first())
         val info = backups.inspect(uri)
         assertEquals(listOf(1, 2, 1, 1), listOf(info.playlists, info.favorites, info.edited, info.plays))
+    }
+
+    @Test fun songsThatAreAway_keepTheirData_onTheSamePhone() = runBlocking {
+        // Song 1 is on a card that is out while the backup is made: nothing in it says which file that is.
+        db.songDao().sync(listOf(song(1, "a"), song(2, "zzz")))
+        fill(1)
+        db.listeningDao().addFavorite(FavoriteEntity(2, 5))
+        db.songDao().sync(listOf(song(2, "zzz")))
+        backups.create(uri)
+        assertEquals(1, backups.restore(uri)) // still out, and said so
+        db.songDao().sync(listOf(song(1, "a"), song(2, "zzz")))
+        assertEquals(0, backups.restore(uri)) // in again
+        assertEquals(setOf(1L, 2L), db.listeningDao().observeFavoriteIds().first().toSet())
+        assertEquals(1L, db.backupDao().playlistSongs().single().songId)
+        assertEquals("Edited", db.backupDao().overlays().single { it.songId == 1L }.title)
+        assertEquals(250L, db.lyricsDao().get(1)!!.offsetMs)
+    }
+
+    @Test fun aBackupThatKnowsNoSong_neverReplacesData() = runBlocking {
+        db.songDao().sync(listOf(song(1, "a")))
+        fill(1)
+        db.songDao().sync(emptyList())
+        backups.create(uri)
+        assertThrows(BackupException::class.java) { runBlocking { backups.restore(uri) } }
+        assertEquals(1L, db.backupDao().favorites().single().songId)
     }
 
     @Test fun anEmptyApp_makesAnEmptyBackup() = runBlocking {

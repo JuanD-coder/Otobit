@@ -142,6 +142,17 @@ class BackupFileTest {
         assertEquals(mapOf(2L to 11L), findSongs(listOf(b(1, "/m/01.mp3", "Yume Utsutsu"), b(2, "/x/one/01.mp3", "Yume Utsutsu")), library))
     }
 
+    @Test fun songsOfNoKnownFile_keepTheirId_onlyInTheSameLibrary() {
+        fun s(id: Long, name: String) = SongData(id, name, "Lamp", "", "/m/$name.mp3", 60_000, "", null)
+        val b = backup().copy(songs = listOf(BackupSong(1, "/m/A.mp3", "A", "Lamp", null, 60_000)))
+        assertEquals(setOf(1L, 2L), b.songIds())
+        assertEquals(mapOf(1L to 1L, 2L to 2L), b.placesIn(listOf(s(1, "A"), s(9, "X"))))
+        // Another phone, even if it has a song with that id.
+        assertEquals(mapOf(1L to 50L), b.placesIn(listOf(s(50, "A"), s(2, "X"))))
+        // Found by its look only: the ids say nothing about this library.
+        assertEquals(mapOf(1L to 1L), b.placesIn(listOf(SongData(1, "A", "Lamp", "", "/other/x.mp3", 60_000, "", null))))
+    }
+
     @Test fun onAnotherPhone_theDataFollowsItsSongs_andTheRestIsLeftOut() {
         val b = backup().forSongs(mapOf(2L to 20L))
         assertEquals(listOf(PlaylistSongEntity(7, 20, 0)), b.playlistSongs)
