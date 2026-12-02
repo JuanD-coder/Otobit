@@ -88,10 +88,18 @@ abstract class PlaylistDao {
     @Query("UPDATE playlists SET coverUri = :coverUri, coverPattern = :coverPattern WHERE id = :playlistId")
     abstract suspend fun setCover(playlistId: Long, coverUri: String?, coverPattern: Int?)
 
+    /** Puts [songIds] in this order; songs left out (hidden because their file is missing) keep their place in the list. */
     @Transaction
     open suspend fun reorder(playlistId: Long, songIds: List<Long>) {
-        songIds.forEachIndexed { index, songId -> setPosition(playlistId, songId, index) }
+        val stored = songIdsInOrder(playlistId)
+        val moved = songIds.filter(stored.toSet()::contains)
+        val movedIds = moved.toSet()
+        val next = moved.iterator()
+        stored.forEachIndexed { index, id -> setPosition(playlistId, if (id in movedIds) next.next() else id, index) }
     }
+
+    @Query("SELECT songId FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position")
+    protected abstract suspend fun songIdsInOrder(playlistId: Long): List<Long>
 
     @Query("UPDATE playlist_songs SET position = :position WHERE playlistId = :playlistId AND songId = :songId")
     protected abstract suspend fun setPosition(playlistId: Long, songId: Long, position: Int)

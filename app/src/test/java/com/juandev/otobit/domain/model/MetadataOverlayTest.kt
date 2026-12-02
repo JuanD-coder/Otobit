@@ -72,19 +72,34 @@ class MetadataOverlayTest {
     }
 
     @Test
-    fun albumTitle_mostCommonOverrideWins_elseMediaStore() {
-        assertEquals("B", pickAlbumTitle("A", listOf("B", "C", "B")))
-        assertEquals("A", pickAlbumTitle("A", emptyList()))
+    fun albumTitle_isTheMostCommonOne_andTiesKeepTheFirst() {
+        assertEquals("B", pickAlbumTitle(listOf("A", "B", "C", "B")))
+        assertEquals("A", pickAlbumTitle(listOf("A", "B")))
+        assertEquals("", pickAlbumTitle(emptyList()))
     }
 
     @Test
-    fun buildAlbums_groupsByAlbumId_usingTheOverriddenName() {
-        val s2 = song.copy(id = 2, title = "u").withOverlay(MetadataOverlay(2, album = "Renamed"))
-        val s3 = song.copy(id = 3, albumId = 9, album = "other")
+    fun buildAlbums_oneOverriddenSong_doesNotRenameTheAlbum() {
+        val renamed = MetadataOverlay(1, album = "Renamed")
+        val s1 = song.withOverlay(renamed)
+        val s2 = song.copy(id = 2, title = "u")
+        val s3 = song.copy(id = 3, title = "w")
 
-        val albums = buildAlbums(listOf(song, s2, s3), mapOf(2L to MetadataOverlay(2, album = "Renamed")))
+        assertEquals(listOf(song.album to 3), buildAlbums(listOf(s1, s2, s3), mapOf(1L to renamed)).map { it.title to it.songCount })
+        // A tie keeps the file's own name, wherever the overridden song is in the list.
+        assertEquals(listOf(song.album), buildAlbums(listOf(s1, s2), mapOf(1L to renamed)).map { it.title })
+    }
 
-        assertEquals(listOf("other" to 1, "Renamed" to 2), albums.map { it.title to it.songCount })
+    @Test
+    fun buildAlbums_usesTheOverriddenName_whenMostSongsHaveIt() {
+        fun over(id: Long) = MetadataOverlay(id, album = "Renamed")
+        val s2 = song.copy(id = 2).withOverlay(over(2))
+        val s3 = song.copy(id = 3).withOverlay(over(3))
+        val single = song.copy(id = 4, albumId = 9).withOverlay(over(4))
+
+        val albums = buildAlbums(listOf(song, s2, s3, single), listOf(2L, 3L, 4L).associateWith(::over))
+
+        assertEquals(setOf("Renamed" to 3, "Renamed" to 1), albums.map { it.title to it.songCount }.toSet())
     }
 
     @Test

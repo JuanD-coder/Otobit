@@ -33,8 +33,9 @@ import com.juandev.otobit.presentation.ui.components.PatternCover
 import com.juandev.otobit.presentation.ui.components.bounceClickable
 import kotlin.random.Random
 
-/** Seeds for the pattern previews; shuffling draws a fresh set. */
-fun previewSeeds(random: Random = Random): List<Int> = List(6) { random.nextInt(1, 100_000) }
+/** Distinct seeds for the pattern previews (they are list keys); shuffling draws a fresh set. */
+fun previewSeeds(random: Random = Random): List<Int> =
+    generateSequence { random.nextInt(1, 100_000) }.distinct().take(6).toList()
 
 @Composable
 fun ChangeCoverSheet(

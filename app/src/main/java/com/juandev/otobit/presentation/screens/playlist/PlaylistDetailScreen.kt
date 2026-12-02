@@ -1,6 +1,5 @@
 package com.juandev.otobit.presentation.screens.playlist
 
-import com.juandev.otobit.core.components.LocalBottomChromePadding
 import androidx.compose.foundation.layout.PaddingValues
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -33,10 +32,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,7 +58,9 @@ import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.presentation.screens.allsongs.SongItem
-import com.juandev.otobit.presentation.screens.allsongs.SongMenuItem
+import com.juandev.otobit.presentation.screens.allsongs.SongListActions
+import com.juandev.otobit.presentation.screens.allsongs.rememberSongListState
+import com.juandev.otobit.presentation.screens.allsongs.songListBottomPadding
 import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
 import com.juandev.otobit.presentation.ui.components.OtobitMenu
 import com.juandev.otobit.presentation.ui.components.OtobitMenuItem
@@ -79,11 +82,14 @@ fun PlaylistDetailScreen(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var changingCover by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    var addingToPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
+    val list = rememberSongListState()
 
-    // Local order while dragging; the database order replaces it whenever it changes.
-    var order by remember(songs) { mutableStateOf(songs) }
+    // Local order while dragging. One state for the whole screen: the drag callbacks outlive a recomposition, so a state
+    // recreated per list would leave them writing to the old one. The database order replaces it when nothing is dragged.
+    var order by remember { mutableStateOf(songs) }
     var draggingId by remember { mutableStateOf<Long?>(null) }
+    val latestSongs by rememberUpdatedState(songs)
+    LaunchedEffect(songs) { order = if (draggingId == null) songs else followOrder(order, songs) }
     var dragDelta by remember { mutableFloatStateOf(0f) }
     val listState = rememberLazyListState()
 
@@ -115,7 +121,7 @@ fun PlaylistDetailScreen(
                 )
             },
         ) { padding ->
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = songListBottomPadding(list))) {
                 item(key = "header") {
                     Header(
                         name = playlist?.name.orEmpty(),
@@ -165,7 +171,7 @@ fun PlaylistDetailScreen(
                                         }
                                     },
                                     onDragEnd = { viewModel.reorder(order.map { it.id }); draggingId = null; dragDelta = 0f },
-                                    onDragCancel = { order = songs; draggingId = null; dragDelta = 0f },
+                                    onDragCancel = { order = latestSongs; draggingId = null; dragDelta = 0f },
                                 )
                             },
                             contentAlignment = Alignment.Center,
@@ -182,11 +188,8 @@ fun PlaylistDetailScreen(
                                 onItemClick = { viewModel.play(song.id) },
                                 isSelected = song.id == currentSongId,
                     isPlaying = isPlaying,
-                                menuItems = listOf(
-                                    SongMenuItem("Edit info") { onEditInfo(song.id) },
-                                    SongMenuItem("Add to playlist") { addingToPlaylist = song.id },
-                                    SongMenuItem("Remove from playlist") { viewModel.remove(song.id) },
-                                ),
+                                menuItems = list.menuFor(song, onEditInfo, viewModel::remove),
+                                list = list,
                             )
                         }
                     }
@@ -194,6 +197,7 @@ fun PlaylistDetailScreen(
             }
         }
         OtobitMessageHost(viewModel.messages, Modifier.align(Alignment.BottomCenter))
+        SongListActions(list, order, onPlay = viewModel::playOnly, onRemove = { ids -> ids.forEach(viewModel::remove) })
     }
 
     if (renaming) {
@@ -219,7 +223,6 @@ fun PlaylistDetailScreen(
             onDismiss = { deleting = false },
         )
     }
-    addingToPlaylist?.let { AddToPlaylistDialog(songId = it, onDismiss = { addingToPlaylist = null }) }
 }
 
 @Composable

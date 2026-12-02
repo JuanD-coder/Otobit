@@ -3,6 +3,7 @@ package com.juandev.otobit.presentation.screens.collection
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.SongData
+import com.juandev.otobit.domain.model.pickAlbumTitle
 import com.juandev.otobit.presentation.screens.player.queueDurationLabel
 
 /** "12 songs · 1 hr 5 min". The year is not in the library cache, so it is left out. */
@@ -12,8 +13,11 @@ fun collectionMeta(songs: List<SongData>): String =
 /** The albums an artist's songs belong to, in first-seen order; songs without an album id are skipped. */
 fun artistAlbums(songs: List<SongData>): List<Album> =
     songs.filter { it.albumId != 0L }.groupBy { it.albumId }.map { (id, list) ->
-        Album(id, list.first().album, list.first().artist, list.size, list.first().artworkImgUri)
+        albumOf(id, list)
     }
+
+private fun albumOf(id: Long, songs: List<SongData>) =
+    Album(id, pickAlbumTitle(songs.map { it.album }), songs.first().artist, songs.size, songs.first().artworkImgUri)
 
 /** One album of an artist as the library knows it: [year] is the newest song year, null when none is tagged. */
 data class AlbumEntry(val album: Album, val year: Int?, val durationMs: Long)
@@ -21,7 +25,7 @@ data class AlbumEntry(val album: Album, val year: Int?, val durationMs: Long)
 fun albumEntries(songs: List<SongData>): List<AlbumEntry> =
     songs.filter { it.albumId != 0L }.groupBy { it.albumId }.map { (id, list) ->
         AlbumEntry(
-            Album(id, list.first().album, list.first().artist, list.size, list.first().artworkImgUri),
+            albumOf(id, list),
             list.mapNotNull { it.year }.maxOrNull(),
             list.sumOf { it.duration.toLong() },
         )

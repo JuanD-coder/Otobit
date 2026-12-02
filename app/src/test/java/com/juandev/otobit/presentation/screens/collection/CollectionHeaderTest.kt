@@ -28,6 +28,12 @@ class CollectionHeaderTest {
         assertEquals("Lamp Genso", albums[0].title)
     }
 
+    @Test fun oneRenamedSong_doesNotRenameTheAlbumOfAnArtist() {
+        val mixed = listOf(song(1, 10, "Renamed", 1_000), song(2, 10, "Lamp Genso", 1_000), song(3, 10, "Lamp Genso", 1_000))
+        assertEquals("Lamp Genso", artistAlbums(mixed).single().title)
+        assertEquals("Lamp Genso", albumEntries(mixed).single().album.title)
+    }
+
     @Test fun artistMetaCountsAlbumsAndSongs() {
         assertEquals("2 albums · 4 songs · 1 hr 3 min", artistMeta(songs))
         assertEquals("1 album · 1 song · 1 min", artistMeta(listOf(songs[0])))

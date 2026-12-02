@@ -28,28 +28,28 @@ class PlaylistsViewModelTest {
         val vm = PlaylistsViewModel(repo)
 
         vm.create("   ")
-        vm.createWithSong("", songId = 7)
+        vm.createWithSongs("", listOf(7))
 
         assertEquals(emptyMap<Long, Pair<String, List<Long>>>(), repo.playlists.value)
     }
 
     @Test
-    fun createWithSong_createsThePlaylistHoldingTheSong_andAddSongAppends() {
+    fun createWithSongs_createsThePlaylistHoldingThem_andAddSongsAppendsInOrder() {
         val repo = FakePlaylistRepository()
         val vm = PlaylistsViewModel(repo)
 
-        vm.createWithSong("Night", songId = 7)
-        vm.addSong(playlistId = 1, songId = 9)
+        vm.createWithSongs("Night", listOf(7))
+        vm.addSongs(playlistId = 1, listOf(9, 8))
         vm.delete(playlistId = 99) // unknown id: no effect on others
 
-        assertEquals(mapOf(1L to ("Night" to listOf(7L, 9L))), repo.playlists.value)
+        assertEquals(mapOf(1L to ("Night" to listOf(7L, 9L, 8L))), repo.playlists.value)
     }
 
     @Test
     fun renameAndCover_updateThePlaylist_blankRenameIgnored() {
         val repo = FakePlaylistRepository()
         val vm = PlaylistsViewModel(repo)
-        vm.createWithSong("Night", songId = 7)
+        vm.createWithSongs("Night", listOf(7))
 
         vm.rename(1, "  ")
         vm.rename(1, " Day ")

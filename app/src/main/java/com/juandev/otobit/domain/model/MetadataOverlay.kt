@@ -92,19 +92,16 @@ fun decodeTrack(raw: Int): Pair<Int?, Int?> = when {
 /** Key of an artist name in artist_profile: NFKC, trimmed, lower-case. */
 fun artistKey(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFKC).trim().lowercase()
 
-/**
- * Album name for a group of songs sharing a MediaStore albumId: the most common override wins,
- * else the MediaStore name.
- */
-fun pickAlbumTitle(mediaStoreTitle: String, overrides: List<String>): String =
-    overrides.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: mediaStoreTitle
+/** Album name for songs sharing a MediaStore albumId: the name most of them show; a tie keeps the first one. */
+fun pickAlbumTitle(titles: List<String>): String =
+    titles.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
 
-/** Albums of [songs] (already overridden), grouped by albumId; [overlays] decides the album title. */
+/** Albums of [songs] (already overridden), grouped by albumId; a title tie keeps the files' own name over [overlays]. */
 fun buildAlbums(songs: List<SongData>, overlays: Map<Long, MetadataOverlay>): List<Album> =
     songs.groupBy { it.albumId }.map { (albumId, group) ->
         Album(
             id = albumId,
-            title = pickAlbumTitle(group.first().album, group.mapNotNull { overlays[it.id]?.album }),
+            title = pickAlbumTitle(group.sortedBy { overlays[it.id]?.album != null }.map { it.album }),
             artist = group.minOf { it.artist },
             songCount = group.size,
             artworkUri = group.mapNotNull { it.artworkImgUri }.minOrNull(),

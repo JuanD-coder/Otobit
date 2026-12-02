@@ -5,6 +5,7 @@ import com.juandev.otobit.data.local.db.ListeningDao
 import com.juandev.otobit.data.local.db.PlayEventEntity
 import com.juandev.otobit.data.local.db.SongEntity
 import com.juandev.otobit.data.local.db.SongMetadataDao
+import com.juandev.otobit.data.local.db.SongPlays
 import com.juandev.otobit.data.local.db.toSongData
 import com.juandev.otobit.domain.model.MonthlyPlay
 import com.juandev.otobit.domain.model.RankedSong
@@ -51,13 +52,14 @@ class ListeningRepositoryImpl(
     override fun observeRecentlyAdded(limit: Int) = dao.observeRecentlyAdded(limit).toSongs()
 
     override fun observeMonthlyTop(month: YearMonth): Flow<List<RankedSong>> =
-        combine(monthPlays(month), monthPlays(month.minusMonths(1)), ::rankMonth)
-
-    private fun monthPlays(month: YearMonth): Flow<List<MonthlyPlay>> {
-        val (start, end) = monthBounds(month, zone())
-        return combine(dao.observePlaysBetween(start, end), metadataDao.observeAll().byId()) { rows, overlays ->
-            rows.map { MonthlyPlay(it.song.toSongData().withOverlay(overlays[it.song.id]), it.plays) }
+        combine(playsIn(month), playsIn(month.minusMonths(1)), metadataDao.observeAll().byId()) { current, previous, overlays ->
+            fun List<SongPlays>.shown() = map { MonthlyPlay(it.song.toSongData().withOverlay(overlays[it.song.id]), it.plays) }
+            rankMonth(current.shown(), previous.shown())
         }
+
+    private fun playsIn(month: YearMonth): Flow<List<SongPlays>> {
+        val (start, end) = monthBounds(month, zone())
+        return dao.observePlaysBetween(start, end)
     }
 
     private fun Flow<List<SongEntity>>.toSongs(): Flow<List<SongData>> = withOverlays(metadataDao)

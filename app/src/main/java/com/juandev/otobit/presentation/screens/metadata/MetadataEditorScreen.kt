@@ -63,6 +63,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.juandev.otobit.R
+import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.domain.model.MetadataField
 import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
@@ -340,7 +341,7 @@ private fun copyToCache(context: Context, uri: Uri): File? = runCatching {
     val temp = File.createTempFile("picked", ".img", context.cacheDir)
     try {
         val input = context.contentResolver.openInputStream(uri) ?: error("no stream")
-        input.use { src -> temp.outputStream().use { src.copyTo(it) } }
+        input.copyToFileAtomically(temp)
         temp
     } catch (e: Exception) { temp.delete(); throw e }
 }.getOrNull()

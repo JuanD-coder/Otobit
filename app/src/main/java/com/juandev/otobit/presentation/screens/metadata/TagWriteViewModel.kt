@@ -38,7 +38,7 @@ data class TagWriteState(
 
 /**
  * Writes the edited info of songs into their files. Every file is tried first: with the "Media management apps" switch
- * on (or a grant from before) they simply work; the files Android refused are collected into one consent request, and
+ * on (or a grant from before) they simply work; the files Android refused are asked for in parts of [CONSENT_BATCH], and
  * the screen turns that [consentRequests] list of URIs into a `MediaStore.createWriteRequest` and answers with [onConsent].
  */
 @HiltViewModel
@@ -83,12 +83,14 @@ class TagWriteViewModel @Inject constructor(
             results.clear()
             _state.value = TagWriteState(running = TagWriteProgress(0, targets.size), names = targets.associate { it.songId to it.name }, showSheet = showSheet)
             writeAll(targets, total = targets.size)
-            val blocked = targets.filter { results[it.songId] == TagWriteResult.NoAccess }
-            if (blocked.isEmpty()) finish() else {
-                pending = blocked
-                _consent.trySend(blocked.map { it.uri })
-            }
+            pending = targets.filter { results[it.songId] == TagWriteResult.NoAccess }
+            askOrFinish()
         }
+    }
+
+    /** Asks for the next part of [pending]: one request with every URI could exceed Binder's 1 MB transaction limit. */
+    private fun askOrFinish() {
+        if (pending.isEmpty()) finish() else _consent.trySend(pending.take(CONSENT_BATCH).map { it.uri })
     }
 
     /** Every song that has edited info (Settings > write to files). */
@@ -96,24 +98,26 @@ class TagWriteViewModel @Inject constructor(
         viewModelScope.launch { saveSongs(metadata.allOverlays().map { it.songId }, showSheet = true) }
     }
 
-    /** The answer to the last consent request: retry the refused files, or give up on them. */
+    /** The answer to the last consent request: retry its files and ask for the next part, or give up on all the rest. */
     fun onConsent(granted: Boolean) {
-        val targets = pending
-        pending = emptyList()
+        if (!granted) return failPending("Permission to edit the file wasn't granted")
+        val targets = pending.take(CONSENT_BATCH)
         if (targets.isEmpty()) return
+        pending = pending.drop(CONSENT_BATCH)
         viewModelScope.launch {
-            if (granted) writeAll(targets, total = results.size) else targets.forEach {
-                results[it.songId] = TagWriteResult.Failed("Permission to edit the file wasn't granted")
-            }
-            finish()
+            writeAll(targets, total = results.size)
+            askOrFinish()
         }
     }
 
     /** The consent could not even be requested (no dialog was shown). */
-    fun consentUnavailable() {
+    fun consentUnavailable() = failPending("Couldn't ask for permission")
+
+    private fun failPending(reason: String) {
         val targets = pending
         pending = emptyList()
-        targets.forEach { results[it.songId] = TagWriteResult.Failed("Couldn't ask for permission") }
+        if (targets.isEmpty()) return
+        targets.forEach { results[it.songId] = TagWriteResult.Failed(reason) }
         finish()
     }
 
@@ -141,4 +145,8 @@ class TagWriteViewModel @Inject constructor(
     }
 
     fun dismissSheet() = _state.update { it.copy(showSheet = false) }
+
+    private companion object {
+        const val CONSENT_BATCH = 500
+    }
 }

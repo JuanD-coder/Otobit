@@ -225,17 +225,18 @@ fun PlaylistNameDialog(
     ) { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") }) }
 }
 
-/** Picks a playlist for [songId], or creates a new one holding it. */
+/** Picks a playlist for [songIds], or creates a new one holding them. [onAdded] runs once they were added, before [onDismiss]. */
 @Composable
 fun AddToPlaylistDialog(
-    songId: Long,
+    songIds: List<Long>,
     onDismiss: () -> Unit,
+    onAdded: () -> Unit = {},
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     if (creating) {
-        PlaylistNameDialog(onConfirm = { name -> viewModel.createWithSong(name, songId); onDismiss() }, onDismiss = onDismiss)
+        PlaylistNameDialog(onConfirm = { name -> viewModel.createWithSongs(name, songIds); onAdded(); onDismiss() }, onDismiss = onDismiss)
         return
     }
     OtobitDialog(
@@ -245,7 +246,7 @@ fun AddToPlaylistDialog(
     ) {
         LazyColumn {
             items(playlists, key = { it.id }) { playlist ->
-                TextButton(onClick = { viewModel.addSong(playlist.id, songId); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { viewModel.addSongs(playlist.id, songIds); onAdded(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
                     Text(playlist.name, modifier = Modifier.weight(1f))
                 }
             }

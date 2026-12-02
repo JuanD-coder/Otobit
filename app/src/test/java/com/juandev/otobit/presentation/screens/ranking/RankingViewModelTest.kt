@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.ranking
 
+import androidx.lifecycle.SavedStateHandle
 import com.juandev.otobit.domain.model.RankMovement
 import com.juandev.otobit.domain.model.RankedSong
 import com.juandev.otobit.presentation.FakeListeningRepository
@@ -26,7 +27,8 @@ class RankingViewModelTest {
     private val dec = YearMonth.of(2026, 12)
     private val listening = FakeListeningRepository()
     private val player = FakeMusicPlayer()
-    private fun vm() = RankingViewModel(listening, player) { dec }
+    private val saved = SavedStateHandle()
+    private fun vm() = RankingViewModel(listening, player, saved) { dec }
     private fun ranked(vararg ids: Long) = ids.mapIndexed { i, id -> RankedSong(i + 1, song(id), 10 - i, RankMovement.New) }
 
     @Test fun switchingMonths_loadsThatMonth_andNeverGoesPastTheCurrentOne() {
@@ -45,6 +47,17 @@ class RankingViewModelTest {
 
         vm.nextMonth()
         assertEquals(dec, vm.month.value)
+    }
+
+    @Test fun theSelectedMonth_survivesARecreation() {
+        listening.monthlyTop.value = mapOf(dec.minusMonths(2) to ranked(7))
+        vm().apply { previousMonth(); previousMonth() }
+
+        val restored = RankingViewModel(listening, player, SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })) { dec }
+
+        assertEquals(dec.minusMonths(2), restored.month.value)
+        assertEquals(listOf(7L), restored.entries.value.map { it.song.id })
+        assertTrue(restored.canGoNext.value)
     }
 
     @Test fun playFromAndShuffle_useTheRankingOrder() {

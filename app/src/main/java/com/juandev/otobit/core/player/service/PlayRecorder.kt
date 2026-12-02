@@ -1,7 +1,5 @@
 package com.juandev.otobit.core.player.service
 
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.os.SystemClock
 import androidx.media3.common.C
@@ -10,7 +8,9 @@ import androidx.media3.common.Player
 import com.juandev.otobit.domain.repository.ListeningRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -27,18 +27,28 @@ private const val TAG = "PlayRecorder"
  * Seeking back or repeating the same item keeps accumulating; a new item (or a repeat of the
  * current one) starts again from zero.
  */
-class PlayRecorder @Inject constructor(
+class PlayRecorder(
     private val repository: ListeningRepository,
+    /** Where the threshold timer runs: the player's thread. */
+    private val timerScope: CoroutineScope,
+    private val writeScope: CoroutineScope,
+    private val now: () -> Long,
 ) : Player.Listener {
 
-    private val handler = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Inject
+    constructor(repository: ListeningRepository) : this(
+        repository,
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        SystemClock::elapsedRealtime,
+    )
+
     private var player: Player? = null
     private var playedMs = 0L
     private var resumedAt = 0L
     private var recorded = false
 
-    private val tick = Runnable { checkThreshold() }
+    private var tick: Job? = null
 
     fun attach(player: Player) {
         this.player = player
@@ -48,10 +58,10 @@ class PlayRecorder @Inject constructor(
     }
 
     fun release() {
-        handler.removeCallbacks(tick)
+        tick?.cancel()
         player?.removeListener(this)
         player = null
-        // The scope is not cancelled: a play that already crossed the threshold still gets written.
+        // The write scope is not cancelled: a play that already crossed the threshold still gets written.
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -69,7 +79,7 @@ class PlayRecorder @Inject constructor(
     }
 
     private fun startItem() {
-        handler.removeCallbacks(tick)
+        tick?.cancel()
         playedMs = 0L
         resumedAt = 0L
         recorded = false
@@ -77,31 +87,34 @@ class PlayRecorder @Inject constructor(
 
     private fun markPlaying() {
         if (recorded) return
-        resumedAt = SystemClock.elapsedRealtime()
+        resumedAt = now()
         schedule()
     }
 
     private fun pauseAccumulating() {
-        handler.removeCallbacks(tick)
-        if (resumedAt != 0L) playedMs += SystemClock.elapsedRealtime() - resumedAt
+        tick?.cancel()
+        if (resumedAt != 0L) playedMs += now() - resumedAt
         resumedAt = 0L
     }
 
     private fun schedule() {
         val duration = player?.duration ?: C.TIME_UNSET
-        val remaining = playThresholdMs(duration) - playedMs - (SystemClock.elapsedRealtime() - resumedAt)
-        handler.removeCallbacks(tick)
-        handler.postDelayed(tick, maxOf(remaining, 0L))
+        val remaining = playThresholdMs(duration) - playedMs - (now() - resumedAt)
+        tick?.cancel()
+        tick = timerScope.launch {
+            delay(remaining)
+            checkThreshold()
+        }
     }
 
     private fun checkThreshold() {
         val current = player ?: return
         val songId = current.currentMediaItem?.mediaId?.toLongOrNull() ?: return
-        val total = playedMs + (SystemClock.elapsedRealtime() - resumedAt)
+        val total = playedMs + (now() - resumedAt)
         // Duration may have become known after scheduling; wait again if the threshold moved.
         if (total < playThresholdMs(current.duration)) return schedule()
         recorded = true
-        scope.launch {
+        writeScope.launch {
             // History is a nice-to-have: a failed write (full disk, locked database) must never stop playback.
             runCatching { repository.recordPlay(songId) }
                 .onFailure { Log.w(TAG, "Could not record play of $songId", it) }

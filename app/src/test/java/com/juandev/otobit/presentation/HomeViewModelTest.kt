@@ -5,6 +5,7 @@ import com.juandev.otobit.presentation.screens.home.HomeViewModel
 import com.juandev.otobit.presentation.screens.home.TimeOfDay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -17,7 +18,8 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    private val dispatcher = UnconfinedTestDispatcher()
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
     private val songs = FakeSongRepository()
@@ -57,9 +59,27 @@ class HomeViewModelTest {
             month to (1L..7L).map { com.juandev.otobit.domain.model.RankedSong(it.toInt(), song(it), 10, com.juandev.otobit.domain.model.RankMovement.New) },
         )
         val vm = HomeViewModel(songs, listening, player, settings, { month }) { 9 }
+        kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { vm.monthlyTop.collect {} }
         assertEquals(listOf(1L, 2L, 3L, 4L, 5L), vm.monthlyTop.value.map { it.song.id })
         vm.playFrom(vm.monthlyTop.value.map { it.song }, 3)
         assertEquals("playSongs([1, 2, 3, 4, 5], 3, null)", player.commands.last())
+    }
+
+    @Test fun monthlyTop_followsTheMonth_whenTheScreenComesBack() {
+        var month = java.time.YearMonth.of(2026, 11)
+        fun top(id: Long) = listOf(com.juandev.otobit.domain.model.RankedSong(1, song(id), 10, com.juandev.otobit.domain.model.RankMovement.New))
+        listening.monthlyTop.value = mapOf(month to top(1), month.plusMonths(1) to top(2))
+        val vm = HomeViewModel(songs, listening, player, settings, { month }) { 9 }
+        val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Main)
+
+        val first = scope.launch { vm.monthlyTop.collect {} }
+        assertEquals(listOf(1L), vm.monthlyTop.value.map { it.song.id })
+        first.cancel()
+        dispatcher.scheduler.advanceTimeBy(6_000)
+        month = month.plusMonths(1)
+        scope.launch { vm.monthlyTop.collect {} }
+
+        assertEquals(listOf(2L), vm.monthlyTop.value.map { it.song.id })
     }
 
     @Test fun exposesTheSections() {

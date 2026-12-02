@@ -38,14 +38,17 @@ class PlaylistsViewModel @Inject constructor(
         viewModelScope.launch { playlistRepository.delete(playlistId) }
     }
 
-    fun addSong(playlistId: Long, songId: Long) {
-        viewModelScope.launch { playlistRepository.addSong(playlistId, songId) }
+    fun addSongs(playlistId: Long, songIds: List<Long>) {
+        viewModelScope.launch { songIds.forEach { playlistRepository.addSong(playlistId, it) } }
     }
 
-    /** Creates a playlist named [name] holding [songId]. */
-    fun createWithSong(name: String, songId: Long) {
+    /** Creates a playlist named [name] holding [songIds]. */
+    fun createWithSongs(name: String, songIds: List<Long>) {
         if (name.isBlank()) return
-        viewModelScope.launch { playlistRepository.addSong(playlistRepository.create(name), songId) }
+        viewModelScope.launch {
+            val id = playlistRepository.create(name)
+            songIds.forEach { playlistRepository.addSong(id, it) }
+        }
     }
 
     fun rename(playlistId: Long, name: String) {

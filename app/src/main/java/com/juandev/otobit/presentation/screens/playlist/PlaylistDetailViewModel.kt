@@ -46,6 +46,10 @@ class PlaylistDetailViewModel @Inject constructor(
 
     fun play(songId: Long) = player.playSongs(songs.value, songId)
 
+    fun playOnly(selected: List<SongData>) {
+        selected.firstOrNull()?.let { player.playSongs(selected, it.id) }
+    }
+
     fun playAll() {
         songs.value.firstOrNull()?.let { play(it.id) }
     }
@@ -94,6 +98,12 @@ class PlaylistDetailViewModel @Inject constructor(
     fun delete() {
         viewModelScope.launch(NonCancellable) { playlistRepository.delete(playlistId) }
     }
+}
+
+/** [songs] in the order of [order]: songs no longer there are dropped, new ones go to the end. */
+fun followOrder(order: List<SongData>, songs: List<SongData>): List<SongData> {
+    val place = order.withIndex().associate { (i, s) -> s.id to i }
+    return songs.sortedBy { place[it.id] ?: Int.MAX_VALUE }
 }
 
 /** [items] with the element at [from] moved to [to]; unchanged when either index is out of range. */

@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.ranking
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.domain.model.RankedSong
@@ -13,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import java.time.YearMonth
 import javax.inject.Inject
 
@@ -22,14 +22,15 @@ import javax.inject.Inject
 class RankingViewModel(
     listeningRepository: ListeningRepository,
     private val player: MusicPlayer,
+    private val savedState: SavedStateHandle,
     private val currentMonth: () -> YearMonth,
 ) : ViewModel() {
 
     @Inject
-    constructor(listeningRepository: ListeningRepository, player: MusicPlayer) :
-        this(listeningRepository, player, { YearMonth.now() })
+    constructor(listeningRepository: ListeningRepository, player: MusicPlayer, savedState: SavedStateHandle) :
+        this(listeningRepository, player, savedState, { YearMonth.now() })
 
-    private val _month = MutableStateFlow(currentMonth())
+    private val _month = MutableStateFlow(savedState.get<String>(MONTH)?.let(YearMonth::parse) ?: currentMonth())
     val month: StateFlow<YearMonth> = _month
 
     val canGoNext: StateFlow<Boolean> = _month.map { it < currentMonth() }
@@ -39,14 +40,23 @@ class RankingViewModel(
     val entries: StateFlow<List<RankedSong>> = _month.flatMapLatest { listeningRepository.observeMonthlyTop(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    fun previousMonth() = _month.update { it.minusMonths(1) }
+    fun previousMonth() = select(_month.value.minusMonths(1))
 
-    fun nextMonth() = _month.update { if (it < currentMonth()) it.plusMonths(1) else it }
+    fun nextMonth() { if (_month.value < currentMonth()) select(_month.value.plusMonths(1)) }
+
+    private fun select(month: YearMonth) {
+        _month.value = month
+        savedState[MONTH] = month.toString() // survives the process being killed in the background
+    }
 
     fun playFrom(songId: Long) = player.playSongs(entries.value.map { it.song }, songId)
 
     fun shuffle() {
         val songs = entries.value.map { it.song }
         songs.randomOrNull()?.let { player.playSongs(songs, it.id, shuffle = true) }
+    }
+
+    private companion object {
+        const val MONTH = "month"
     }
 }
