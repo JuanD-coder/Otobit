@@ -48,6 +48,7 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,6 +69,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import com.juandev.otobit.presentation.ui.components.OnArtworkTheme
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -222,8 +227,10 @@ fun PlayerScreenContent(
         ArtworkBackdrop(
             background = if (showLyrics) PlayerBackground.BLUR else state.background,
             artworkUri = state.currentSelectedSong.artworkImgUri,
+            immersive = true,
         )
 
+        OnArtworkTheme(enabled = showLyrics || state.background == PlayerBackground.BLUR) {
         Crossfade(showLyrics, animationSpec = if (reduced) snap() else tween(260), label = "playerOrLyrics") { lyricsShown ->
             if (lyricsShown) {
                 // Lyrics only: the player controls come back as a compact overlay when the lyrics are tapped.
@@ -234,33 +241,46 @@ fun PlayerScreenContent(
                 }
             } else {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 16.dp)) {
-                    PlayerTopBar(menuActions)
+                    PlayerTopBar(menuActions, onCollapse = { dismiss.finish() })
                     ArtworkCarousel(state, onEvent, Modifier.weight(1f).fillMaxWidth())
                     Spacer(Modifier.height(16.dp))
-                    TrackTitle(state, reduced, Modifier.padding(horizontal = 24.dp))
-                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TrackTitle(state, reduced, Modifier.weight(1f))
+                        Spacer(Modifier.width(12.dp))
+                        val favorite = if (state.isFavorite) "Remove from favorites" else "Add to favorites"
+                        RoundButton(onClick = { onEvent(UIEventsPlayer.ToggleFavorite) }, description = favorite) {
+                            FavoriteIcon(state.isFavorite, Modifier.size(24.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
                     Column(Modifier.padding(horizontal = 24.dp)) { PlayerSeekBar(state, onEvent) }
                     Spacer(Modifier.height(8.dp))
-                    MainControls(
+                    TransportRow(
                         isPlaying = state.isPlaying,
                         onPrevious = { onEvent(UIEventsPlayer.SeekToPrevious) },
                         onPlayPause = { onEvent(UIEventsPlayer.PlayPause) },
                         onNext = { onEvent(UIEventsPlayer.SeekToNext) },
-                    )
-                    Spacer(Modifier.height(24.dp))
-                    ActionPill(
-                        state = state,
-                        sleepLabel = sleepLabel,
-                        onShuffle = { onEvent(UIEventsPlayer.ToggleShuffle) },
-                        onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
-                        onSleep = { showSleepTimer = true },
-                        onLyrics = { showLyrics = true },
-                        onFavorite = { onEvent(UIEventsPlayer.ToggleFavorite) },
-                        onQueue = { showQueue = true },
+                        height = 64.dp,
                         modifier = Modifier.padding(horizontal = 24.dp),
                     )
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ActionPill(
+                            state = state,
+                            sleepLabel = sleepLabel,
+                            onShuffle = { onEvent(UIEventsPlayer.ToggleShuffle) },
+                            onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
+                            onSleep = { showSleepTimer = true },
+                            onLyrics = { showLyrics = true },
+                            onQueue = { showQueue = true },
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        SongMenuButton(menuActions, Modifier.size(48.dp).clip(CircleShape).background(mediaFill()))
+                    }
                 }
             }
+        }
         }
     }
 
@@ -292,26 +312,52 @@ fun PlayerScreenContent(
     }
 }
 
-/** Grab handle (the player closes by dragging it down), a label and the song menu at the top right. */
+/** Round collapse button at the left, the Spotify / Letras / YouTube Music pill centered (the right side balances it). */
 @Composable
-private fun PlayerTopBar(menuActions: SongMenuActions) {
-    Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 8.dp)
-                .size(width = 36.dp, height = 4.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
-        )
-        Text(
-            "Now playing",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp),
-        )
-        SongMenuButton(menuActions, Modifier.align(Alignment.CenterEnd))
+private fun PlayerTopBar(menuActions: SongMenuActions, onCollapse: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        RoundButton(onClick = onCollapse, description = "Collapse player") {
+            Icon(painterResource(R.drawable.ic_chunky_collapse), contentDescription = null, modifier = Modifier.size(24.dp))
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            PlatformPill(
+                onSpotify = { menuActions.onOpenOnPlatform(MusicPlatform.SPOTIFY) },
+                onLetras = menuActions.onOpenMeaning,
+                onYouTube = { menuActions.onOpenOnPlatform(MusicPlatform.YOUTUBE_MUSIC) },
+            )
+        }
+        Spacer(Modifier.size(48.dp))
     }
+}
+
+/** Translucent fill taken from the content color, so it is white-on-dark over the blur and tonal elsewhere. */
+@Composable
+private fun mediaFill(strong: Boolean = false) = LocalContentColor.current.copy(alpha = if (strong) 0.28f else 0.14f)
+
+/** Round 48dp tonal button (the touch target is the visual size). */
+@Composable
+private fun RoundButton(onClick: () -> Unit, description: String, content: @Composable () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .pressBounce(source)
+            .clip(CircleShape)
+            .background(mediaFill())
+            .semantics { contentDescription = description }
+            .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick),
+    ) { content() }
+}
+
+/** Outer corners fully round, inner ones small: the buttons of a group read as one connected pill. */
+private fun connectedShape(index: Int, count: Int): RoundedCornerShape {
+    val outer = 24.dp
+    val inner = 6.dp
+    return RoundedCornerShape(
+        topStart = if (index == 0) outer else inner, bottomStart = if (index == 0) outer else inner,
+        topEnd = if (index == count - 1) outer else inner, bottomEnd = if (index == count - 1) outer else inner,
+    )
 }
 
 @Composable
@@ -320,66 +366,75 @@ private fun PlayerSeekBar(state: PlayerScreenUiState, onEvent: (UIEventsPlayer) 
         progress = state.progress,
         isPlaying = state.isPlaying,
         onSeek = { onEvent(UIEventsPlayer.SeekToProgress(it)) },
+        color = LocalContentColor.current,
     )
+    val timeColor = LocalContentColor.current.copy(alpha = 0.7f)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(state.progressString, style = MaterialTheme.typography.labelMedium)
-        Text(state.durationString, style = MaterialTheme.typography.labelMedium)
+        Text(state.progressString, style = MaterialTheme.typography.labelMedium, color = timeColor)
+        Text(state.durationString, style = MaterialTheme.typography.labelMedium, color = timeColor)
     }
 }
 
-/** Overlay of the lyrics-only view: wavy bar plus previous · play/pause · next, centered. */
+/** Content of the lyrics view's floating card (see LyricsPane): slim wavy bar with times, then the compact transport. */
 @Composable
 private fun CompactControls(state: PlayerScreenUiState, onEvent: (UIEventsPlayer) -> Unit) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth()) {
         PlayerSeekBar(state, onEvent)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ChunkyIconButton(onClick = { onEvent(UIEventsPlayer.SeekToPrevious) }, modifier = Modifier.size(56.dp)) {
-                Icon(painterResource(R.drawable.ic_chunky_skip_previous), contentDescription = "Previous", modifier = Modifier.size(32.dp))
-            }
-            PlayPauseButton(state.isPlaying, { onEvent(UIEventsPlayer.PlayPause) }, size = 80.dp)
-            ChunkyIconButton(onClick = { onEvent(UIEventsPlayer.SeekToNext) }, modifier = Modifier.size(56.dp)) {
-                Icon(painterResource(R.drawable.ic_chunky_skip_next), contentDescription = "Next", modifier = Modifier.size(32.dp))
-            }
+        Spacer(Modifier.height(6.dp))
+        TransportRow(
+            isPlaying = state.isPlaying,
+            onPrevious = { onEvent(UIEventsPlayer.SeekToPrevious) },
+            onPlayPause = { onEvent(UIEventsPlayer.PlayPause) },
+            onNext = { onEvent(UIEventsPlayer.SeekToNext) },
+            height = 48.dp,
+        )
+    }
+}
+
+/** Previous · wide play/pause · next as one connected pill group; the cover stays the star, so the fills are quiet. */
+@Composable
+private fun TransportRow(
+    isPlaying: Boolean,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    height: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        TransportPill(Modifier.weight(1f), connectedShape(0, 3), height, "Previous", false, onPrevious) {
+            Icon(painterResource(R.drawable.ic_chunky_skip_previous), contentDescription = null, modifier = Modifier.size(28.dp))
+        }
+        TransportPill(Modifier.weight(1.7f), connectedShape(1, 3), height, if (isPlaying) "Pause" else "Play", true, onPlayPause) {
+            PlayPauseIcon(isPlaying = isPlaying, size = 32.dp)
+        }
+        TransportPill(Modifier.weight(1f), connectedShape(2, 3), height, "Next", false, onNext) {
+            Icon(painterResource(R.drawable.ic_chunky_skip_next), contentDescription = null, modifier = Modifier.size(28.dp))
         }
     }
 }
 
 @Composable
-private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp) {
-    val colors = MaterialTheme.colorScheme
-    val playSource = remember { MutableInteractionSource() }
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(size * 0.35f),
-        interactionSource = playSource,
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-        modifier = Modifier.size(size).pressBounce(playSource),
-    ) {
-        PlayPauseIcon(isPlaying = isPlaying, size = size / 2)
-    }
-}
-
-/** Previous · big play/pause · next, well spaced and centered. */
-@Composable
-private fun MainControls(isPlaying: Boolean, onPrevious: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ChunkyIconButton(onClick = onPrevious, modifier = Modifier.size(72.dp)) {
-            Icon(painterResource(R.drawable.ic_chunky_skip_previous), contentDescription = "Previous", modifier = Modifier.size(40.dp))
-        }
-        PlayPauseButton(isPlaying, onPlayPause, size = 92.dp)
-        ChunkyIconButton(onClick = onNext, modifier = Modifier.size(72.dp)) {
-            Icon(painterResource(R.drawable.ic_chunky_skip_next), contentDescription = "Next", modifier = Modifier.size(40.dp))
-        }
-    }
+private fun TransportPill(
+    modifier: Modifier,
+    shape: RoundedCornerShape,
+    height: Dp,
+    description: String,
+    strong: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(height)
+            .pressBounce(source)
+            .clip(shape)
+            .background(mediaFill(strong))
+            .semantics { contentDescription = description }
+            .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick),
+    ) { content() }
 }
 
 /**
@@ -395,50 +450,67 @@ private fun ActionPill(
     onRepeat: () -> Unit,
     onSleep: () -> Unit,
     onLyrics: () -> Unit,
-    onFavorite: () -> Unit,
     onQueue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
     val repeating = state.repeatMode != RepeatMode.OFF
     val sleepWeight by animateFloatAsState(if (sleepLabel != null) 1.7f else 1f, label = "sleepWeight")
     ButtonGroup(
-        overflowIndicator = {}, // the six toggles always fit, so there is no overflow menu
+        overflowIndicator = {}, // the five toggles always fit, so there is no overflow menu
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
-        fun pill(index: Int, checked: Boolean, weight: Float, description: String, onClick: () -> Unit, keepNeutral: Boolean = false, content: @Composable RowScope.() -> Unit) =
+        fun pill(index: Int, checked: Boolean, weight: Float, description: String, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) =
             customItem(
                 buttonGroupContent = {
                     val source = remember { MutableInteractionSource() }
-                    PillButton(index, 6, checked, description, onClick, keepNeutral, source, Modifier.weight(weight).animateWidth(source), content)
+                    PillButton(index, 5, checked, description, onClick, source, Modifier.weight(weight).animateWidth(source), content)
                 },
                 menuContent = {},
             )
-        pill(0, state.shuffleEnabled, 1f, "Shuffle", onShuffle) {
-            ToggleGlyph(R.drawable.ic_chunky_shuffle, state.shuffleEnabled, Modifier.size(24.dp), ToggleMotion.WIGGLE)
+        pill(0, false, 1f, "Queue", onQueue) {
+            Icon(painterResource(R.drawable.ic_chunky_queue), contentDescription = null, modifier = Modifier.size(24.dp))
         }
-        pill(1, repeating, 1f, "Repeat", onRepeat) {
-            ToggleGlyph(
-                if (state.repeatMode == RepeatMode.ONE) R.drawable.ic_chunky_repeat_one else R.drawable.ic_chunky_repeat,
-                repeating, Modifier.size(24.dp), ToggleMotion.FLICK,
-            )
-        }
-        pill(2, sleepLabel != null, sleepWeight, "Sleep timer", onSleep) {
+        pill(1, sleepLabel != null, sleepWeight, "Sleep timer", onSleep) {
             ToggleGlyph(R.drawable.ic_chunky_sleep, sleepLabel != null, Modifier.size(24.dp), ToggleMotion.BOUNCE)
             AnimatedVisibility(sleepLabel != null) {
                 Text(sleepLabel.orEmpty(), style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
             }
         }
+        pill(2, state.shuffleEnabled, 1f, "Shuffle", onShuffle) {
+            ToggleGlyph(R.drawable.ic_chunky_shuffle, state.shuffleEnabled, Modifier.size(24.dp), ToggleMotion.WIGGLE)
+        }
         pill(3, false, 1f, "Lyrics", onLyrics) {
             ToggleGlyph(R.drawable.ic_chunky_lyrics, false, Modifier.size(24.dp), ToggleMotion.BOUNCE)
         }
-        // The star is primary when on, so its container stays neutral instead of primaryContainer.
-        pill(4, state.isFavorite, 1f, if (state.isFavorite) "Remove from favorites" else "Add to favorites", onFavorite, keepNeutral = true) {
-            FavoriteIcon(state.isFavorite, Modifier.size(24.dp), tint = colors.onSurfaceVariant)
+        pill(4, repeating, 1f, "Repeat", onRepeat) {
+            ToggleGlyph(
+                if (state.repeatMode == RepeatMode.ONE) R.drawable.ic_chunky_repeat_one else R.drawable.ic_chunky_repeat,
+                repeating, Modifier.size(24.dp), ToggleMotion.FLICK,
+            )
         }
-        pill(5, false, 1f, "Queue", onQueue) {
-            Icon(painterResource(R.drawable.ic_chunky_queue), contentDescription = null, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** Spotify · Letras · YouTube Music: three connected icon buttons in the same pill style as [ActionPill]. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PlatformPill(onSpotify: () -> Unit, onLetras: () -> Unit, onYouTube: () -> Unit) {
+    val items = listOf(
+        Triple(R.drawable.ic_chunky_spotify, "Open in Spotify", onSpotify),
+        Triple(R.drawable.ic_chunky_letras, "Song meaning on Letras", onLetras),
+        Triple(R.drawable.ic_chunky_youtube_music, "Open in YouTube Music", onYouTube),
+    )
+    ButtonGroup(overflowIndicator = {}, horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        items.forEachIndexed { index, (icon, description, onClick) ->
+            customItem(
+                buttonGroupContent = {
+                    PillButton(index, items.size, false, description, onClick, remember { MutableInteractionSource() }, Modifier.width(56.dp)) {
+                        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
+                    }
+                },
+                menuContent = {},
+            )
         }
     }
 }
@@ -451,12 +523,11 @@ private fun PillButton(
     checked: Boolean,
     description: String,
     onClick: () -> Unit,
-    keepNeutral: Boolean,
     source: MutableInteractionSource,
     modifier: Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val on = LocalContentColor.current
     ToggleButton(
         checked = checked,
         onCheckedChange = { onClick() },
@@ -466,14 +537,14 @@ private fun PillButton(
             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
         },
         colors = ToggleButtonDefaults.colors().copy(
-            containerColor = colors.surfaceContainerHigh,
-            contentColor = colors.onSurfaceVariant,
-            checkedContainerColor = if (keepNeutral) colors.surfaceContainerHigh else colors.primaryContainer,
-            checkedContentColor = if (keepNeutral) colors.onSurfaceVariant else colors.onPrimaryContainer,
+            containerColor = on.copy(alpha = 0.14f),
+            contentColor = on.copy(alpha = 0.85f),
+            checkedContainerColor = on.copy(alpha = 0.3f),
+            checkedContentColor = on,
         ),
         contentPadding = PaddingValues(horizontal = 8.dp),
         interactionSource = source,
-        modifier = modifier.heightIn(min = 56.dp).semantics { contentDescription = description },
+        modifier = modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
         content = content,
     )
 }
@@ -486,7 +557,7 @@ private fun ArtworkCarousel(state: PlayerScreenUiState, onEvent: (UIEventsPlayer
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         // Sized from the height left over: as big as fits, never wider than the screen minus a margin.
         // Narrower than the screen so the shrunken neighbors peek in at the sides.
-        val art = minOf(maxWidth * 0.8f, maxHeight * 0.94f)
+        val art = minOf(maxWidth * 0.84f, maxHeight * 0.94f)
         if (queue.isEmpty() || current < 0) {
             Artwork(state.currentSelectedSong.artworkImgUri, Modifier.size(art).softShadow())
             return@BoxWithConstraints
@@ -534,7 +605,7 @@ private val ARTWORK_SHAPE = RoundedCornerShape(28.dp)
 
 @Composable
 private fun Modifier.softShadow(): Modifier =
-    shadow(14.dp, ARTWORK_SHAPE, ambientColor = MaterialTheme.colorScheme.primary, spotColor = MaterialTheme.colorScheme.primary)
+    shadow(18.dp, ARTWORK_SHAPE, ambientColor = Color.Black, spotColor = Color.Black)
 
 @Composable
 private fun Artwork(uri: String?, modifier: Modifier) {
@@ -560,25 +631,25 @@ private fun TrackTitle(state: PlayerScreenUiState, reduced: Boolean, modifier: M
         modifier = modifier.fillMaxWidth(),
         label = "trackTitle",
     ) { (title, artist) ->
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 maxLines = 1,
                 modifier = Modifier.basicMarquee(),
             )
-            RomajiLine(title, MaterialTheme.typography.labelLarge, TextAlign.Center)
+            RomajiLine(title, MaterialTheme.typography.labelLarge, TextAlign.Start)
             Text(
                 text = artist,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            RomajiLine(artist, textAlign = TextAlign.Center)
+            RomajiLine(artist, textAlign = TextAlign.Start)
         }
     }
 }

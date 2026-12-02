@@ -96,7 +96,7 @@ fun QueueSheet(
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = queue.indexOfFirst { it.index == currentIndex }.coerceAtLeast(0)
     )
-    OtobitSheet(onDismissRequest = onDismiss, heightFraction = 0.4f) {
+    OtobitSheet(onDismissRequest = onDismiss, heightFraction = 0.45f, expandable = true) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = colors.surfaceContainerHigh,

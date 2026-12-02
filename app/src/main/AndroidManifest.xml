@@ -16,6 +16,15 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--    <uses-permission android:name="android.permission.WAKE_LOCK" />-->
 
+    <!-- Lets CustomTabsClient.getPackageName find the Custom Tabs browser (the Letras search is pinned to it). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:name=".OtoBit"
         android:allowBackup="true"

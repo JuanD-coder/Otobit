@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.juandev.otobit.presentation.ui.components.PlainTheme
 import com.juandev.otobit.presentation.ui.components.ChunkyIconButton
 import kotlin.math.abs
 import androidx.compose.foundation.clickable
@@ -30,7 +31,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -147,12 +150,12 @@ fun LyricsPane(
             }
             if (state.isJapanese) ReadingModeButton(state.readingMode, onCycleReadingMode)
             SongMenuButton(menuActions) { dismiss ->
-                OtobitMenuItem(text = "Search lyrics", onClick = { dismiss(); searching = true })
+                OtobitMenuItem(text = "Search lyrics", onClick = { dismiss(); searching = true }, icon = painterResource(R.drawable.ic_chunky_search))
                 val synced = (state.status as? LyricsStatus.Ready)?.lyrics?.takeIf { it.isSynced }
                 if (synced != null) {
-                    OtobitMenuItem(text = "Offset −0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(-OFFSET_STEP_MS) })
-                    OtobitMenuItem(text = "Offset +0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(OFFSET_STEP_MS) })
-                    OtobitMenuItem(text = "Animation: ${state.animation.label()}", onClick = onCycleAnimation)
+                    OtobitMenuItem(text = "Offset −0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(-OFFSET_STEP_MS) }, icon = painterResource(R.drawable.ic_chunky_timer))
+                    OtobitMenuItem(text = "Offset +0.5 s (${formatOffset(synced.offsetMs)})", onClick = { onAdjustOffset(OFFSET_STEP_MS) }, icon = painterResource(R.drawable.ic_chunky_timer))
+                    OtobitMenuItem(text = "Animation: ${state.animation.label()}", onClick = onCycleAnimation, icon = painterResource(R.drawable.ic_chunky_play))
                 }
             }
         }
@@ -178,7 +181,7 @@ fun LyricsPane(
         }
     }
 
-    if (searching) {
+    if (searching) PlainTheme {
         LyricsSearchDialog(
             initialQuery = state.searchQuery,
             results = state.candidates,
@@ -392,9 +395,12 @@ private fun ControlsOverlay(visible: Boolean, reduceMotion: Boolean, onInteract:
         Box(
             Modifier
                 .navigationBarsPadding().padding(bottom = 8.dp)
+                .fillMaxWidth()
+                // One floating, translucent card; the dark base keeps it readable over the lyrics behind it.
                 .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .background(Color.Black.copy(alpha = 0.55f))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp)
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
