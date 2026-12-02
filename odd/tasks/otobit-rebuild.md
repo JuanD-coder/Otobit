@@ -197,7 +197,7 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R7-T1 | S27.1 | inline | done | emulator-5554: own picture as hero, mail and both GitHub links open, second export is "Night drive (1).m3u8" |
 | R7-T2 | S27.3 | inline | done | b4431b5; RED: unresolved Backup; 634 JVM, 53 connected; emulator: backup, app data cleared, restored with its picture |
 | R7-T3 | S27.4 | inline | done | 3b483e4; four and then three proposals compared at 32-260 px; A dropped (like a Poke Ball), F chosen; monochrome seen rendered, not on a launcher |
-| R7-T4 | S27.2 | inline | in progress | e801526 README; 2880fd3 own key in ~/.android/otobit (not in git); release pending |
+| R7-T4 | S27.2 | inline | done | e801526 README; 2880fd3 own key in ~/.android/otobit (not in git); release v1.0 published from e0d3246, the same APK tried on the emulator |
 | R7-T5 | S27.3 | inline | done | 6507b3f, e10d45b: fixes of the native review (data of songs away at backup time). Independent verifier: no blocker. Native review review-37320a0068ce67da approved and acknowledged |
 | R8-T1 | S28.1, S28.3 | inline | done | d4f6f1e; rescan on the emulator: 5 songs the system forgot plus 55 it had half read all came back ("60 songs added"); emulator-5554, 2010 songs, release build: back to the app 1224 -> 334 ms of CPU, playing with the list on screen 532 -> 466 ms/s, closed 42 -> 32 ms/s, cold start the same within noise. Left out: index on play_events (needs a migration), baseline profile, cover color animation, blur of far lyric lines |
 | R8-T2 | S28.2 | inline | done | 4d63338; 649 JVM and 57 connected tests pass; the four ranges seen on the emulator with a seeded history |
