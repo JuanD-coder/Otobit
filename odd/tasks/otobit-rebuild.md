@@ -84,6 +84,7 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
   - S25.3 Player: the cover is up but the controls and the song indicator leave a large empty space in between; move them up, improve composition and layout, with the design skill.
   - S25.4 Then group 1, small faults: P48, P49, P50 (Deezer failure, empty language), P47, P36, P38.
   - S25.6 (2026-12-02, L81): an app icon that shows the identity of the app.
+  - S25.7 (2026-12-02, L84): no queue button in the player where the up next card is shown.
   - S25.5 Then group 3, improvements: P27 (delete from the player menu), P34 (undo more than one merge, also after the app closes), P11 (romaji in the mini player), P16 (lighter app).
 
 ## Tasks
@@ -162,6 +163,7 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R5-T3 | S25.4 (P50, P47, P36, P38) | inline | done | 6303535: ArtistDuplicatesTest, DeezerClientTest, SongLanguageTest, ArtistMergeViewModelTest, TagWriteViewModelTest (RED first); lintDebug passes |
 | R5-T4 | S25.5 | inline | done | P34 6c171d7 (ArtistMergeViewModelTest, RED first); P27, P11 2d28a13; P16 b157457, a5b62d9 (release APK 22 MB). Release build checked on the emulator |
 | R5-T5 | S25.6 | inline | done | dc65cc5, f24fa41: app icon (round, square, themed); seen in the launcher. 48e1d11: best match text |
+| R5-T6 | S25.7 | inline | done | Queue button only on the screens without room for the card; the card stays at the end of the queue. Checked on the emulator (layout only, no JVM test) |
 
 ## Pending
 
@@ -313,3 +315,4 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L81 (2026-12-02, user, verbatim):** "haz la prueba y mientras disena un icono para la que muestr la iudentidad de la app"
 - **L82 (2026-12-02):** release build exercised on emulator-5554, installed over the debug one: playback, real deletion from the player, lyrics with romaji, metadata search, tag written to a file and put back, merge, closing the app and undo. No crash. Found there and fixed: the bottom bar was missing because it compared class names, which R8 changes (a5b62d9); unreadable text on the best match (48e1d11). Not exercised on the release build: audio recognition, Spotify, writing a merge to files. 589 JVM and 48 instrumented tests, lint passes. Next: native review consent for b157457..HEAD (high, item 5) and publishing are the user's decision.
 - **L83 (2026-12-02, user, verbatim):** "1" (review consent). Independent verifier on the release build: no problem found (static). Native review of 2d28a13..090d7d0 (lineage review-b8e9f07d07cc53fd; risk, reliability): approved without correction and acknowledged; advisory findings kept as P54-P57.
+- **L84 (2026-12-02, user, verbatim):** "Si haz eso y sube los cambios" (branch pushed, device selector untracked: e39a135); then "si yy una cosa y en que en el reproductor quedo redundate la colo de repoducion donde muestra el siguinte y el boton de arriba, elimina el boton de arribapara quitar la redundancia" (merge to main authorized).

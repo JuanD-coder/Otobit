@@ -294,10 +294,11 @@ fun PlayerScreenContent(
                             onRepeat = { onEvent(UIEventsPlayer.CycleRepeatMode) },
                             onSleep = { showSleepTimer = true },
                             onLyrics = { showLyrics = true },
-                            onQueue = { showQueue = true },
+                            // The card below opens the queue too: the button is only for the screens without it.
+                            onQueue = if (roomForNext) null else ({ showQueue = true }),
                             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
                         )
-                        if (roomForNext && next != null) UpNext(next, { showQueue = true }, Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp))
+                        if (roomForNext) UpNext(next, { showQueue = true }, Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp))
                     }
                 }
             }
@@ -461,8 +462,8 @@ private fun TransportPill(
 }
 
 /**
- * One connected pill of toggles (Material 3 Expressive ButtonGroup, as Metrolist does): shuffle, repeat, sleep timer,
- * lyrics, favorite, queue. Each shows its state; the sleep timer grows to show the minutes left.
+ * One connected pill of toggles (Material 3 Expressive ButtonGroup, as Metrolist does): queue (unless [onQueue] is null),
+ * sleep timer, shuffle, lyrics, repeat. Each shows its state; the sleep timer grows to show the minutes left.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -473,13 +474,14 @@ private fun ActionPill(
     onRepeat: () -> Unit,
     onSleep: () -> Unit,
     onLyrics: () -> Unit,
-    onQueue: () -> Unit,
+    onQueue: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val repeating = state.repeatMode != RepeatMode.OFF
+    val first = if (onQueue != null) 0 else 1
     val sleepWeight by animateFloatAsState(if (sleepLabel != null) 1.7f else 1f, label = "sleepWeight")
     ButtonGroup(
-        overflowIndicator = {}, // the five toggles always fit, so there is no overflow menu
+        overflowIndicator = {}, // the toggles always fit, so there is no overflow menu
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
@@ -487,11 +489,11 @@ private fun ActionPill(
             customItem(
                 buttonGroupContent = {
                     val source = remember { MutableInteractionSource() }
-                    PillButton(index, 5, checked, description, onClick, source, Modifier.weight(weight).animateWidth(source), content)
+                    PillButton(index - first, 5 - first, checked, description, onClick, source, Modifier.weight(weight).animateWidth(source), content)
                 },
                 menuContent = {},
             )
-        pill(0, false, 1f, "Queue", onQueue) {
+        if (onQueue != null) pill(0, false, 1f, "Queue", onQueue) {
             Icon(painterResource(R.drawable.ic_chunky_queue), contentDescription = null, modifier = Modifier.size(24.dp))
         }
         pill(1, sleepLabel != null, sleepWeight, "Sleep timer", onSleep) {
@@ -572,9 +574,9 @@ private fun PillButton(
     )
 }
 
-/** The song that plays next; it opens the queue. */
+/** The song that plays next, null at the end of the queue; it opens the queue. */
 @Composable
-private fun UpNext(item: QueueItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun UpNext(item: QueueItem?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val on = LocalContentColor.current
     val source = remember { MutableInteractionSource() }
     Row(
@@ -587,11 +589,11 @@ private fun UpNext(item: QueueItem, onClick: () -> Unit, modifier: Modifier = Mo
             .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClickLabel = "Open queue", onClick = onClick)
             .padding(10.dp),
     ) {
-        ArtworkImage(item.artworkUri, Modifier.size(44.dp), RoundedCornerShape(12.dp))
+        ArtworkImage(item?.artworkUri, Modifier.size(44.dp), RoundedCornerShape(12.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text("Up next", style = MaterialTheme.typography.labelMedium, color = on.copy(alpha = 0.7f))
             Text(
-                listOf(item.title, item.artist).filter { it.isNotBlank() }.joinToString(" · "),
+                if (item == null) "End of the queue" else listOf(item.title, item.artist).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.titleSmall, color = on, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
