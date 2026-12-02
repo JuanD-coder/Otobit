@@ -83,6 +83,7 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
   - S25.2 "cómo optimizas cuando hay más de un artista en artista": more than one artist in the artist field. Assumption: in the metadata search; the library list is asked apart.
   - S25.3 Player: the cover is up but the controls and the song indicator leave a large empty space in between; move them up, improve composition and layout, with the design skill.
   - S25.4 Then group 1, small faults: P48, P49, P50 (Deezer failure, empty language), P47, P36, P38.
+  - S25.6 (2026-12-02, L81): an app icon that shows the identity of the app.
   - S25.5 Then group 3, improvements: P27 (delete from the player menu), P34 (undo more than one merge, also after the app closes), P11 (romaji in the mini player), P16 (lighter app).
 
 ## Tasks
@@ -159,7 +160,8 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R5-T1 | S25.3 | inline | done | 98750d9: PlayerLogicTest; emulator screenshots at three sizes |
 | R5-T2 | S25.1, S25.2, S25.4 (P48, P49) | inline | done | 6032da2: JapaneseNameSearchTest, SearchStagesTest, CoverArtCheckerTest, MetadataEditorTest (RED first); 9 real searches; emulator screenshots |
 | R5-T3 | S25.4 (P50, P47, P36, P38) | inline | done | 6303535: ArtistDuplicatesTest, DeezerClientTest, SongLanguageTest, ArtistMergeViewModelTest, TagWriteViewModelTest (RED first); lintDebug passes |
-| R5-T4 | S25.5 | inline | in progress | P34 6c171d7 (ArtistMergeViewModelTest, RED first); P27, P11 2d28a13; P16 b157457 (release APK 22 MB). Emulator checks pending |
+| R5-T4 | S25.5 | inline | done | P34 6c171d7 (ArtistMergeViewModelTest, RED first); P27, P11 2d28a13; P16 b157457, a5b62d9 (release APK 22 MB). Release build checked on the emulator |
+| R5-T5 | S25.6 | inline | done | dc65cc5, f24fa41: app icon (round, square, themed); seen in the launcher. 48e1d11: best match text |
 
 ## Pending
 
@@ -301,3 +303,5 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L78 (2026-12-02, user, verbatim):** "Una cosa es que en la busqueda de los metadatos algunos nombre estan en ingles y no lo encuatra asi que trataa tambien de cambiar la busqueda a su nombre en japones, puede coinun boton que digha cambiar el nombre la cancion o algo haci y como optimizas cuiando mas de un artosta en en artisa? con eso tambien mejora un poc el repdouctor ya que subiiste la portada como te indique pero no estidates para mejorar composicion y maquertacion de los controles y el inidcadoor dde la cancion dejando un espacio vacvio grande entre medio, subalo y mejora eso ayudate de skill de siieno con eso ya puedes pasar a grupo 1 de fallos pequenos  a sollucionar y luego al grupo 3 de mejoras"
 - **L79 (2026-12-02):** services probed with 16 English titles: the Japanese iTunes store answers an English title with its Japanese one (For Lovers is 恋人へ, Telephone Number is テレフォン・ナンバー, Monster is 怪物), also when the US store only has covers; Deezer with `Accept-Language: ja` too (夜に駆ける, 真夜中のドア). MusicBrainz aliases help little and Wikidata finds namesakes.
 - **L80 (2026-12-02):** R5-T2 to R5-T4 written on `feat/player-and-search`. Risk: item 5 (P16: shrinking and signing of the release build); none for the rest. assess: medium, under budget for 6032da2, 6303535, 6c171d7, 2d28a13; high for b157457 (raised by hand). The emulator was in use by another project's session, so the checks on it wait.
+- **L81 (2026-12-02, user, verbatim):** "haz la prueba y mientras disena un icono para la que muestr la iudentidad de la app"
+- **L82 (2026-12-02):** release build exercised on emulator-5554, installed over the debug one: playback, real deletion from the player, lyrics with romaji, metadata search, tag written to a file and put back, merge, closing the app and undo. No crash. Found there and fixed: the bottom bar was missing because it compared class names, which R8 changes (a5b62d9); unreadable text on the best match (48e1d11). Not exercised on the release build: audio recognition, Spotify, writing a merge to files. 589 JVM and 48 instrumented tests, lint passes. Next: native review consent for b157457..HEAD (high, item 5) and publishing are the user's decision.
