@@ -89,8 +89,8 @@ Branch: `feat/f0-foundations` → `feat/f1-player` → `feat/f2-lyrics` → `fea
 | R1-T2 | S19 (P20) | inline | done | 88b3a65 |
 | R1-T3 | S19 (P22) | inline | done | 6d2a49f |
 | R1-T4 | S19 (P23, P24) | inline | done | d4edaec |
-| R1-T5 | S19 (P21) | inline | review pending | 6b3c25f + e5aa940; verifier: no blockers, risks 1/3/4 fixed; risk item 1 -> own commit, verifier + review |
-| R1-T6 | S20 | inline | done, review pending | 759bab7; risk item 1 (deletes files): own commit, verifier + review. JVM 391, emulator 42, 3 mutations caught; emulator: deny keeps files, allow deletes files + list + queue (also the playing song), Songs/playlist/search selection, add to playlist, remove from playlist |
+| R1-T5 | S19 (P21) | inline | done | 6b3c25f + e5aa940; verifier: no blockers, risks 1/3/4 fixed; risk item 1 -> own commit, verifier + review |
+| R1-T6 | S20 | inline | done | 759bab7; risk item 1 (deletes files): own commit, verifier + review. JVM 391, emulator 42, 3 mutations caught; emulator: deny keeps files, allow deletes files + list + queue (also the playing song), Songs/playlist/search selection, add to playlist, remove from playlist |
 
 ## Pending
 
@@ -122,6 +122,14 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 ### From R1-T6 (delete songs)
 - P26. A deleted song's playlist rows and play history stay in the database, hidden (every read joins with `songs`).
 - P27. The player's own menu has no "Delete from device" (it is in every song list).
+
+### From the native review of d4edaec..490b922 (approved; advisory)
+- P28. A refused restore moves the marker's time, so a later edit of the damaged file by another app within 10 minutes can be overwritten by the original. [R1-001, R3-001, R4-001]
+- P29. Backups an older version left in the cache are no longer moved to tag-recovery after the upgrade. [R3-002, R4-002]
+- P30. Leaving the screen while the library refreshes after a deletion skips the clean-up (queue, favorites, edits). [R4-003]
+- P31. One catch covers the refresh and the per-song clean-up: a storage error midway shows the wrong message and skips the rest. [R4-004]
+- P32. Select all on a library of about 40,000 songs is saved in instance state and nears Binder's 1 MB limit. [R4-005]
+- P33. Reading a marker can throw out of `write` and leave the file open; failed recoveries are silent. [R3-003, R4-006]
 
 ## Log
 
@@ -184,3 +192,4 @@ Open items after the delivery to main (f9206bb). Origin in brackets.
 - **L55 (2026-12-02, user, verbatim):** "me reefeiar fork del proyecto de metro list o por el estilo, agrega tambbien la opcion de eliimiinar canciones y selecion multiple" -> P25 closed: "yu fok" = a fork of Metrolist. New S20 / R1-T6.
 - **L56 (2026-12-02):** An unpinned connectedDebugAndroidTest also ran on the user's phone (LLY-LX3, plugged in mid-session) and uninstalled Otobit there; reported to the user. Device runs are now pinned with ANDROID_SERIAL=emulator-5554.
 - **L57 (2026-12-02):** Independent verifier on 759bab7: no blockers, S20 met. Accepted residual risks: a delete tapped while another request is open is ignored without a message; an answer that arrives after process death only refreshes the library and the remaining parts are not asked again.
+- **L58 (2026-12-02):** Native review of d4edaec..490b922 (risk, resilience, reliability; consent granted by the user): approved, no blockers, 10 advisory findings kept as P28-P33.
