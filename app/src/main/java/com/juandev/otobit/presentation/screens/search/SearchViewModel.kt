@@ -3,6 +3,7 @@ package com.juandev.otobit.presentation.screens.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.core.names.NameReadings
+import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.player.MusicPlayer
 import com.juandev.otobit.domain.repository.SongRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,4 +29,8 @@ class SearchViewModel @Inject constructor(
 
     /** Plays [songId] inside the current results. */
     fun play(songId: Long) = player.playSongs(results.value.songs, songId)
+
+    fun playOnly(selected: List<SongData>) {
+        selected.firstOrNull()?.let { player.playSongs(selected, it.id) }
+    }
 }

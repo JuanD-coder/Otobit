@@ -46,6 +46,7 @@ class AllSongsViewModel @Inject constructor(
             UIEventsListSongs.ShuffleAll -> songs.value.randomOrNull()?.let {
                 player.playSongs(songs.value, it.id, shuffle = true)
             }
+            is UIEventsListSongs.PlaySelected -> uiEvent.songs.firstOrNull()?.let { player.playSongs(uiEvent.songs, it.id) }
         }
     }
 
@@ -74,6 +75,7 @@ data class AllSongsScreenUiState(
 sealed class UIEventsListSongs {
     data class SongSelected(val songId: Long) : UIEventsListSongs()
     data object ShuffleAll : UIEventsListSongs()
+    data class PlaySelected(val songs: List<SongData>) : UIEventsListSongs()
 }
 
 sealed class ScreenLoadState {

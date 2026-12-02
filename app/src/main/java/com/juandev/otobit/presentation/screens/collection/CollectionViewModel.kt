@@ -89,6 +89,10 @@ class CollectionViewModel(
 
     fun play(songId: Long) = player.playSongs(songs.value, songId)
 
+    fun playOnly(selected: List<SongData>) {
+        selected.firstOrNull()?.let { player.playSongs(selected, it.id) }
+    }
+
     fun removeFromPlaylist(songId: Long) {
         val id = playlistId ?: return
         viewModelScope.launch { playlistRepository.removeSong(id, songId) }

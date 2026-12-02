@@ -4,7 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -72,12 +72,18 @@ fun Modifier.artworkEnter(): Modifier = composed {
 
 /** Clickable for wide rows: ripple plus a subtle 0.97 press scale (the 0.85 of [bounceClickable] is too big for a full-width row). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-fun Modifier.rowClickable(onClick: () -> Unit): Modifier = composed {
+fun Modifier.rowClickable(onLongClickLabel: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val reduced = rememberReducedMotion()
     val pressed by source.collectIsPressedAsState()
     val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val scale by animateFloatAsState(if (pressed && !reduced) 0.97f else 1f, spec, label = "rowPress")
     graphicsLayer { scaleX = scale; scaleY = scale }
-        .clickable(interactionSource = source, indication = ripple(), onClick = onClick)
+        .combinedClickable(
+            interactionSource = source,
+            indication = ripple(),
+            onLongClickLabel = onLongClickLabel,
+            onLongClick = onLongClick,
+            onClick = onClick,
+        )
 }

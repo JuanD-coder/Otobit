@@ -46,6 +46,10 @@ class PlaylistDetailViewModel @Inject constructor(
 
     fun play(songId: Long) = player.playSongs(songs.value, songId)
 
+    fun playOnly(selected: List<SongData>) {
+        selected.firstOrNull()?.let { player.playSongs(selected, it.id) }
+    }
+
     fun playAll() {
         songs.value.firstOrNull()?.let { play(it.id) }
     }

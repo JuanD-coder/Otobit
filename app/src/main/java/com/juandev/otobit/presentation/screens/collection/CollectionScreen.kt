@@ -1,6 +1,5 @@
 package com.juandev.otobit.presentation.screens.collection
 
-import com.juandev.otobit.core.components.LocalBottomChromePadding
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,8 +59,9 @@ import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.PlayerBackground
 import com.juandev.otobit.presentation.screens.allsongs.SongItem
-import com.juandev.otobit.presentation.screens.allsongs.SongMenuItem
-import com.juandev.otobit.presentation.screens.playlist.AddToPlaylistDialog
+import com.juandev.otobit.presentation.screens.allsongs.SongListActions
+import com.juandev.otobit.presentation.screens.allsongs.rememberSongListState
+import com.juandev.otobit.presentation.screens.allsongs.songListBottomPadding
 import com.juandev.otobit.presentation.ui.components.AlbumCard
 import com.juandev.otobit.presentation.ui.components.ArtworkBackdrop
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
@@ -101,7 +101,7 @@ fun CollectionScreen(
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
     val currentSongId by viewModel.currentSongId.collectAsStateWithLifecycle()
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
-    var addingToPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
+    val list = rememberSongListState()
     val listState = rememberLazyListState()
     // 0 at rest, 1 once the header has mostly scrolled away.
     val barProgress by remember {
@@ -114,7 +114,7 @@ fun CollectionScreen(
     val isAlbum = kind == SongCollection.ALBUM
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = songListBottomPadding(list))) {
             item(key = "header") {
                 val artistImage = profile?.imagePath?.takeIf { isArtist }
                 if (artistImage != null) {
@@ -173,17 +173,17 @@ fun CollectionScreen(
                     isSelected = song.id == currentSongId,
                     isPlaying = isPlaying,
                     trackNumber = if (isAlbum) index + 1 else null,
-                    menuItems = buildList {
-                        add(SongMenuItem("Edit info") { onEditInfo(song.id) })
-                        add(SongMenuItem("Add to playlist") { addingToPlaylist = song.id })
-                        if (viewModel.isPlaylist) add(SongMenuItem("Remove from playlist") { viewModel.removeFromPlaylist(song.id) })
-                    },
+                    menuItems = list.menuFor(song, onEditInfo, if (viewModel.isPlaylist) viewModel::removeFromPlaylist else null),
+                    list = list,
                 )
             }
         }
         CompactBar(title = viewModel.title, progress = barProgress, onBack = onBack)
+        SongListActions(
+            list, songs, onPlay = viewModel::playOnly,
+            onRemove = if (viewModel.isPlaylist) { ids -> ids.forEach(viewModel::removeFromPlaylist) } else null,
+        )
     }
-    addingToPlaylist?.let { songId -> AddToPlaylistDialog(songId = songId, onDismiss = { addingToPlaylist = null }) }
 }
 
 @Composable

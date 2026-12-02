@@ -165,7 +165,7 @@ fun AudioPlayerScreen(
         },
     )
     if (addingToPlaylist && song.id != EMPTY_SONG_DATA.id) {
-        AddToPlaylistDialog(songId = song.id, onDismiss = { addingToPlaylist = false })
+        AddToPlaylistDialog(songIds = listOf(song.id), onDismiss = { addingToPlaylist = false })
     }
 }
 

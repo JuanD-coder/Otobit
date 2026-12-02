@@ -1,6 +1,5 @@
 package com.juandev.otobit.presentation.screens.allsongs
 
-import com.juandev.otobit.core.components.LocalBottomChromePadding
 import androidx.compose.foundation.layout.PaddingValues
 import com.juandev.otobit.presentation.ui.components.RomajiLine
 import androidx.compose.foundation.Image
@@ -32,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +39,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -51,7 +51,6 @@ import com.juandev.otobit.R
 import com.juandev.otobit.core.player.formatDuration
 import com.juandev.otobit.core.player.songCountLabel
 import com.juandev.otobit.domain.model.SongData
-import com.juandev.otobit.presentation.screens.playlist.AddToPlaylistDialog
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.NowPlayingBars
@@ -66,20 +65,21 @@ fun AllSongsScreen(
     onEditInfo: (songId: Long) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var addingToPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
+    val list = rememberSongListState()
 
-    AllSongsScreenContent(
-        state = uiState,
-        onItemClick = { songId ->
-            viewModel.onUIEvents(UIEventsListSongs.SongSelected(songId))
-            onSongClicked(songId)
-        },
-        onShuffleAll = { viewModel.onUIEvents(UIEventsListSongs.ShuffleAll) },
-        menuFor = { song ->
-            listOf(SongMenuItem("Edit info") { onEditInfo(song.id) }, SongMenuItem("Add to playlist") { addingToPlaylist = song.id })
-        },
-    )
-    addingToPlaylist?.let { songId -> AddToPlaylistDialog(songId = songId, onDismiss = { addingToPlaylist = null }) }
+    Box(Modifier.fillMaxSize()) {
+        AllSongsScreenContent(
+            state = uiState,
+            onItemClick = { songId ->
+                viewModel.onUIEvents(UIEventsListSongs.SongSelected(songId))
+                onSongClicked(songId)
+            },
+            onShuffleAll = { viewModel.onUIEvents(UIEventsListSongs.ShuffleAll) },
+            list = list,
+            menuFor = { song -> list.menuFor(song, onEditInfo) },
+        )
+        SongListActions(list, uiState.songsList, onPlay = { viewModel.onUIEvents(UIEventsListSongs.PlaySelected(it)) })
+    }
 }
 
 @Composable
@@ -87,6 +87,7 @@ fun AllSongsScreenContent(
     state: AllSongsScreenUiState,
     onItemClick: (Long) -> Unit,
     onShuffleAll: () -> Unit,
+    list: SongListState? = null,
     menuFor: (SongData) -> List<SongMenuItem> = { emptyList() },
 ) {
     val songs = state.songsList
@@ -101,7 +102,7 @@ fun AllSongsScreenContent(
         when (target) {
             0 -> CenteredMessage((state.loadState as? ScreenLoadState.Error)?.message.orEmpty())
             1 -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            else -> LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomChromePadding.current)) {
+            else -> LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = songListBottomPadding(list))) {
                 item(key = "header") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -127,6 +128,7 @@ fun AllSongsScreenContent(
                         isSelected = song.id == state.currentSongId,
                         isPlaying = state.isPlaying,
                         menuItems = menuFor(song),
+                        list = list,
                     )
                 }
             }
@@ -145,7 +147,8 @@ data class SongMenuItem(val label: String, val onClick: () -> Unit)
 
 /**
  * Metrolist-style row: rounded artwork (or a numbered badge when [trackNumber] is set), title, "artist · duration".
- * The current song gets a primaryContainer pill and animated bars.
+ * The current song gets a primaryContainer pill and animated bars. With a [list], a long press selects the row, and
+ * while something is selected a tap toggles it.
  */
 @Composable
 fun SongItem(
@@ -156,10 +159,17 @@ fun SongItem(
     menuItems: List<SongMenuItem> = emptyList(),
     trackNumber: Int? = null,
     isPlaying: Boolean = true,
+    list: SongListState? = null,
 ) {
+    val selecting = list?.selecting == true
+    val checked = list != null && song.id in list.selected
     var menuOpen by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val content = if (isSelected) colors.onPrimaryContainer else colors.onSurface
+    val content = when {
+        checked -> colors.onSecondaryContainer
+        isSelected -> colors.onPrimaryContainer
+        else -> colors.onSurface
+    }
     val duration = formatDuration(song.duration.toLong())
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -167,11 +177,29 @@ fun SongItem(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 2.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(if (isSelected) colors.primaryContainer else Color.Transparent)
-            .rowClickable(onItemClick)
+            .background(
+                when {
+                    checked -> colors.secondaryContainer
+                    isSelected -> colors.primaryContainer
+                    else -> Color.Transparent
+                }
+            )
+            .then(if (selecting) Modifier.semantics { selected = checked } else Modifier)
+            .rowClickable(
+                onLongClickLabel = if (list != null) "Select" else null,
+                onLongClick = list?.let { { it.toggle(song.id) } },
+                onClick = { if (selecting) list.toggle(song.id) else onItemClick() },
+            )
             .padding(8.dp),
     ) {
-        if (trackNumber != null) {
+        if (checked) {
+            Box(
+                Modifier.size(if (trackNumber != null) 40.dp else 52.dp).clip(RoundedCornerShape(14.dp)).background(colors.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_chunky_check), contentDescription = null, tint = colors.onPrimary)
+            }
+        } else if (trackNumber != null) {
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (isSelected) colors.primary.copy(alpha = 0.18f) else colors.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
@@ -196,15 +224,19 @@ fun SongItem(
             Text(
                 text = if (trackNumber != null) duration else "${song.artist} · $duration",
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isSelected) colors.onPrimaryContainer.copy(alpha = 0.8f) else colors.onSurfaceVariant,
+                color = if (isSelected || checked) content.copy(alpha = 0.8f) else colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         if (isSelected) NowPlayingBars(animate = isPlaying, color = colors.primary, modifier = Modifier.padding(end = 4.dp))
         Box {
-            IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty()) {
-                Icon(painter = painterResource(id = R.drawable.more_options), contentDescription = "More options", tint = content)
+            IconButton(onClick = { menuOpen = true }, enabled = menuItems.isNotEmpty() && !selecting) {
+                Icon(
+                    painter = painterResource(id = R.drawable.more_options),
+                    contentDescription = "More options",
+                    tint = if (selecting) Color.Transparent else content,
+                )
             }
             OtobitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 menuItems.forEach { item ->
