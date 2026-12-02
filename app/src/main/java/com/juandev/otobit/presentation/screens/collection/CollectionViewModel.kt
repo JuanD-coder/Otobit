@@ -117,6 +117,7 @@ class CollectionViewModel(
             val kept = artistProfiles.usePicture(route.key, choice)
             // Another search may have started meanwhile: it stays open.
             _photoSearch.update { if (it?.saving != choice.imageUrl) it else if (kept) null else it.copy(saving = null, failed = true) }
+            if (kept) artistProfiles.refreshIfStale(route.key)
         }
     }
 

@@ -111,8 +111,10 @@ class CollectionViewModelTest {
         answer.complete(ArtistSearch(listOf(lamp), failed = listOf("Spotify")))
         assertFalse(vm.photoSearch.value!!.searching)
         assertEquals(listOf(lamp), vm.photoSearch.value!!.result.candidates)
+        refreshed.clear()
         vm.usePhoto(lamp)
         assertEquals(listOf("Lamp"), used)
+        assertEquals(listOf("lamp"), refreshed) // the intro and links of the artist just chosen
         assertNull(vm.photoSearch.value)
     }
 
@@ -134,7 +136,9 @@ class CollectionViewModelTest {
         pictureWorks = false
         val vm = vm(SongCollection.ARTIST, "lamp")
         vm.searchPhotos("lamp")
+        refreshed.clear()
         vm.usePhoto(lamp)
+        assertTrue(refreshed.isEmpty())
         assertTrue(vm.photoSearch.value!!.failed)
         assertNull(vm.photoSearch.value!!.saving)
         vm.closePhotoSearch()
