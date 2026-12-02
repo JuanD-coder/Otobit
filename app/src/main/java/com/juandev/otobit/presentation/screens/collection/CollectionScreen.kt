@@ -1,5 +1,7 @@
 package com.juandev.otobit.presentation.screens.collection
 
+import com.juandev.otobit.domain.model.collageArtworks
+import com.juandev.otobit.presentation.ui.components.PlaylistCover
 import com.juandev.otobit.presentation.ui.components.StateView
 import com.juandev.otobit.core.components.LibraryActionButtons
 import com.juandev.otobit.presentation.ui.components.RomajiLine
@@ -132,6 +134,7 @@ fun CollectionScreen(
                         title = viewModel.title,
                         artist = if (isAlbum) songs.firstOrNull()?.knownArtist else null,
                         artworkUri = songs.firstOrNull()?.artworkImgUri,
+                        collage = collageArtworks(songs.map { it.artworkImgUri }),
                         meta = when {
                             isArtist -> artistMeta(songs)
                             isAlbum -> albumMeta(songs)
@@ -237,6 +240,7 @@ private fun CollectionHeader(
     title: String,
     artist: String?,
     artworkUri: String?,
+    collage: List<String>,
     meta: String,
     onArtistClick: (String) -> Unit,
     onPlay: () -> Unit,
@@ -265,7 +269,15 @@ private fun CollectionHeader(
                         .background(Brush.linearGradient(listOf(colors.primary, colors.tertiary))),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(autoKindIcon(kind)), contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(96.dp))
+                    if (collage.isEmpty()) {
+                        Icon(painterResource(autoKindIcon(kind)), contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(96.dp))
+                    } else {
+                        PlaylistCover(null, null, collage, fallbackSeed = 0, modifier = Modifier.fillMaxSize())
+                        Icon(
+                            painterResource(autoKindIcon(kind)), contentDescription = null, tint = colors.onPrimaryContainer,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).size(44.dp).background(colors.primaryContainer, CircleShape).padding(10.dp),
+                        )
+                    }
                 }
                 kind == SongCollection.ARTIST -> ArtworkImage(
                     artworkUri,

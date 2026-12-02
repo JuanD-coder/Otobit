@@ -47,7 +47,6 @@ import com.juandev.otobit.core.navigation.SongCollection
 import com.juandev.otobit.domain.model.Album
 import com.juandev.otobit.domain.model.SongData
 import com.juandev.otobit.domain.model.UserProfile
-import com.juandev.otobit.presentation.screens.ranking.RankedSongRow
 import com.juandev.otobit.presentation.ui.components.AlbumCard
 import com.juandev.otobit.presentation.ui.components.ArtworkImage
 import com.juandev.otobit.presentation.ui.components.EmptyHint
@@ -67,7 +66,8 @@ fun HomeScreen(
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
-    val forgotten by viewModel.forgotten.collectAsStateWithLifecycle()
+    val mixes by viewModel.mixes.collectAsStateWithLifecycle()
+    val listening by viewModel.listening.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val monthlyTop by viewModel.monthlyTop.collectAsStateWithLifecycle()
 
@@ -91,32 +91,15 @@ fun HomeScreen(
                 QuickAction("Shuffle", R.drawable.ic_chunky_shuffle, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, viewModel::shuffleAll)
             }
         }
-        staged(3) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                item {
-                    MixCard(
-                        title = "Rediscover", subtitle = "FROM YOUR PAST", artworks = forgotten.mapNotNull { it.artworkImgUri }.distinct().take(4),
-                        container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ) { onOpenCollection(SongCollection.FORGOTTEN, "Rediscover") }
-                }
-                item {
-                    MixCard(
-                        title = viewModel.mixTitle, subtitle = "FOR THIS HOUR", artworks = recentlyAdded.mapNotNull { it.artworkImgUri }.distinct().take(4),
-                        container = MaterialTheme.colorScheme.tertiaryContainer, content = MaterialTheme.colorScheme.onTertiaryContainer,
-                        onClick = viewModel::playMix,
-                    )
-                }
-            }
+        if (mixes.isNotEmpty()) staged(3) {
+            Suggestions(mixes, viewModel::refreshMixes, { mix, song -> viewModel.playFrom(mix.songs, song.id) }, Modifier.padding(top = 8.dp))
         }
-        staged(10) { SectionHeader("Top this month", onOpenMonthlyTop) }
+        staged(10) { SectionHeader("Top 5 this month", onOpenMonthlyTop) }
         staged(11) {
             if (monthlyTop.isEmpty()) EmptyHint("Play some songs this month to see your ranking", Modifier.padding(horizontal = 16.dp), icon = R.drawable.ic_chunky_trophy)
-            else Column(Modifier.padding(horizontal = 8.dp)) {
-                monthlyTop.forEach { entry ->
-                    RankedSongRow(entry, artworkSize = 48.dp) { viewModel.playFrom(monthlyTop.map { it.song }, entry.song.id) }
-                }
-            }
+            else TopRow(monthlyTop) { entry -> viewModel.playFrom(monthlyTop.map { it.song }, entry.song.id) }
         }
+        staged(12) { ListeningCard(listening, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
         staged(4) { SectionHeader("Listen again") { onOpenCollection(SongCollection.RECENT, "History") } }
         staged(5) {
             if (recentlyPlayed.isEmpty()) EmptyHint("Play some songs to see them here.", Modifier.padding(horizontal = 16.dp), icon = R.drawable.ic_chunky_history)
@@ -191,28 +174,6 @@ private fun QuickAction(label: String, @DrawableRes icon: Int, container: Color,
             Icon(painterResource(icon), contentDescription = null, tint = content, modifier = Modifier.size(28.dp))
         }
         Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-    }
-}
-
-private fun mixPattern(title: String) = listOf(PatternShape.ASANOHA, PatternShape.KIKKO, PatternShape.SHIPPO, PatternShape.UROKO)[title.hashCode().mod(4)]
-
-@Composable
-private fun MixCard(title: String, subtitle: String, artworks: List<String>, container: Color, content: Color, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .width(280.dp)
-            .height(168.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(container)
-            .bounceClickable(onClick),
-    ) {
-        Row(Modifier.fillMaxSize()) { artworks.forEach { ArtworkImage(it, Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp)) } }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(container.copy(alpha = 0.35f), container))))
-        JapanesePatternBackground(mixPattern(title), Modifier.fillMaxSize(), alpha = 0.08f, base = container)
-        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-            Text(subtitle, style = MaterialTheme.typography.labelMedium, color = content.copy(alpha = 0.8f))
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
     }
 }
 

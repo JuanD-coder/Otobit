@@ -1,5 +1,10 @@
 package com.juandev.otobit.presentation.screens.home
 
+import java.time.LocalDate
+import com.juandev.otobit.domain.model.summarizeListening
+import com.juandev.otobit.domain.model.ListeningSummary
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.domain.model.Album
@@ -54,7 +59,6 @@ class HomeViewModel(
 
     private val timeOfDay = TimeOfDay.of(hourOfDay())
     val greeting: String = timeOfDay.greeting
-    val mixTitle: String = timeOfDay.mixTitle
 
     private fun <T> kotlinx.coroutines.flow.Flow<T>.eagerly(initial: T) = stateIn(viewModelScope, SharingStarted.Eagerly, initial)
 
@@ -73,8 +77,24 @@ class HomeViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val mostPlayed = listeningRepository.observeMostPlayed(SECTION_LIMIT).eagerly(emptyList())
 
-    /** The hour-mix: most played plus recently added, deduplicated and shuffle-played. */
-    fun playMix() = shufflePlay((mostPlayed.value + recentlyAdded.value).distinctBy { it.id })
+    private val refreshes = MutableStateFlow(0)
+    /** Another one every part of the day, and every time it is refreshed. */
+    private val seed = LocalDate.now().toEpochDay() * TimeOfDay.entries.size + timeOfDay.ordinal
+
+    /** The mix of the hour, from the whole library with what the user plays and adds up front, and the forgotten songs. */
+    val mixes: StateFlow<List<HomeMix>> = combine(mostPlayed, recentlyAdded, forgotten, librarySongs, refreshes) { most, added, old, all, n ->
+        val now = seed + n * REFRESH_STEP
+        listOf(
+            HomeMix(timeOfDay.mixTitle, "FOR THIS HOUR", suggestMix(listOf(most, added, old, all), now)),
+            HomeMix("Rediscover", "FROM YOUR PAST", suggestMix(listOf(old), now)),
+        ).filter { it.songs.isNotEmpty() }
+    }.eagerly(emptyList())
+
+    fun refreshMixes() { refreshes.value++ }
+
+    val listening: StateFlow<ListeningSummary> = listeningRepository.observeListening()
+        .map { summarizeListening(it, LocalDate.now()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, summarizeListening(emptyMap(), LocalDate.now()))
 
     fun playFrom(songs: List<SongData>, songId: Long) = player.playSongs(songs, songId)
 
@@ -87,5 +107,6 @@ class HomeViewModel(
     private companion object {
         const val SECTION_LIMIT = 20
         const val TOP_LIMIT = 5
+        const val REFRESH_STEP = 1_000_000L
     }
 }

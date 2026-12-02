@@ -39,9 +39,10 @@ class HomeViewModelTest {
 
     @Test fun greetingAndMixTitle_followTheHour() {
         assertEquals("Good morning", vm(8).greeting)
-        assertEquals("Morning mix", vm(8).mixTitle)
-        assertEquals("Night mix", vm(23).mixTitle)
-        assertEquals("Afternoon mix", vm(14).mixTitle)
+        songs.stored.value = listOf(song(1))
+        assertEquals("Morning mix", vm(8).mixes.value.first().title)
+        assertEquals("Night mix", vm(23).mixes.value.first().title)
+        assertEquals("Afternoon mix", vm(14).mixes.value.first().title)
     }
 
     @Test fun banner_welcomesByNameAndFallsBackToTheAppInitial() {
@@ -94,18 +95,31 @@ class HomeViewModelTest {
         assertEquals(listOf(3L), vm.forgotten.value.map { it.id })
     }
 
-    @Test fun playMix_shufflesMostPlayedPlusRecentlyAdded_withoutDuplicates() {
-        listening.mostPlayed.value = listOf(song(1), song(2))
-        listening.recentlyAdded.value = listOf(song(2), song(3))
-        val vm = vm()
-        vm.playMix()
-        val cmd = player.commands.single()
-        assertTrue(cmd, cmd.startsWith("playSongs([1, 2, 3], ") && cmd.endsWith(", true)"))
+    @Test fun theHourMixPlaysFromTheTouchedSong_andRefreshChangesIt() {
+        songs.stored.value = (1L..60L).map { song(it) }
+        val vm = vm(9)
+        val mix = vm.mixes.value.single()
+        assertEquals("Morning mix", mix.title)
+        vm.playFrom(mix.songs, mix.songs[2].id)
+        assertEquals("playSongs(${mix.songs.map { it.id }}, ${mix.songs[2].id}, null)", player.commands.last())
+        vm.refreshMixes()
+        org.junit.Assert.assertNotEquals(mix.songs.map { it.id }, vm.mixes.value.single().songs.map { it.id })
     }
 
-    @Test fun playMix_withNothingPlayed_doesNothing() {
-        vm().playMix()
-        assertTrue(player.commands.isEmpty())
+    @Test fun rediscoverIsASecondMix_onlyWhenThereIsSomethingForgotten() {
+        songs.stored.value = listOf(song(1))
+        listening.forgotten.value = listOf(song(7))
+        val vm = vm(22)
+        assertEquals(listOf("Night mix", "Rediscover"), vm.mixes.value.map { it.title })
+        assertEquals(listOf(7L), vm.mixes.value[1].songs.map { it.id })
+        assertEquals(emptyList<String>(), HomeViewModel(FakeSongRepository(), FakeListeningRepository(), player, settings) { 9 }.mixes.value.map { it.title })
+    }
+
+    @Test fun listeningTime_isSummarized() {
+        val today = java.time.LocalDate.now()
+        listening.listening.value = mapOf(today to 60_000L, today.minusDays(40) to 5L)
+        assertEquals(60_000L, vm().listening.value.todayMs)
+        assertEquals(60_005L, vm().listening.value.totalMs)
     }
 
     @Test fun shuffleAll_playsTheWholeLibraryShuffled() {

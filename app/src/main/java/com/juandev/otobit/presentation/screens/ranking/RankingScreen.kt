@@ -1,5 +1,6 @@
 package com.juandev.otobit.presentation.screens.ranking
 
+import com.juandev.otobit.domain.model.hoursLabel
 import com.juandev.otobit.presentation.ui.components.StateView
 import com.juandev.otobit.core.components.LibraryActionButtons
 import com.juandev.otobit.core.components.LocalBottomChromePadding
@@ -65,6 +66,7 @@ fun playsLabel(plays: Int) = if (plays == 1) "1 play" else "$plays plays"
 fun RankingScreen(onBack: () -> Unit, viewModel: RankingViewModel = hiltViewModel()) {
     val month by viewModel.month.collectAsStateWithLifecycle()
     val canGoNext by viewModel.canGoNext.collectAsStateWithLifecycle()
+    val listenedMs by viewModel.listenedMs.collectAsStateWithLifecycle()
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
 
@@ -84,7 +86,7 @@ fun RankingScreen(onBack: () -> Unit, viewModel: RankingViewModel = hiltViewMode
                     }
                     Column(Modifier.padding(start = 12.dp)) {
                         Text("Top this month", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                        Text(month.label(), style = MaterialTheme.typography.titleMedium, color = colors.primary)
+                        Text(month.label() + if (listenedMs > 0) " · ${hoursLabel(listenedMs)} listened" else "", style = MaterialTheme.typography.titleMedium, color = colors.primary)
                     }
                     Row(Modifier.padding(start = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssistChip(onClick = viewModel::previousMonth, label = { Text("‹ ${month.minusMonths(1).shortLabel()}") })

@@ -1,5 +1,13 @@
 package com.juandev.otobit.presentation.screens.playlist
 
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import java.time.YearMonth
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import com.juandev.otobit.domain.model.collageArtworks
+import com.juandev.otobit.domain.repository.ListeningRepository
+import com.juandev.otobit.core.navigation.SongCollection
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juandev.otobit.domain.model.LibraryLayout
@@ -24,6 +32,7 @@ import javax.inject.Inject
 class PlaylistsViewModel @Inject constructor(
     private val playlistRepository: PlaylistRepository,
     private val settings: AppSettingsRepository,
+    listening: ListeningRepository,
 ) : ViewModel() {
 
     val layout: StateFlow<LibraryLayout> = settings.getLibraryLayout(LibrarySection.PLAYLISTS)
@@ -35,6 +44,18 @@ class PlaylistsViewModel @Inject constructor(
 
     val playlists: StateFlow<List<Playlist>> = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The covers each automatic playlist is made of, for its collage. */
+    val autoCovers: StateFlow<Map<String, List<String>>> = combine(
+        listOf(
+            // The month is read again each time the screen comes back.
+            MONTHLY_TOP to flow { emitAll(listening.observeMonthlyTop(YearMonth.now())) }.map { top -> top.map { it.song } },
+            SongCollection.FAVORITES to listening.observeFavorites(),
+            SongCollection.MOST_PLAYED to listening.observeMostPlayed(COVER_SONGS),
+            SongCollection.RECENT_ADDED to listening.observeRecentlyAdded(COVER_SONGS),
+            SongCollection.RECENT to listening.observeRecentlyPlayed(COVER_SONGS),
+        ).map { (kind, songs) -> songs.map { list -> kind to collageArtworks(list.map { it.artworkImgUri }) } },
+    ) { it.toMap() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     /** One-off messages for the screen to show, e.g. when an image can't be used. */
@@ -86,5 +107,9 @@ class PlaylistsViewModel @Inject constructor(
                 _messages.trySend(IMAGE_ERROR_MESSAGE)
             }
         }
+    }
+
+    private companion object {
+        const val COVER_SONGS = 20
     }
 }
