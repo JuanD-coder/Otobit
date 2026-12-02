@@ -126,9 +126,9 @@ class BackupRepositoryImpl @Inject constructor(
         }
         val avatar = File(File(context.filesDir, "profile"), "avatar.jpg")
         // The rest is in by now: a picture that can't be written doesn't make the restore fail.
-        val copied = backup.avatar?.let { runCatching { imageFile(staged, it).inputStream().copyToFileAtomically(avatar) }.isSuccess } == true
-        settings.restore(backup.settings, avatar.absolutePath.takeIf { copied })
-        if (!copied) avatar.delete()
+        backup.avatar?.let { runCatching { imageFile(staged, it).inputStream().copyToFileAtomically(avatar) } }
+        settings.restore(backup.settings, avatar.absolutePath.takeIf { backup.avatar != null && avatar.exists() })
+        if (backup.avatar == null) avatar.delete()
         old.filter { it !in added && it.startsWith(context.filesDir.absolutePath) }.forEach { File(it).delete() }
         // Covers keep their address when what is behind it changes.
         runCatching { SingletonImageLoader.get(context).memoryCache?.clear() }

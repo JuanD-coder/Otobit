@@ -1,8 +1,9 @@
 package com.juandev.otobit.data.backup
 
+import kotlin.math.abs
+import com.juandev.otobit.core.playlist.SAME_LENGTH_MS
 import com.juandev.otobit.core.playlist.PlaylistEntry
 import com.juandev.otobit.core.playlist.lookAlike
-import com.juandev.otobit.core.playlist.sameFile
 import com.juandev.otobit.data.files.MAX_COPY_BYTES
 import com.juandev.otobit.data.files.copyToFileAtomically
 import com.juandev.otobit.data.local.db.ArtistProfileEntity
@@ -139,18 +140,29 @@ private fun readData(zip: ZipInputStream): Backup = try {
     throw BackupException(NOT_A_BACKUP)
 } catch (e: IllegalArgumentException) { // also what the JSON reader throws
     throw BackupException(NOT_A_BACKUP)
+} catch (e: OutOfMemoryError) { // a small zip can hold a huge text
+    throw BackupException("This backup is too big")
 }
 
 private const val NOT_A_BACKUP = "This file isn't a backup of Otobit"
 
-/** Which song of [library] each of [songs] is: the same file, else one that looks the same and is nobody else's. */
+/**
+ * Which song of [library] each of [songs] is: the same file, else a file of that name with that title, else one that
+ * looks the same. A song is never two others, and the surest match comes first.
+ */
 internal fun findSongs(songs: List<BackupSong>, library: List<SongData>): Map<Long, Long> {
     val entries = songs.associate { it.id to PlaylistEntry(it.title, it.artist, it.album, it.durationMs, it.path) }
-    val same = sameFile(library)
+    val byPath = library.associateBy { it.data }
+    val byName = library.groupBy { it.data.substringAfterLast('/').lowercase() }
+    fun PlaylistEntry.sameLength(song: SongData) = abs((durationMs ?: 0) - song.duration) <= SAME_LENGTH_MS
     val found = LinkedHashMap<Long, Long>()
     val taken = HashSet<Long>()
     fun take(id: Long, song: SongData?) { if (song != null && taken.add(song.id)) found[id] = song.id }
-    entries.forEach { (id, entry) -> take(id, same(entry)) }
+    entries.forEach { (id, entry) -> take(id, byPath[entry.path]?.takeIf(entry::sameLength)) }
+    entries.forEach { (id, entry) ->
+        // Two albums may both have a "01.mp3" that long: the title tells them apart.
+        if (id !in found) take(id, byName[entry.fileName.lowercase()]?.firstOrNull { it.id !in taken && entry.sameLength(it) && it.title.equals(entry.title, ignoreCase = true) })
+    }
     entries.forEach { (id, entry) -> if (id !in found) take(id, lookAlike(entry, library.filterNot { it.id in taken })) }
     return found
 }

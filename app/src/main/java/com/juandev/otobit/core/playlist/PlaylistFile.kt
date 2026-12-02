@@ -85,7 +85,7 @@ private fun entry(path: String, tags: Map<String, String>): PlaylistEntry {
     return PlaylistEntry(read.title, read.artist, read.album, tags[LENGTH]?.toLongOrNull()?.takeIf { it > 0 } ?: seconds?.let { (it * 1000).toLong() }, path, tags[FINGERPRINT]?.ifEmpty { null })
 }
 
-private const val SAME_LENGTH_MS = 3_000L
+internal const val SAME_LENGTH_MS = 3_000L
 private const val TITLE_ONLY = 95.0
 private const val SAME_SOUND = 0.8
 private const val FEW_SOUNDS = 16
@@ -103,14 +103,17 @@ suspend fun matchPlaylist(
     fingerprintOf: suspend (SongData) -> String?,
     onProgress: (Int) -> Unit = {},
 ): List<SongData> {
-    val same = sameFile(library)
+    val byPath = library.associateBy { it.data }
+    val byFile = library.groupBy { it.data.substringAfterLast('/').lowercase() }
     val heard = mutableMapOf<Long, IntArray?>()
     return entries.mapIndexedNotNull { i, entry ->
         onProgress(i)
-        same(entry)
+        fun sameLength(song: SongData) = entry.durationMs == null || abs(entry.durationMs - song.duration) <= SAME_LENGTH_MS
+        byPath[entry.path]?.takeIf(::sameLength)
+            ?: byFile[entry.fileName.lowercase()]?.firstOrNull(::sameLength)
             ?: lookAlike(entry, library)
             ?: entry.fingerprint?.let(Chromaprint::decode)?.takeIf(::tellsSomething)?.let { wanted ->
-                library.filter { entry.durationMs != null && entry.sameLength(it) }
+                library.filter { entry.durationMs != null && sameLength(it) }
                     .mapNotNull { song ->
                         val own = heard.getOrPut(song.id) { fingerprintOf(song)?.let(Chromaprint::decode) }
                         own?.let { song to Chromaprint.similarity(wanted, it) }
@@ -118,15 +121,6 @@ suspend fun matchPlaylist(
                     .maxByOrNull { it.second }?.takeIf { it.second >= SAME_SOUND }?.first
             }
     }.distinctBy { it.id }
-}
-
-private fun PlaylistEntry.sameLength(song: SongData) = durationMs == null || abs(durationMs - song.duration) <= SAME_LENGTH_MS
-
-/** Finds the song of [library] in the same file: the same path, else the same file name; and as long. */
-internal fun sameFile(library: List<SongData>): (PlaylistEntry) -> SongData? {
-    val byPath = library.associateBy { it.data }
-    val byFile = library.groupBy { it.data.substringAfterLast('/').lowercase() }
-    return { entry -> byPath[entry.path]?.takeIf(entry::sameLength) ?: byFile[entry.fileName.lowercase()]?.firstOrNull(entry::sameLength) }
 }
 
 internal fun lookAlike(entry: PlaylistEntry, library: List<SongData>): SongData? {

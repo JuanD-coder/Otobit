@@ -132,6 +132,16 @@ class BackupFileTest {
         assertEquals(mapOf(1L to 11L, 2L to 12L, 3L to 13L), found)
     }
 
+    @Test fun theSameFileNameOfAnotherAlbum_isAnotherSong() {
+        fun s(id: Long, path: String, title: String) = SongData(id, title, "Lamp", "", path, 60_000, "", null)
+        fun b(id: Long, path: String, title: String) = BackupSong(id, path, title, "Lamp", null, 60_000)
+        val library = listOf(s(11, "/x/one/01.mp3", "Yume Utsutsu"), s(12, "/x/two/01.mp3", "Sachiko"))
+        assertEquals(mapOf(1L to 12L), findSongs(listOf(b(1, "/m/two/01.mp3", "Sachiko")), library))
+        assertTrue(findSongs(listOf(b(1, "/m/three/01.mp3", "Hirogaru Namida")), library).isEmpty())
+        // Whoever has the very same file comes first, whatever the order.
+        assertEquals(mapOf(2L to 11L), findSongs(listOf(b(1, "/m/01.mp3", "Yume Utsutsu"), b(2, "/x/one/01.mp3", "Yume Utsutsu")), library))
+    }
+
     @Test fun onAnotherPhone_theDataFollowsItsSongs_andTheRestIsLeftOut() {
         val b = backup().forSongs(mapOf(2L to 20L))
         assertEquals(listOf(PlaylistSongEntity(7, 20, 0)), b.playlistSongs)
