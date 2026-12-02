@@ -15,7 +15,7 @@ import java.io.File
 
 class SafeTagSaverTest {
     @get:Rule val tmp = TemporaryFolder()
-    private val cache by lazy { tmp.newFolder("cache") }
+    private val work by lazy { File(tmp.root, "work") }
     private val recovery by lazy { File(tmp.root, "recovery") }
 
     private class FakeOps : FileOps {
@@ -24,32 +24,42 @@ class SafeTagSaverTest {
         var existing: Metadata? = Metadata(hashMapOf("TITLE" to arrayOf("old")), emptyArray())
         var tagsOk = true
         var picturesOk = true
-        var engineThrows: Exception? = null
+        var engineThrows: Throwable? = null
+        var backupThrows: Throwable? = null
         var restoreThrows = false
+        var restoreDenied = false
+        var gone = false
+        var modifiedAt = 0L
+        var duringSave: () -> Unit = {}
+        val events = mutableListOf<String>()
         val restored = mutableListOf<String>()
         var savedPictures: Array<Picture>? = null
         override fun open(uri: String): TagSession? {
+            events += "open"
             if (denied) throw SecurityException("no grant")
             if (noSession) return null
             return object : TagSession {
-                override fun backupTo(file: File) = file.writeText("orig")
+                override fun backupTo(file: File) { file.writeText("orig"); backupThrows?.let { throw it } }
                 override fun read(withPictures: Boolean) = existing
-                override fun saveTags(tags: HashMap<String, Array<String>>): Boolean { engineThrows?.let { throw it }; return tagsOk }
+                override fun saveTags(tags: HashMap<String, Array<String>>): Boolean { duringSave(); engineThrows?.let { throw it }; return tagsOk }
                 override fun savePictures(pictures: Array<Picture>): Boolean { savedPictures = pictures; return picturesOk }
                 override fun close() {}
             }
         }
         override fun restore(uri: String, backup: File) {
+            if (restoreDenied) throw SecurityException("no grant")
             if (restoreThrows) throw java.io.IOException("disk gone")
+            events += "restore"
             restored += backup.readText()
         }
+        override fun modifiedAt(uri: String): Long { if (gone) throw java.io.FileNotFoundException(uri); return modifiedAt }
     }
 
     private val ops = FakeOps()
     private val rescans = mutableListOf<String>()
-    private fun saver() = SafeTagSaver(ops, cache, recovery, { rescans += it })
+    private fun saver() = SafeTagSaver(ops, work, recovery, { rescans += it })
     private fun write(data: TagData = TagData(title = "new")) = saver().write("content://media/external/audio/media/42", "/m/a.mp3", data)
-    private fun backups() = cache.listFiles()!!.filter { it.name.startsWith("tag-backup-") }
+    private fun backups() = work.listFiles().orEmpty().toList()
 
     @Test fun success_deletes_the_backup_and_rescans() {
         assertEquals(TagWriteResult.Ok, write())
@@ -109,12 +119,78 @@ class SafeTagSaverTest {
         assertEquals(listOf("orig"), ops.restored)
     }
 
-    @Test fun stale_cache_backups_move_to_recovery_but_fresh_ones_stay() {
-        val stale = File(cache, "tag-backup-1").apply { writeText("old"); setLastModified(System.currentTimeMillis() - 20 * 60_000) }
-        val fresh = File(cache, "tag-backup-2").apply { writeText("new") }
-        write()
-        assertFalse(stale.exists()); assertTrue(fresh.exists())
-        assertEquals(listOf("old"), recovery.listFiles()!!.map { it.readText() })
+    /** The process dies inside the tag library: nothing after it runs, not even the restore. */
+    private class ProcessDeath : Error()
+
+    private fun dieWhileSaving() {
+        ops.engineThrows = ProcessDeath()
+        assertTrue(runCatching { write() }.exceptionOrNull() is ProcessDeath)
+        ops.engineThrows = null
+        ops.modifiedAt = System.currentTimeMillis()
+        assertTrue(ops.restored.isEmpty())
+    }
+
+    @Test fun a_save_cut_by_a_process_death_is_undone_on_the_next_start() {
+        dieWhileSaving()
+        saver().recoverInterrupted()
+        assertEquals(listOf("orig"), ops.restored); assertEquals(listOf("/m/a.mp3"), rescans)
+        assertEquals(emptyList<File>(), backups()); assertFalse(recovery.exists())
+        saver().recoverInterrupted()
+        assertEquals(1, ops.restored.size)
+    }
+
+    @Test fun a_cut_save_is_undone_before_the_next_write() {
+        dieWhileSaving(); ops.events.clear()
+        assertEquals(TagWriteResult.Ok, write())
+        assertEquals(listOf("restore", "open"), ops.events)
+        assertEquals(emptyList<File>(), backups())
+    }
+
+    @Test fun a_death_while_copying_the_backup_restores_nothing() {
+        ops.backupThrows = ProcessDeath()
+        runCatching { write() }
+        saver().recoverInterrupted()
+        assertTrue(ops.restored.isEmpty()); assertEquals(emptyList<File>(), backups()); assertFalse(recovery.exists())
+    }
+
+    @Test fun without_a_grant_the_backup_waits_for_one() {
+        dieWhileSaving(); ops.restoreDenied = true
+        saver().recoverInterrupted()
+        assertTrue(ops.restored.isEmpty()); assertTrue(backups().isNotEmpty())
+        ops.restoreDenied = false
+        saver().recoverInterrupted()
+        assertEquals(listOf("orig"), ops.restored); assertEquals(emptyList<File>(), backups())
+    }
+
+    @Test fun a_failed_restore_is_tried_again_later() {
+        dieWhileSaving(); ops.restoreThrows = true
+        saver().recoverInterrupted()
+        assertTrue(backups().isNotEmpty())
+        ops.restoreThrows = false
+        saver().recoverInterrupted()
+        assertEquals(listOf("orig"), ops.restored)
+    }
+
+    @Test fun a_file_changed_later_is_not_overwritten_and_its_backup_is_kept() {
+        dieWhileSaving(); ops.modifiedAt = System.currentTimeMillis() + 11 * 60_000
+        saver().recoverInterrupted()
+        assertTrue(ops.restored.isEmpty()); assertEquals(emptyList<File>(), backups())
+        assertEquals(listOf("orig"), recovery.listFiles()!!.map { it.readText() })
+        assertTrue(recovery.listFiles()!!.single().name.let { it.startsWith("42-") && it.endsWith(".mp3") })
+    }
+
+    @Test fun a_song_that_no_longer_exists_keeps_its_backup_in_recovery() {
+        dieWhileSaving(); ops.gone = true
+        saver().recoverInterrupted()
+        assertTrue(ops.restored.isEmpty()); assertEquals(emptyList<File>(), backups())
+        assertEquals(listOf("orig"), recovery.listFiles()!!.map { it.readText() })
+    }
+
+    @Test fun a_save_still_running_is_left_alone() {
+        ops.modifiedAt = System.currentTimeMillis()
+        ops.duringSave = { saver().recoverInterrupted() }
+        assertEquals(TagWriteResult.Ok, write())
+        assertTrue(ops.restored.isEmpty()); assertEquals(emptyList<File>(), backups())
     }
 
     @Test fun cover_mime_is_detected_from_the_magic_bytes() {

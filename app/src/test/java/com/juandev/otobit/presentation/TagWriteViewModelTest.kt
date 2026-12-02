@@ -23,6 +23,7 @@ class FakeTagWriter : TagWriter {
     val failing = mutableSetOf<String>()
     /** Android refuses every write until this is true (a granted consent request or the media-management switch). */
     var access = false
+    override suspend fun recoverInterrupted() = Unit
     override suspend fun write(uri: String, path: String, data: TagData): TagWriteResult = when {
         !access -> TagWriteResult.NoAccess
         else -> { writes += Triple(uri, path, data); if (uri in failing) TagWriteResult.Failed("read-only") else TagWriteResult.Ok }

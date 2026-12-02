@@ -29,6 +29,9 @@ interface TagWriter {
      * [TagWriteResult.NoAccess] means nothing was touched because the app has no write grant for the file.
      */
     suspend fun write(uri: String, path: String, data: TagData): TagWriteResult
+
+    /** Puts back the original of every file whose write was cut short (the app was killed). Never throws. */
+    suspend fun recoverInterrupted()
 }
 
 /** What the file needs: the overlay's own fields (the rest already is in the file); null when there is nothing. */
