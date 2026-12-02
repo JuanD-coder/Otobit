@@ -285,6 +285,7 @@ private fun CandidateCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
+    val content = if (best) colors.onPrimaryContainer else colors.onSurface
     Row(
         modifier.fillMaxWidth().clip(shape)
             .background(if (best) colors.primaryContainer else colors.surfaceContainerHigh)
@@ -297,12 +298,12 @@ private fun CandidateCard(
             ArtistAvatar(c.artist, artistImage, 26.dp, Modifier.align(Alignment.BottomEnd).border(2.dp, if (best) colors.primaryContainer else colors.surfaceContainerHigh, CircleShape))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (best) Text("Best match", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colors.primary)
-            Text(c.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(c.artist, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (best) Text("Best match", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = content)
+            Text(c.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(c.artist, style = MaterialTheme.typography.bodyMedium, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(c.album.takeIf { it.isNotBlank() }, c.year?.toString()).joinToString(" · ").ifEmpty { "Single" },
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = if (best) content else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 Chip("${c.score.toInt()}%", if (c.score >= com.juandev.otobit.core.metadata.MatchScorer.DEFAULT_THRESHOLD) colors.primary else colors.surfaceContainerHighest, if (c.score >= com.juandev.otobit.core.metadata.MatchScorer.DEFAULT_THRESHOLD) colors.onPrimary else colors.onSurfaceVariant)
