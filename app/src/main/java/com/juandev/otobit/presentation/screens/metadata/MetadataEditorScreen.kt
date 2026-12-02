@@ -86,6 +86,8 @@ import java.io.File
 @Composable
 fun MetadataEditorScreen(
     onBack: () -> Unit,
+    /** Where the "Open Settings" button of a missing or rejected audio key goes; hidden when null. */
+    onOpenSettings: (() -> Unit)? = null,
     viewModel: MetadataEditorViewModel = hiltViewModel(),
     tagWriter: TagWriteViewModel = hiltViewModel(),
 ) {
@@ -178,7 +180,9 @@ fun MetadataEditorScreen(
     if (searching) {
         MetadataSearchSheet(
             state = state, artistImage = artistImage,
-            onDismiss = { searching = false },
+            onDismiss = { searching = false; viewModel.cancelRecognition() },
+            onRecognize = viewModel::recognize, onCancelRecognition = viewModel::cancelRecognition,
+            onOpenSettings = onOpenSettings?.let { open -> { searching = false; viewModel.cancelRecognition(); open() } },
             onQuery = viewModel::setQuery, onSearch = viewModel::search, onSelect = viewModel::select,
             onToggle = viewModel::toggleChecked, onApply = { all -> viewModel.apply(all) { searching = false } },
         )

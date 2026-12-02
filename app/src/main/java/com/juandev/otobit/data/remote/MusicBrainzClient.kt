@@ -57,6 +57,26 @@ class MusicBrainzClient internal constructor(
         return search(buildQuery(title, null, durationMs))
     }
 
+    /**
+     * Forgiving search: [title] words in any order (any one may match, best matches first) and/or the [artist] phrase.
+     * One request, no duration filter. Null title searches the artist's recordings.
+     */
+    suspend fun searchLoose(title: String?, artist: String?, limit: Int = 10): List<MbRecording> =
+        buildLooseQuery(title, artist)?.let { search(it, limit) }.orEmpty()
+
+    /** One recording by its MusicBrainz id, with its releases, artist credit, ISRCs and tags (one request). */
+    suspend fun recording(id: String): MbRecording {
+        val url = BASE.toHttpUrl().newBuilder().addPathSegment("recording").addPathSegment(id)
+            .addEncodedQueryParameter("inc", "artists+releases+release-groups+isrcs+tags")
+            .addQueryParameter("fmt", "json")
+            .build()
+        return try {
+            json.decodeFromString(MbRecordingDto.serializer(), fetch(url.toString())).toModel()
+        } catch (e: SerializationException) {
+            throw IOException("Unexpected MusicBrainz response", e)
+        }
+    }
+
     /** The full release with its tracklist, credits, genres and label (one request). */
     suspend fun release(releaseId: String): MbReleaseDetail {
         // The "+" separators go out literally: encoded as %2B they would reach the server as one unknown "inc" value.
@@ -72,11 +92,11 @@ class MusicBrainzClient internal constructor(
         }
     }
 
-    private suspend fun search(query: String): List<MbRecording> {
+    private suspend fun search(query: String, limit: Int = 10): List<MbRecording> {
         val url = BASE.toHttpUrl().newBuilder().addPathSegment("recording")
             .addQueryParameter("query", query)
             .addQueryParameter("fmt", "json")
-            .addQueryParameter("limit", "10")
+            .addQueryParameter("limit", limit.toString())
             .build()
         val body = fetch(url.toString())
         return try {
@@ -116,6 +136,15 @@ class MusicBrainzClient internal constructor(
 
         /** Inside a Lucene phrase only the quote and the backslash are special. */
         private fun phrase(text: String) = "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+        /** `recording:(w1 OR w2)` and/or `artist:"A"`; null when there is nothing to search for. */
+        fun buildLooseQuery(title: String?, artist: String?): String? {
+            val words = title.orEmpty().split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() }
+            return listOfNotNull(
+                words.takeIf { it.isNotEmpty() }?.let { "recording:(${it.joinToString(" OR ")})" },
+                artist?.takeIf { it.isNotBlank() }?.let { "artist:" + phrase(it) },
+            ).joinToString(" AND ").ifEmpty { null }
+        }
 
         fun buildQuery(title: String, artist: String?, durationMs: Long?): String = buildString {
             append("recording:").append(phrase(title))

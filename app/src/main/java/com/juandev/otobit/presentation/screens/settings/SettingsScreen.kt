@@ -85,6 +85,8 @@ fun SettingsScreen(
     val spotifyStatus by viewModel.spotifyStatus.collectAsStateWithLifecycle()
     val spotifyAttempt by viewModel.spotifyAttempt.collectAsStateWithLifecycle()
     var spotifySheet by rememberSaveable { mutableStateOf(false) }
+    val audioKeySet by viewModel.audioKeySet.collectAsStateWithLifecycle()
+    var audioKeyDialog by rememberSaveable { mutableStateOf(false) }
     val colorSources = ColorSource.entries.filter {
         it != ColorSource.WALLPAPER || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
@@ -183,6 +185,19 @@ fun SettingsScreen(
                         }
                     }
                 }
+                Section("Audio recognition (optional)") {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(R.drawable.ic_chunky_search)
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text(audioKeyStatus(audioKeySet), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Recognize a song from its audio with your own free AcoustID key", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(if (audioKeySet) "Change key" else "Set key", Modifier.weight(1f), selected = true) { audioKeyDialog = true }
+                        if (audioKeySet) Pill("Remove key", Modifier.weight(1f), selected = false) { viewModel.setAudioKey(null) }
+                    }
+                }
                 Section("Song files") {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconBubble(R.drawable.ic_chunky_edit)
@@ -214,6 +229,7 @@ fun SettingsScreen(
 
     LaunchedEffect(spotifyStatus) { if (spotifyStatus == SpotifyStatus.CONNECTED) spotifySheet = false }
     if (spotifySheet) SpotifySheet(spotifyAttempt, viewModel::connectSpotify) { spotifySheet = false }
+    if (audioKeyDialog) AudioKeyDialog(onSave = { viewModel.setAudioKey(it); audioKeyDialog = false }, onDismiss = { audioKeyDialog = false })
     if (editingName) NameDialog(profile.name, onSave = { viewModel.setName(it); editingName = false }, onDismiss = { editingName = false })
 }
 

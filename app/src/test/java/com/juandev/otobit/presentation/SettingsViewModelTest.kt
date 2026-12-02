@@ -22,7 +22,8 @@ class SettingsViewModelTest {
 
     private val repo = FakeAppSettingsRepository()
     private val spotify = FakeSpotifyCredentials()
-    private fun vm() = SettingsViewModel(repo, spotify)
+    private val recognizer = FakeAudioRecognizer()
+    private fun vm() = SettingsViewModel(repo, spotify, recognizer)
 
     @Test fun profileUpdates_reachTheRepository() {
         val vm = vm()
@@ -87,6 +88,17 @@ class SettingsViewModelTest {
         spotify.stored.value = com.juandev.otobit.domain.repository.SpotifyCredentials("a", "b")
         spotify.invalid.value = true
         assertEquals(com.juandev.otobit.domain.repository.SpotifyStatus.NEEDS_RECONNECT, vm.spotifyStatus.value)
+        job.cancel()
+    }
+
+    @Test fun audioKeyIsSetChangedAndRemovedThroughTheRecognizer() = runTest {
+        val vm = vm()
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch { vm.audioKeySet.collect { } }
+        assertEquals(false, vm.audioKeySet.value)
+        vm.setAudioKey("  abc123  ")
+        assertEquals(true, vm.audioKeySet.value)
+        vm.setAudioKey(null)
+        assertEquals(false, vm.audioKeySet.value)
         job.cancel()
     }
 }

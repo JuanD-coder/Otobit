@@ -140,4 +140,36 @@ class MusicBrainzClientTest {
     fun malformedBodyIsIOException() = runTest {
         Fake(mutableListOf(200 to "<html>captive portal</html>")).client.searchRecordings("T")
     }
+
+    @Test
+    fun looseQueryIsAnyTitleWordAndTheArtistPhrase() {
+        assertEquals("""recording:(Yume OR Utsutsu) AND artist:"Arbol"""", MusicBrainzClient.buildLooseQuery("Yume, Utsutsu!", "Arbol"))
+        assertEquals("""recording:(Yume OR Utsutsu)""", MusicBrainzClient.buildLooseQuery("Yume Utsutsu", null))
+        assertEquals("""artist:"Arbol"""", MusicBrainzClient.buildLooseQuery(null, "Arbol"))
+        assertNull(MusicBrainzClient.buildLooseQuery("!!!", " "))
+    }
+
+    @Test
+    fun looseSearchIsOneRequestWithoutDurationAndHonoursTheLimit() = runTest {
+        val f = Fake(mutableListOf(200 to fixture()))
+        assertTrue(f.client.searchLoose(null, "Arbol", limit = 25).isNotEmpty())
+        val url = f.requests.single().url
+        assertEquals("""artist:"Arbol"""", url.queryParameter("query"))
+        assertEquals("25", url.queryParameter("limit"))
+        assertTrue(Fake(mutableListOf()).also { it.client.searchLoose("!!!", null) }.requests.isEmpty())
+    }
+
+    @Test
+    fun recordingLookupByIdParsesTheRecording() = runTest {
+        val body = """{"id":"r1","title":"T","length":200000,"artist-credit":[{"name":"A","artist":{"id":"a1"}}],
+            "releases":[{"id":"rel","title":"Alb","release-group":{"id":"rg","primary-type":"Album"}}],"isrcs":["X1"],"tags":[{"name":"pop","count":2}]}"""
+        val f = Fake(mutableListOf(200 to body))
+        val r = f.client.recording("r1")
+        val url = f.requests.single().url
+        assertEquals("/ws/2/recording/r1", url.encodedPath)
+        assertEquals("artists+releases+release-groups+isrcs+tags", url.encodedQuery!!.substringAfter("inc=").substringBefore("&"))
+        assertEquals("A", r.artist)
+        assertEquals("Alb", r.releases.single().title)
+        assertEquals(listOf("pop"), r.tags)
+    }
 }

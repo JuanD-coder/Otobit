@@ -225,6 +225,16 @@ class FakeMetadataSearchRepository : com.juandev.otobit.domain.repository.Metada
         return result
     }
 
+    /** Candidates by MusicBrainz recording id (audio recognition); an id in [lookupErrors] fails with that error. */
+    var recordings: Map<String, List<com.juandev.otobit.core.metadata.MetadataCandidate>> = emptyMap()
+    var lookupErrors: Map<String, Exception> = emptyMap()
+    val lookups = mutableListOf<String>()
+    override suspend fun recordingCandidates(recordingId: String): List<com.juandev.otobit.core.metadata.MetadataCandidate> {
+        lookups += recordingId
+        lookupErrors[recordingId]?.let { throw it }
+        return recordings[recordingId].orEmpty()
+    }
+
     /** Maps a candidate to its enriched form; the default leaves it as it is. */
     var enrichment: (com.juandev.otobit.core.metadata.MetadataCandidate) -> com.juandev.otobit.core.metadata.MetadataCandidate = { it }
     var enrichError: Exception? = null
@@ -294,3 +304,20 @@ fun fakeSpotifyClient(
     http: okhttp3.OkHttpClient,
     creds: com.juandev.otobit.domain.repository.SpotifyCredentialsRepository = FakeSpotifyCredentials(),
 ) = com.juandev.otobit.data.remote.SpotifyClient(com.juandev.otobit.data.remote.SpotifyAuth(http), http, creds)
+
+class FakeAudioRecognizer(hasKey: Boolean = false) : com.juandev.otobit.domain.repository.AudioRecognizer {
+    override val hasKey = kotlinx.coroutines.flow.MutableStateFlow(hasKey)
+    var result: com.juandev.otobit.domain.repository.RecognitionResult = com.juandev.otobit.domain.repository.RecognitionResult.NotFound
+    var error: Exception? = null
+    /** Completed by the test to hold a recognition in flight. */
+    var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    val calls = mutableListOf<Pair<String, Long>>()
+    var cancelled = false
+    override suspend fun setKey(key: String?) { hasKey.value = !key.isNullOrBlank() }
+    override suspend fun recognize(uri: String, durationMs: Long): com.juandev.otobit.domain.repository.RecognitionResult {
+        calls += uri to durationMs
+        try { gate?.await() } catch (e: kotlinx.coroutines.CancellationException) { cancelled = true; throw e }
+        error?.let { throw it }
+        return result
+    }
+}

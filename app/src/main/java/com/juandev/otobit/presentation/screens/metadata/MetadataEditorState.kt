@@ -189,6 +189,18 @@ sealed interface SearchState {
     data object Offline : SearchState
 }
 
+/** Audio recognition in the search sheet: what it is doing, or why it has nothing. Found ends up as search results. */
+sealed interface RecognitionState {
+    data object Idle : RecognitionState
+    /** Fingerprinting the audio and asking AcoustID. */
+    data object Listening : RecognitionState
+    data object NotFound : RecognitionState
+    data object NoKey : RecognitionState
+    data object InvalidKey : RecognitionState
+    data object Offline : RecognitionState
+    data class Failed(val message: String) : RecognitionState
+}
+
 /** The cover picker's grid: what is being loaded, found, or why there is nothing. */
 sealed interface CoverTiles {
     data object Loading : CoverTiles

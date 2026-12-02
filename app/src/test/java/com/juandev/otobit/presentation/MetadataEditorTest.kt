@@ -61,12 +61,13 @@ class MetadataEditorTest {
     private val search = FakeMetadataSearchRepository()
     private val covers = FakeCoverDownloader()
     private val catalog = FakeCoverCatalog()
+    private val recognizer = FakeAudioRecognizer()
     private val songsRepo = FakeSongRepository()
 
     private fun vm(overlay: MetadataOverlay? = null, album: List<SongData> = emptyList(), base: SongData = file): MetadataEditorViewModel {
         val songs = songsRepo.apply { stored.value = listOf(base) + album }
         overlay?.let { metadata.overlays.value = mapOf(it.songId to it) }
-        return MetadataEditorViewModel(SavedStateHandle(mapOf("songId" to 5L)), songs, metadata, search, covers, catalog) { flowOf(null) }
+        return MetadataEditorViewModel(SavedStateHandle(mapOf("songId" to 5L)), songs, metadata, search, covers, catalog, recognizer) { flowOf(null) }
     }
 
     @Test
@@ -480,4 +481,92 @@ class MetadataEditorTest {
 
     private fun kotlinx.coroutines.CoroutineScope.launchCollect(v: MetadataEditorViewModel, into: MutableList<String>) =
         launch { v.messages.collect { into += it } }
+
+    // --- Audio recognition ---
+
+    private fun match(id: String, score: Double) = com.juandev.otobit.domain.repository.RecordingMatch(id, score, "Koibito", "Tokyo", null)
+
+    @Test fun recognitionOutcomesThatFoundNothingEachHaveTheirState() {
+        val cases = mapOf(
+            com.juandev.otobit.domain.repository.RecognitionResult.NotFound to com.juandev.otobit.presentation.screens.metadata.RecognitionState.NotFound,
+            com.juandev.otobit.domain.repository.RecognitionResult.NoKey to com.juandev.otobit.presentation.screens.metadata.RecognitionState.NoKey,
+            com.juandev.otobit.domain.repository.RecognitionResult.InvalidKey to com.juandev.otobit.presentation.screens.metadata.RecognitionState.InvalidKey,
+            com.juandev.otobit.domain.repository.RecognitionResult.Offline to com.juandev.otobit.presentation.screens.metadata.RecognitionState.Offline,
+            com.juandev.otobit.domain.repository.RecognitionResult.Failed("boom") to com.juandev.otobit.presentation.screens.metadata.RecognitionState.Failed("boom"),
+        )
+        for ((result, expected) in cases) {
+            recognizer.result = result
+            val vm = vm()
+            vm.recognize()
+            assertEquals(expected, vm.state.value.recognition)
+            assertEquals(listOf("content://5" to 200_000L), recognizer.calls.takeLast(1))
+        }
+    }
+
+    @Test fun aThrowingRecognizerIsAFailedState() {
+        recognizer.error = IllegalStateException("no codec")
+        val vm = vm()
+        vm.recognize()
+        assertEquals(com.juandev.otobit.presentation.screens.metadata.RecognitionState.Failed("no codec"), vm.state.value.recognition)
+    }
+
+    @Test fun listeningWhileInFlightAndCancelStopsIt() {
+        recognizer.gate = CompletableDeferred()
+        val vm = vm()
+        vm.recognize()
+        assertEquals(com.juandev.otobit.presentation.screens.metadata.RecognitionState.Listening, vm.state.value.recognition)
+        vm.cancelRecognition()
+        assertTrue(recognizer.cancelled)
+        assertEquals(com.juandev.otobit.presentation.screens.metadata.RecognitionState.Idle, vm.state.value.recognition)
+    }
+
+    @Test fun foundMatchesBecomeCandidatesFromTheRecordingLookupScoredByConfidenceBestFirst() {
+        search.recordings = mapOf("r1" to listOf(candidate.copy(title = "One", album = "A")), "r2" to listOf(candidate.copy(title = "Two"), candidate.copy(title = "Two b")))
+        recognizer.result = com.juandev.otobit.domain.repository.RecognitionResult.Found(listOf(match("r1", 0.95), match("r2", 0.6)))
+        val vm = vm()
+        vm.recognize()
+        val results = (vm.state.value.search as SearchState.Results).candidates
+        assertEquals(listOf("One", "Two", "Two b"), results.map { it.title })
+        assertEquals(listOf(95.0, 60.0, 60.0), results.map { it.score })
+        assertEquals(com.juandev.otobit.presentation.screens.metadata.RecognitionState.Idle, vm.state.value.recognition)
+        // the same apply flow as a text result
+        vm.select(results.first())
+        assertEquals(results.first(), vm.state.value.selected)
+    }
+
+    @Test fun aMatchWhoseLookupFindsNothingStillOffersItsOwnTitleAndArtist() {
+        recognizer.result = com.juandev.otobit.domain.repository.RecognitionResult.Found(listOf(match("gone", 0.8)))
+        val vm = vm()
+        vm.recognize()
+        val only = (vm.state.value.search as SearchState.Results).candidates.single()
+        assertEquals("Koibito", only.title)
+        assertEquals("gone", only.ids.recording)
+    }
+
+    @Test fun lookupsAllFailingOfflineIsOfflineAndOneFailingKeepsTheOthers() {
+        search.lookupErrors = mapOf("r1" to IOException("x"), "r2" to IOException("x"))
+        recognizer.result = com.juandev.otobit.domain.repository.RecognitionResult.Found(listOf(match("r1", 0.9), match("r2", 0.8)))
+        val a = vm()
+        a.recognize()
+        assertEquals(com.juandev.otobit.presentation.screens.metadata.RecognitionState.Offline, a.state.value.recognition)
+        search.lookupErrors = mapOf("r1" to IOException("x"))
+        search.recordings = mapOf("r2" to listOf(candidate.copy(title = "Two")))
+        val b = vm()
+        b.recognize()
+        assertEquals(listOf("Two"), (b.state.value.search as SearchState.Results).candidates.map { it.title })
+    }
+
+    @Test fun onlyTheBestThreeMatchesAreLookedUp() {
+        recognizer.result = com.juandev.otobit.domain.repository.RecognitionResult.Found((1..6).map { match("r$it", 0.9) })
+        vm().recognize()
+        assertEquals(listOf("r1", "r2", "r3"), search.lookups)
+    }
+
+    @Test fun aTextSearchClearsARecognitionState() {
+        recognizer.result = com.juandev.otobit.domain.repository.RecognitionResult.NotFound
+        val vm = vm()
+        vm.recognize()
+        vm.search()
+        assertEquals(com.juandev.otobit.presentation.screens.metadata.RecognitionState.Idle, vm.state.value.recognition)
+    }
 }
